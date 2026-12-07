@@ -118,7 +118,7 @@ export function queuePaths(tree: QueueTree): Map<string, readonly string[]> {
 }
 
 /** This function tells if a value is a finite number of 0 or more. */
-/** This function tells whether a value is a record: an object that is not null and not a list. */
+/** This function tells if a value is a record: an object that is not null and not a list. */
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
