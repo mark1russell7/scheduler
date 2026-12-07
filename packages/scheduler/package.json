@@ -65,6 +65,7 @@
   },
   "dependencies": {
     "@mark1russell7/collections": "^0.12.6",
+    "@mark1russell7/optional": "^1.6.0",
     "@mark1russell7/rigor-generators": "^0.2.10",
     "@mark1russell7/strategy-space": "^0.1.2"
   },

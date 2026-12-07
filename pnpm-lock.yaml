@@ -242,6 +242,9 @@ importers:
       '@mark1russell7/collections':
         specifier: ^0.12.6
         version: 0.12.6
+      '@mark1russell7/optional':
+        specifier: ^1.6.0
+        version: 1.6.0
       '@mark1russell7/rigor-generators':
         specifier: ^0.2.10
         version: 0.2.10

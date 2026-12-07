@@ -3,6 +3,7 @@
  * dependencies. Each value is JSON, so a host can store a state and read it again.
  */
 import { stronglyConnectedComponents } from "@mark1russell7/collections/graph";
+import { isRecord } from "@mark1russell7/optional/read";
 import { shareProblems, type QueueShare } from "./multiqueue/kernel.ts";
 import { sizeProblem, type JobSize } from "./size.ts";
 
@@ -118,11 +119,6 @@ export function queuePaths(tree: QueueTree): Map<string, readonly string[]> {
 }
 
 /** This function tells if a value is a finite number of 0 or more. */
-/** This function tells if a value is a record: an object that is not null and not a list. */
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 function isAmount(value: unknown): boolean {
   return typeof value === "number" && Number.isFinite(value) && value >= 0;
 }
