@@ -1,0 +1,395 @@
+# The public API of @mark1russell7/scheduler
+#
+# The names of each entry of the exports field, and the declaration of each name, without comments
+# and private members. The command `api-report check` compares this file with the built .d.ts files.
+# To accept a change of the API, start the build, then `api-report update`, and review the diff.
+
+## . (build/index.d.ts): names
+
+type EndedJob: build/index.d.ts#EndedJob
+type FactEvent: build/index.d.ts#FactEvent
+type Job: build/index.d.ts#Job
+type JobPick: build/index.d.ts#JobPick
+type JobSize: build/index.d.ts#JobSize
+MULTIQUEUE_PARAMS: build/index.d.ts#MULTIQUEUE_PARAMS
+MULTIQUEUE_POLICY: build/index.d.ts#MULTIQUEUE_POLICY
+type OverdueRule: build/kernel.chunk.d.ts#OverdueRule
+POLICIES: build/index.d.ts#POLICIES
+POLICY_SPACE: build/index.d.ts#POLICY_SPACE
+POLICY_STAGE: build/index.d.ts#POLICY_STAGE
+type PickDifference: build/index.d.ts#PickDifference
+type PickLevel: build/index.d.ts#PickLevel
+type PolicyChoice: build/index.d.ts#PolicyChoice
+type PolicyDefinition: build/index.d.ts#PolicyDefinition
+type PolicyParams: build/index.d.ts#PolicyParams
+type PolicyRegistry: build/index.d.ts#PolicyRegistry
+type PolicySpec: build/index.d.ts#PolicySpec
+type PolicyView: build/index.d.ts#PolicyView
+type Queue: build/index.d.ts#Queue
+type QueueShare: build/kernel.chunk.d.ts#QueueShare
+type QueueTree: build/index.d.ts#QueueTree
+type ResolvedPolicy: build/index.d.ts#ResolvedPolicy
+type Resource: build/index.d.ts#Resource
+type RunningJob: build/index.d.ts#RunningJob
+type SchedulerEvent: build/index.d.ts#SchedulerEvent
+type SchedulerState: build/index.d.ts#SchedulerState
+type ShareEntry: build/kernel.chunk.d.ts#ShareEntry
+type ShareInput: build/kernel.chunk.d.ts#ShareInput
+type SharePick: build/kernel.chunk.d.ts#SharePick
+type TickResult: build/index.d.ts#TickResult
+applyEvent: build/index.d.ts#applyEvent
+emptyState: build/index.d.ts#emptyState
+numberParam: build/index.d.ts#numberParam
+pickDifference: build/index.d.ts#pickDifference
+policyConfig: build/index.d.ts#policyConfig
+policyOf: build/index.d.ts#policyOf
+policyProblems: build/index.d.ts#policyProblems
+policyRegistry: build/index.d.ts#policyRegistry
+policySpace: build/index.d.ts#policySpace
+queuePaths: build/index.d.ts#queuePaths
+readyJobs: build/index.d.ts#readyJobs
+replay: build/index.d.ts#replay
+resolvePolicy: build/index.d.ts#resolvePolicy
+shareOrder: build/kernel.chunk.d.ts#shareOrder
+shareProblems: build/kernel.chunk.d.ts#shareProblems
+shareTargets: build/kernel.chunk.d.ts#shareTargets
+sizeProblem: build/index.d.ts#sizeProblem
+sizeQuantile: build/index.d.ts#sizeQuantile
+stateProblems: build/index.d.ts#stateProblems
+tick: build/index.d.ts#tick
+
+## ./multiqueue (build/multiqueue/index.d.ts): names
+
+MultiqueueCandidate: build/multiqueue/index.d.ts#MultiqueueCandidate
+MultiqueueInput: build/multiqueue/index.d.ts#MultiqueueInput
+MultiqueuePick: build/multiqueue/index.d.ts#MultiqueuePick
+type OverdueRule: build/kernel.chunk.d.ts#OverdueRule
+type QueueShare: build/kernel.chunk.d.ts#QueueShare
+multiqueueOrder: build/multiqueue/index.d.ts#multiqueueOrder
+multiqueuePick: build/multiqueue/index.d.ts#multiqueuePick
+multiqueueProblems: build/multiqueue/index.d.ts#multiqueueProblems
+multiqueueTargets: build/multiqueue/index.d.ts#multiqueueTargets
+
+## Declarations
+
+### build/index.d.ts#EndedJob
+interface EndedJob {
+  readonly id: string;
+  readonly queue: string;
+  readonly start: number;
+  readonly end: number;
+  readonly done: boolean;
+}
+
+### build/index.d.ts#FactEvent
+type FactEvent = {
+  readonly type: "submit";
+  readonly at: number;
+  readonly job: Job;
+} | {
+  readonly type: "end";
+  readonly at: number;
+  readonly job: string;
+} | {
+  readonly type: "requeue";
+  readonly at: number;
+  readonly job: string;
+} | {
+  readonly type: "capacity";
+  readonly at: number;
+  readonly resource: string;
+  readonly capacity: number;
+} | {
+  readonly type: "warm";
+  readonly at: number;
+  readonly keys: readonly string[];
+};
+
+### build/index.d.ts#Job
+interface Job {
+  readonly id: string;
+  readonly queue: string;
+  readonly size: JobSize;
+  readonly needs: Readonly<Record<string, number>>;
+  readonly deps: readonly string[];
+  readonly priority: number;
+  readonly affinity: string | null;
+  readonly since: number;
+}
+
+### build/index.d.ts#JobPick
+interface JobPick {
+  readonly tick: number;
+  readonly at: number;
+  readonly job: string;
+  readonly queue: string;
+  readonly levels: readonly PickLevel[];
+}
+
+### build/index.d.ts#JobSize
+type JobSize = number | DistributionSpec;
+
+### build/index.d.ts#MULTIQUEUE_PARAMS
+export declare const MULTIQUEUE_PARAMS: readonly SpaceParam[];
+
+### build/index.d.ts#MULTIQUEUE_POLICY
+export declare const MULTIQUEUE_POLICY: PolicyDefinition;
+
+### build/index.d.ts#POLICIES
+export declare const POLICIES: PolicyRegistry;
+
+### build/index.d.ts#POLICY_SPACE
+export declare const POLICY_SPACE = "scheduler-policy";
+
+### build/index.d.ts#POLICY_STAGE
+export declare const POLICY_STAGE = "policy";
+
+### build/index.d.ts#PickDifference
+interface PickDifference {
+  readonly index: number;
+  readonly expected: JobPick | null;
+  readonly actual: JobPick | null;
+}
+
+### build/index.d.ts#PickLevel
+interface PickLevel {
+  readonly queue: string;
+  readonly target: number;
+  readonly load: number;
+  readonly aging: number;
+}
+
+### build/index.d.ts#PolicyChoice
+interface PolicyChoice {
+  readonly job: string;
+  readonly levels?: readonly PickLevel[] | undefined;
+}
+
+### build/index.d.ts#PolicyDefinition
+interface PolicyDefinition {
+  readonly kind: string;
+  readonly params: readonly SpaceParam[];
+  readonly next: (view: PolicyView, params: PolicyParams) => PolicyChoice | null;
+}
+
+### build/index.d.ts#PolicyParams
+type PolicyParams = Readonly<Record<string, ParamValue>>;
+
+### build/index.d.ts#PolicyRegistry
+type PolicyRegistry = ReadonlyMap<string, PolicyDefinition>;
+
+### build/index.d.ts#PolicySpec
+interface PolicySpec {
+  readonly kind: string;
+  readonly params?: PolicyParams | undefined;
+}
+
+### build/index.d.ts#PolicyView
+interface PolicyView {
+  readonly now: number;
+  readonly tree: QueueTree;
+  readonly ready: readonly Job[];
+  readonly running: readonly RunningJob[];
+  readonly ended: readonly EndedJob[];
+  readonly resources: readonly Resource[];
+  readonly free: Readonly<Record<string, number>>;
+  readonly warm: readonly string[];
+  readonly seed: number;
+}
+
+### build/index.d.ts#Queue
+interface Queue extends QueueShare {
+  readonly queues?: readonly Queue[] | undefined;
+  readonly spill?: string | null | undefined;
+}
+
+### build/index.d.ts#QueueTree
+interface QueueTree {
+  readonly queues: readonly Queue[];
+  readonly spill: string | null;
+}
+
+### build/index.d.ts#ResolvedPolicy
+interface ResolvedPolicy {
+  readonly definition: PolicyDefinition;
+  readonly params: PolicyParams;
+}
+
+### build/index.d.ts#Resource
+interface Resource {
+  readonly id: string;
+  readonly capacity: number;
+}
+
+### build/index.d.ts#RunningJob
+interface RunningJob {
+  readonly job: Job;
+  readonly start: number;
+}
+
+### build/index.d.ts#SchedulerEvent
+type SchedulerEvent = FactEvent | {
+  readonly type: "tick";
+  readonly at: number;
+};
+
+### build/index.d.ts#SchedulerState
+interface SchedulerState {
+  readonly resources: readonly Resource[];
+  readonly tree: QueueTree;
+  readonly waiting: readonly Job[];
+  readonly running: readonly RunningJob[];
+  readonly ended: readonly EndedJob[];
+  readonly warm: readonly string[];
+  readonly seed: number;
+  readonly ticks: number;
+}
+
+### build/index.d.ts#TickResult
+interface TickResult {
+  readonly picks: readonly JobPick[];
+  readonly state: SchedulerState;
+}
+
+### build/index.d.ts#applyEvent
+export declare function applyEvent(state: SchedulerState, event: FactEvent): SchedulerState;
+
+### build/index.d.ts#emptyState
+export declare function emptyState(tree: QueueTree, resources: readonly Resource[], seed?: number): SchedulerState;
+
+### build/index.d.ts#numberParam
+export declare function numberParam(params: PolicyParams, name: string): number;
+
+### build/index.d.ts#pickDifference
+export declare function pickDifference(expected: readonly JobPick[], actual: readonly JobPick[]): PickDifference | null;
+
+### build/index.d.ts#policyConfig
+export declare function policyConfig(policy: PolicySpec): StrategyConfig;
+
+### build/index.d.ts#policyOf
+export declare function policyOf(config: StrategyConfig): PolicySpec;
+
+### build/index.d.ts#policyProblems
+export declare function policyProblems(policy: PolicySpec, registry: PolicyRegistry): string[];
+
+### build/index.d.ts#policyRegistry
+export declare function policyRegistry(definitions: readonly PolicyDefinition[]): PolicyRegistry;
+
+### build/index.d.ts#policySpace
+export declare function policySpace(registry: PolicyRegistry): StrategySpace;
+
+### build/index.d.ts#queuePaths
+export declare function queuePaths(tree: QueueTree): Map<string, readonly string[]>;
+
+### build/index.d.ts#readyJobs
+export declare function readyJobs(state: SchedulerState, now?: number): Job[];
+
+### build/index.d.ts#replay
+export declare function replay(initial: SchedulerState, policy: PolicySpec, events: readonly SchedulerEvent[], registry?: PolicyRegistry): TickResult;
+
+### build/index.d.ts#resolvePolicy
+export declare function resolvePolicy(policy: PolicySpec, registry: PolicyRegistry): ResolvedPolicy;
+
+### build/index.d.ts#sizeProblem
+export declare function sizeProblem(size: JobSize): string | undefined;
+
+### build/index.d.ts#sizeQuantile
+export declare function sizeQuantile(size: JobSize, p: number, seed?: number): number;
+
+### build/index.d.ts#stateProblems
+export declare function stateProblems(state: SchedulerState): string[];
+
+### build/index.d.ts#tick
+export declare function tick(state: SchedulerState, policy: PolicySpec, now: number, registry?: PolicyRegistry): TickResult;
+
+### build/kernel.chunk.d.ts#OverdueRule
+interface OverdueRule {
+  readonly afterMs: number;
+  readonly maxPriority: number;
+}
+
+### build/kernel.chunk.d.ts#QueueShare
+interface QueueShare {
+  readonly id: string;
+  readonly share: number;
+}
+
+### build/kernel.chunk.d.ts#ShareEntry
+interface ShareEntry {
+  readonly queue: string;
+  readonly priority: number;
+  readonly affinity: string | null;
+  readonly since: number;
+}
+
+### build/kernel.chunk.d.ts#ShareInput
+interface ShareInput<E extends ShareEntry> {
+  readonly queues: readonly QueueShare[];
+  readonly spill: string | null;
+  readonly entries: readonly E[];
+  readonly running: Readonly<Record<string, number>>;
+  readonly served?: Readonly<Record<string, number>> | undefined;
+  readonly warm: readonly string[];
+  readonly now: number;
+  readonly agingMs: number;
+  readonly overdue?: OverdueRule | undefined;
+}
+
+### build/kernel.chunk.d.ts#SharePick
+interface SharePick<E> {
+  readonly entry: E;
+  readonly target: number;
+  readonly load: number;
+  readonly aging: number;
+}
+
+### build/kernel.chunk.d.ts#shareOrder
+declare function shareOrder<E extends ShareEntry>(input: ShareInput<E>, limit?: number): SharePick<E>[];
+
+### build/kernel.chunk.d.ts#shareProblems
+declare function shareProblems(queues: readonly QueueShare[], spill: string | null): string[];
+
+### build/kernel.chunk.d.ts#shareTargets
+declare function shareTargets(queues: readonly QueueShare[], spill: string | null, running: Readonly<Record<string, number>>, hasWork: (id: string) => boolean, workers: number): Map<string, number>;
+
+### build/multiqueue/index.d.ts#MultiqueueCandidate
+export interface MultiqueueCandidate {
+  readonly ref: string;
+  readonly queue: string;
+  readonly priority: number;
+  readonly repo: string | null;
+  readonly since: number;
+}
+
+### build/multiqueue/index.d.ts#MultiqueueInput
+export interface MultiqueueInput {
+  readonly queues: readonly QueueShare[];
+  readonly spill: string | null;
+  readonly candidates: readonly MultiqueueCandidate[];
+  readonly claims: Readonly<Record<string, number>>;
+  readonly served?: Readonly<Record<string, number>> | undefined;
+  readonly warm: readonly string[];
+  readonly now: number;
+  readonly agingMs: number;
+  readonly overdue?: OverdueRule | undefined;
+}
+
+### build/multiqueue/index.d.ts#MultiqueuePick
+export interface MultiqueuePick {
+  readonly candidate: MultiqueueCandidate;
+  readonly target: number;
+  readonly load: number;
+  readonly aging: number;
+}
+
+### build/multiqueue/index.d.ts#multiqueueOrder
+export declare function multiqueueOrder(input: MultiqueueInput, limit?: number): MultiqueuePick[];
+
+### build/multiqueue/index.d.ts#multiqueuePick
+export declare function multiqueuePick(input: MultiqueueInput): MultiqueuePick | null;
+
+### build/multiqueue/index.d.ts#multiqueueProblems
+export declare function multiqueueProblems(queues: readonly QueueShare[], spill: string | null): string[];
+
+### build/multiqueue/index.d.ts#multiqueueTargets
+export declare function multiqueueTargets(queues: readonly QueueShare[], spill: string | null, claims: Readonly<Record<string, number>>, hasWork: (id: string) => boolean, workers: number): Map<string, number>;

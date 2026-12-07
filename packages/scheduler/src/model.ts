@@ -1,0 +1,268 @@
+/**
+ * The state of a scheduler as plain data: resources, a tree of queues with shares, and jobs with needs and
+ * dependencies. Each value is JSON, so a host can store a state and read it again.
+ */
+import { stronglyConnectedComponents } from "@mark1russell7/collections/graph";
+import { isRecord } from "@mark1russell7/optional/read";
+import { shareProblems, type QueueShare } from "./multiqueue/kernel.ts";
+import { sizeProblem, type JobSize } from "./size.ts";
+
+/** One resource that the jobs share, for example workers, the tokens of an account or megabytes of memory. */
+export interface Resource {
+  readonly id: string;
+  /** The amount that the running jobs can hold together, 0 or more. Use whole numbers of a small unit. */
+  readonly capacity: number;
+}
+
+/** One queue of the tree. A queue holds jobs, or it holds child queues. */
+export interface Queue extends QueueShare {
+  /** The child queues. A queue without this field holds jobs. */
+  readonly queues?: readonly Queue[] | undefined;
+  /** The child queue that gets each unused share of the children, or `null`. */
+  readonly spill?: string | null | undefined;
+}
+
+/** The tree of the queues. Each id occurs one time in the whole tree. */
+export interface QueueTree {
+  /** The queues of the top level. */
+  readonly queues: readonly Queue[];
+  /** The top queue that gets each unused share, or `null`. */
+  readonly spill: string | null;
+}
+
+/** One job. */
+export interface Job {
+  readonly id: string;
+  /** The id of a queue that holds jobs. */
+  readonly queue: string;
+  /** The size of the work: one number or a law. The tick does not read it. A policy or a simulator can read it. */
+  readonly size: JobSize;
+  /** The amount of each resource that the job holds from its start to its end. A resource that the job does not name has the amount 0. */
+  readonly needs: Readonly<Record<string, number>>;
+  /** The ids of the jobs that must end first. */
+  readonly deps: readonly string[];
+  /** The priority of the job. The value 0 comes first. */
+  readonly priority: number;
+  /** The affinity key of the job, or `null`. A policy can prefer a job with a warm key. */
+  readonly affinity: string | null;
+  /** The time, in milliseconds, from which the job waits. */
+  readonly since: number;
+}
+
+/** One job that runs, with the time of its start. */
+export interface RunningJob {
+  readonly job: Job;
+  /** The time of the start, in milliseconds. */
+  readonly start: number;
+}
+
+/** The record of one run that ended. */
+export interface EndedJob {
+  /** The id of the job. */
+  readonly id: string;
+  /** The id of the queue of the job. */
+  readonly queue: string;
+  readonly start: number;
+  readonly end: number;
+  /** With `true`, the job is complete. With `false`, the run stopped and the job went back to its queue. */
+  readonly done: boolean;
+}
+
+/** The state of a scheduler. */
+export interface SchedulerState {
+  readonly resources: readonly Resource[];
+  readonly tree: QueueTree;
+  /** The jobs that wait. The order of the list decides the last tie of a policy. */
+  readonly waiting: readonly Job[];
+  /** The jobs that run, in the order of their starts. */
+  readonly running: readonly RunningJob[];
+  /** The runs that ended, in the order of their ends. */
+  readonly ended: readonly EndedJob[];
+  /** The affinity keys that are warm. */
+  readonly warm: readonly string[];
+  /** The seed of the state. A policy that draws gets a seed that comes from this value and from the count of the ticks. */
+  readonly seed: number;
+  /** The count of the ticks so far. */
+  readonly ticks: number;
+}
+
+/**
+ * This function gives a state with no job.
+ *
+ * @param tree - The tree of the queues.
+ * @param resources - The resources and their capacities.
+ * @param seed - The seed of the state.
+ */
+export function emptyState(tree: QueueTree, resources: readonly Resource[], seed: number = 0): SchedulerState {
+  return { resources, tree, waiting: [], running: [], ended: [], warm: [], seed, ticks: 0 };
+}
+
+/**
+ * This function gives the path of each queue that holds jobs: the ids from the top level of the tree to the queue.
+ * When an id occurs two times, the first queue keeps the id.
+ */
+export function queuePaths(tree: QueueTree): Map<string, readonly string[]> {
+  const paths = new Map<string, readonly string[]>();
+  const seen = new Set<string>();
+  const walk = (queues: readonly Queue[], above: readonly string[]): void => {
+    for (const queue of queues) {
+      if (seen.has(queue.id)) continue;
+      seen.add(queue.id);
+      const path = [...above, queue.id];
+      if (queue.queues === undefined) paths.set(queue.id, path);
+      // A list of queues that is not a list is a problem of the tree. Such a queue holds no jobs.
+      else if (Array.isArray(queue.queues)) walk(queue.queues, path);
+    }
+  };
+  walk(tree.queues, []);
+  return paths;
+}
+
+/** This function tells if a value is a finite number of 0 or more. */
+function isAmount(value: unknown): boolean {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0;
+}
+
+/** This function gives the problems of the tree of the queues. */
+function treeProblems(tree: QueueTree): string[] {
+  const problems: string[] = [];
+  const seen = new Set<string>();
+  const walk = (queues: readonly Queue[], spill: string | null): void => {
+    problems.push(...shareProblems(queues, spill));
+    const level = new Set(queues.map((queue) => queue.id));
+    for (const id of level) {
+      if (seen.has(id)) problems.push(`The queue ${id} is in the tree two times.`);
+      seen.add(id);
+    }
+    for (const queue of queues) {
+      if (queue.queues !== undefined && !Array.isArray(queue.queues)) problems.push(`The queue ${queue.id} has a list of queues that is not a list.`);
+      else if (queue.queues === undefined) {
+        if (queue.spill !== undefined && queue.spill !== null) problems.push(`The queue ${queue.id} holds jobs, so it has no spill queue.`);
+      } else if (queue.queues.length === 0) problems.push(`The queue ${queue.id} has an empty list of queues.`);
+      else walk(queue.queues, queue.spill ?? null);
+    }
+  };
+  walk(tree.queues, tree.spill);
+  return problems;
+}
+
+/** The facts of a state that the check of one job reads. */
+export interface JobContext {
+  /** The ids of the queues that hold jobs. */
+  readonly leaves: ReadonlySet<string>;
+  /** The ids of all queues. */
+  readonly queues: ReadonlySet<string>;
+  /** The ids of the resources. */
+  readonly resources: ReadonlySet<string>;
+  /** The ids of the jobs of the state: the jobs that wait, that run and that ended. */
+  readonly jobs: ReadonlySet<string>;
+}
+
+/** This function gives the ids of all queues of a tree. */
+function queueIds(tree: QueueTree): Set<string> {
+  const ids = new Set<string>();
+  const walk = (queues: readonly Queue[]): void => {
+    for (const queue of queues) {
+      ids.add(queue.id);
+      if (Array.isArray(queue.queues)) walk(queue.queues);
+    }
+  };
+  walk(tree.queues);
+  return ids;
+}
+
+/** This function gives the facts of a state that the check of one job reads. */
+export function jobContext(state: SchedulerState): JobContext {
+  return {
+    leaves: new Set(queuePaths(state.tree).keys()),
+    queues: queueIds(state.tree),
+    resources: new Set(state.resources.map((resource) => resource.id)),
+    jobs: new Set([...state.waiting.map((job) => job.id), ...state.running.map((run) => run.job.id), ...state.ended.map((record) => record.id)]),
+  };
+}
+
+/**
+ * This function gives the problems of one job against the facts of a state. An empty list tells that the job is good.
+ * It examines the id, the queue, the size, the needs, the priority, the wait start and the names of the dependencies.
+ */
+export function jobProblems(job: Job, context: JobContext): string[] {
+  if (typeof job.id !== "string" || job.id.trim() === "") return ["A job needs an id."];
+  const problems: string[] = [];
+  if (!context.queues.has(job.queue)) problems.push(`The job ${job.id} is in the unknown queue ${job.queue}.`);
+  else if (!context.leaves.has(job.queue)) problems.push(`The job ${job.id} is in the queue ${job.queue}, which holds queues.`);
+  const size = sizeProblem(job.size);
+  if (size !== undefined) problems.push(`The job ${job.id} has a bad size: ${size}.`);
+  if (!isRecord(job.needs)) problems.push(`The job ${job.id} has needs that are not a record of amounts.`);
+  for (const [key, amount] of Object.entries(isRecord(job.needs) ? job.needs : {})) {
+    if (!context.resources.has(key)) problems.push(`The job ${job.id} needs the unknown resource ${key}.`);
+    if (!isAmount(amount)) problems.push(`The job ${job.id} needs an amount of ${key} that is not a finite number of 0 or more.`);
+  }
+  if (typeof job.priority !== "number" || !Number.isFinite(job.priority)) problems.push(`The job ${job.id} has a priority that is not a finite number.`);
+  if (typeof job.since !== "number" || !Number.isFinite(job.since)) problems.push(`The job ${job.id} has a wait start that is not a finite number.`);
+  if (job.affinity !== null && typeof job.affinity !== "string") problems.push(`The job ${job.id} has an affinity that is not a text or null.`);
+  if (!Array.isArray(job.deps)) problems.push(`The job ${job.id} has dependencies that are not a list.`);
+  for (const dep of Array.isArray(job.deps) ? job.deps : []) {
+    if (dep === job.id) problems.push(`The job ${job.id} depends on itself.`);
+    else if (!context.jobs.has(dep)) problems.push(`The job ${job.id} depends on the unknown job ${dep}.`);
+  }
+  return problems;
+}
+
+/**
+ * This function gives the problems of a state. An empty list tells that the state is good.
+ *
+ * It examines the resources, the tree of the queues, each job and the dependencies. A cycle of dependencies is a
+ * problem, because its jobs cannot start. A need above the capacity of a resource is not a problem: the capacity
+ * can change.
+ */
+export function stateProblems(state: SchedulerState): string[] {
+  const lists = (["resources", "waiting", "running", "ended", "warm"] as const).filter((key) => !Array.isArray(state[key]));
+  if (lists.length > 0) return lists.map((key) => `The state has no list of ${key}.`);
+  if (!isRecord(state.tree) || !Array.isArray(state.tree.queues)) return ["The state has no tree of queues."];
+  for (const run of state.running) if (!isRecord(run) || !isRecord(run.job)) return ["A running record has no job."];
+  const problems: string[] = [];
+  const resources = new Set<string>();
+  for (const resource of state.resources) {
+    if (typeof resource.id !== "string" || resource.id.trim() === "") problems.push("A resource needs an id.");
+    else if (resources.has(resource.id)) problems.push(`The resource ${resource.id} is in the list two times.`);
+    resources.add(resource.id);
+    if (!isAmount(resource.capacity)) problems.push(`The resource ${resource.id} needs a capacity of 0 or more.`);
+  }
+  problems.push(...treeProblems(state.tree));
+  const context = jobContext(state);
+  const live = [...state.waiting, ...state.running.map((run) => run.job)];
+  const seen = new Set<string>();
+  for (const record of state.ended) {
+    if (!record.done) continue;
+    if (seen.has(record.id)) problems.push(`The job ${record.id} has two complete records.`);
+    seen.add(record.id);
+  }
+  const complete = new Set(seen);
+  const liveIds = new Set(live.map((job) => job.id));
+  for (const job of live) {
+    problems.push(...jobProblems(job, context));
+    if (seen.has(job.id)) problems.push(`The job ${job.id} is in the state two times.`);
+    seen.add(job.id);
+  }
+  for (const job of live) {
+    for (const dep of Array.isArray(job.deps) ? job.deps : []) {
+      // A job that stopped and does not wait again never ends, so a job that depends on it never starts.
+      if (dep !== job.id && context.jobs.has(dep) && !complete.has(dep) && !liveIds.has(dep)) {
+        problems.push(`The job ${job.id} depends on the job ${dep}, which stopped and does not wait.`);
+      }
+    }
+  }
+  const deps = new Map(live.map((job) => [job.id, Array.isArray(job.deps) ? job.deps : []]));
+  for (const component of stronglyConnectedComponents(deps.keys(), (id) => deps.get(id) ?? [])) {
+    if (component.length > 1) problems.push(`The jobs ${component.join(", ")} depend on each other.`);
+  }
+  for (const run of state.running) {
+    if (typeof run.start !== "number" || !Number.isFinite(run.start)) problems.push(`The job ${run.job.id} has a start that is not a finite number.`);
+  }
+  for (const record of state.ended) {
+    if (!Number.isFinite(record.start) || !Number.isFinite(record.end) || record.end < record.start) problems.push(`The ended record of the job ${record.id} has a bad time.`);
+  }
+  if (typeof state.seed !== "number" || !Number.isFinite(state.seed)) problems.push("The seed is not a finite number.");
+  if (!Number.isInteger(state.ticks) || state.ticks < 0) problems.push("The count of the ticks is not a whole number of 0 or more.");
+  return problems;
+}

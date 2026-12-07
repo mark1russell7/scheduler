@@ -1,0 +1,207 @@
+/**
+ * The share rule of one level of queues. Each queue has a share of the workers. The queue that is furthest below its
+ * target gets the next pick.
+ *
+ * The rule has no clock and no state. Each fact is in its input, so the same input gives the same picks.
+ */
+
+/** One queue of a level and its share of the workers. */
+export interface QueueShare {
+  readonly id: string;
+  /** The weight of the queue, above 0. A queue with the share 2 gets two times the workers of a queue with the share 1. */
+  readonly share: number;
+}
+
+/** The facts of one entry that the share rule reads. */
+export interface ShareEntry {
+  /** The id of the queue of the entry. */
+  readonly queue: string;
+  /** The priority of the entry. The value 0 comes first. */
+  readonly priority: number;
+  /** The affinity key of the entry, or `null`. An entry with a warm key comes before an equal entry with a cold key. */
+  readonly affinity: string | null;
+  /** The time, in milliseconds, from which the entry waits. */
+  readonly since: number;
+}
+
+/** The rule of the entries that waited too long. An overdue entry of a high priority gets the next pick, also over the shares. */
+export interface OverdueRule {
+  /** The wait, in milliseconds, after which an entry is overdue. */
+  readonly afterMs: number;
+  /** The largest priority number of the rule. The value 1 applies the rule to the priorities 0 and 1. */
+  readonly maxPriority: number;
+}
+
+/** The input of the share rule of one level. */
+export interface ShareInput<E extends ShareEntry> {
+  readonly queues: readonly QueueShare[];
+  /** The queue that gets each unused share, or `null`. With `null`, the queues with entries get it by their shares. */
+  readonly spill: string | null;
+  /** The entries that wait. The rule leaves out an entry of an unknown queue. The order of the list decides the last tie. */
+  readonly entries: readonly E[];
+  /** The count of the running entries of each queue. */
+  readonly running: Readonly<Record<string, number>>;
+  /** The count of the picks of each queue in the window of the service. It is the memory of the rule. */
+  readonly served?: Readonly<Record<string, number>> | undefined;
+  /** The affinity keys that are warm. */
+  readonly warm: readonly string[];
+  /** The time of the picks, in milliseconds. */
+  readonly now: number;
+  /** The wait, in milliseconds, that adds one full worker to the score of a queue. The value 0 stops the aging. */
+  readonly agingMs: number;
+  readonly overdue?: OverdueRule | undefined;
+}
+
+/** One pick of the share rule, with the facts of its queue at the time of the pick. */
+export interface SharePick<E> {
+  readonly entry: E;
+  /** The target of the queue: its part of the workers, with the pick. */
+  readonly target: number;
+  /** The load of the queue before the pick: its running entries, its served picks and its earlier picks of this call. */
+  readonly load: number;
+  /** The aging of the queue, from 0 to 1. */
+  readonly aging: number;
+}
+
+/** The largest difference of two scores that is a tie. */
+const TIE = 1e-9;
+
+/** This function gives the own value of a key of a record. A name of `Object.prototype` is not a key of the record. */
+function own(record: Readonly<Record<string, number>> | undefined, key: string): number | undefined {
+  return record !== undefined && Object.hasOwn(record, key) ? record[key] : undefined;
+}
+
+/**
+ * This function gives the problems of the queues of one level. An empty list tells that the queues are good.
+ *
+ * @param queues - The queues of the level.
+ * @param spill - The id of the spill queue, or `null`.
+ */
+export function shareProblems(queues: readonly QueueShare[], spill: string | null): string[] {
+  const problems: string[] = [];
+  const seen = new Set<string>();
+  for (const queue of queues) {
+    if (typeof queue.id !== "string" || queue.id.trim() === "") problems.push("A queue needs an id.");
+    else if (seen.has(queue.id)) problems.push(`The queue ${queue.id} is in the list two times.`);
+    seen.add(queue.id);
+    if (typeof queue.share !== "number" || !Number.isFinite(queue.share) || queue.share <= 0) problems.push(`The queue ${queue.id} needs a share above 0.`);
+  }
+  if (spill !== null && !seen.has(spill)) problems.push(`The spill queue ${spill} is not in the list of queues.`);
+  return problems;
+}
+
+/**
+ * This function gives the target of each queue that has work: its part of the workers.
+ *
+ * - A queue with no work gives its unused part to the spill queue.
+ * - When the spill queue has no work, the queues with work get that part by their shares.
+ * - A queue with no work keeps the part that its running entries use.
+ *
+ * @param queues - The queues of the level.
+ * @param spill - The id of the spill queue, or `null`.
+ * @param running - The load of each queue.
+ * @param hasWork - The function that tells if a queue has an entry that waits.
+ * @param workers - The count of the workers to divide.
+ * @returns The target of each queue that has work, in the order of the queues.
+ */
+export function shareTargets(
+  queues: readonly QueueShare[],
+  spill: string | null,
+  running: Readonly<Record<string, number>>,
+  hasWork: (id: string) => boolean,
+  workers: number,
+): Map<string, number> {
+  const total = queues.reduce((sum, queue) => sum + queue.share, 0);
+  const out = new Map<string, number>();
+  if (total <= 0) return out;
+  let unused = 0;
+  for (const queue of queues) {
+    const target = (queue.share / total) * workers;
+    if (hasWork(queue.id)) out.set(queue.id, target);
+    else unused += Math.max(0, target - (own(running, queue.id) ?? 0));
+  }
+  if (unused > 0 && out.size > 0) {
+    if (spill !== null && out.has(spill)) out.set(spill, (out.get(spill) ?? 0) + unused);
+    else {
+      const working = queues.filter((queue) => out.has(queue.id));
+      const weight = working.reduce((sum, queue) => sum + queue.share, 0);
+      for (const queue of working) out.set(queue.id, (out.get(queue.id) ?? 0) + (unused * queue.share) / weight);
+    }
+  }
+  return out;
+}
+
+/**
+ * This function gives the order of the entries of one queue. An overdue entry goes first, and the oldest overdue entry
+ * goes before the others. Then the order is the priority, a warm affinity key, the oldest entry and the order of the input.
+ */
+function inQueueOrder<E extends ShareEntry>(entries: readonly E[], warm: ReadonlySet<string>, late: (entry: E) => boolean): E[] {
+  return entries
+    .map((entry, index) => ({ entry, index }))
+    .sort(
+      (a, b) =>
+        Number(late(b.entry)) - Number(late(a.entry)) ||
+        (late(a.entry) ? a.entry.since - b.entry.since : 0) ||
+        a.entry.priority - b.entry.priority ||
+        Number(b.entry.affinity !== null && warm.has(b.entry.affinity)) - Number(a.entry.affinity !== null && warm.has(a.entry.affinity)) ||
+        a.entry.since - b.entry.since ||
+        a.index - b.index,
+    )
+    .map((item) => item.entry);
+}
+
+/**
+ * This function gives the picks of one level of queues, in their order.
+ *
+ * - The load of a queue is the sum of its running entries, its served picks and its earlier picks of this call.
+ * - Each pick goes to the queue with the largest score: its target less its load, plus its aging.
+ * - The aging of a queue grows with the wait of its oldest entry, up to one full worker after `agingMs`.
+ * - A tie of the scores goes to the queue with the larger aging, then to the first queue of the list.
+ * - With an overdue rule, the queue whose first entry is overdue gets the pick. The oldest such entry goes first.
+ *
+ * @param input - The queues, the entries and the counts.
+ * @param limit - The largest count of picks. Without it, the function picks each entry of a known queue.
+ * @returns The picks. Each pick has the same entry object as the input.
+ */
+export function shareOrder<E extends ShareEntry>(input: ShareInput<E>, limit: number = Number.POSITIVE_INFINITY): SharePick<E>[] {
+  const known = new Set(input.queues.map((queue) => queue.id));
+  const warm = new Set(input.warm);
+  const lists = new Map<string, E[]>();
+  for (const queue of input.queues) lists.set(queue.id, []);
+  for (const entry of input.entries) if (known.has(entry.queue)) lists.get(entry.queue)?.push(entry);
+  const rule = input.overdue;
+  const late = (entry: E): boolean => rule !== undefined && entry.priority <= rule.maxPriority && input.now - entry.since >= rule.afterMs;
+  for (const [id, list] of lists) lists.set(id, inQueueOrder(list, warm, late));
+  // A record with no prototype: a queue can have each id, also a name of Object.prototype.
+  const loads = Object.create(null) as Record<string, number>;
+  for (const queue of input.queues) loads[queue.id] = Math.max(0, own(input.running, queue.id) ?? 0) + Math.max(0, own(input.served, queue.id) ?? 0);
+  let workers = Object.values(loads).reduce((sum, n) => sum + n, 0);
+  const picks: SharePick<E>[] = [];
+  while (picks.length < limit) {
+    const hasWork = (id: string): boolean => (lists.get(id)?.length ?? 0) > 0;
+    const target = shareTargets(input.queues, input.spill, loads, hasWork, workers + 1);
+    let best: { id: string; score: number; aging: number } | null = null;
+    // An overdue first entry of a queue gets the next pick: the oldest overdue first entry goes first.
+    const lateHeads = input.queues.flatMap((queue) => {
+      const head = lists.get(queue.id)?.[0];
+      return head !== undefined && late(head) ? [{ id: queue.id, since: head.since }] : [];
+    });
+    const oldestLate = lateHeads.reduce((min, head) => Math.min(min, head.since), Number.POSITIVE_INFINITY);
+    for (const queue of input.queues) {
+      const list = lists.get(queue.id) ?? [];
+      if (list.length === 0) continue;
+      if (lateHeads.length > 0 && !lateHeads.some((head) => head.id === queue.id && head.since === oldestLate)) continue;
+      const oldest = list.reduce((min, entry) => Math.min(min, entry.since), Number.POSITIVE_INFINITY);
+      const aging = input.agingMs > 0 ? Math.min(1, Math.max(0, input.now - oldest) / input.agingMs) : 0;
+      const score = (target.get(queue.id) ?? 0) - (loads[queue.id] ?? 0) + aging;
+      if (best === null || score > best.score + TIE || (Math.abs(score - best.score) <= TIE && aging > best.aging)) best = { id: queue.id, score, aging };
+    }
+    if (best === null) break;
+    const entry = lists.get(best.id)?.shift();
+    if (entry === undefined) break;
+    picks.push({ entry, target: target.get(best.id) ?? 0, load: loads[best.id] ?? 0, aging: best.aging });
+    loads[best.id] = (loads[best.id] ?? 0) + 1;
+    workers += 1;
+  }
+  return picks;
+}

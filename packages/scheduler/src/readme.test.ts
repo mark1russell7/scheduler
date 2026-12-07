@@ -1,0 +1,65 @@
+import { enumerateSpace } from "@mark1russell7/strategy-space";
+import { describe, expect, it } from "vitest";
+import { POLICIES, emptyState, pickDifference, policyOf, policyProblems, policySpace, replay, stateProblems, type Job, type SchedulerEvent } from "./index.ts";
+import { multiqueueOrder } from "./multiqueue/index.ts";
+
+// These tests hold the examples of the README. Change the README and this file together.
+describe("the examples of the README", () => {
+  it("gives the picks of the first example", () => {
+    const tree = { queues: [{ id: "build", share: 2 }, { id: "docs", share: 1 }], spill: null };
+    const state = emptyState(tree, [{ id: "workers", capacity: 2 }]);
+    const job = (id: string, queue: string, deps: readonly string[] = []): Job => ({
+      id,
+      queue,
+      size: 1,
+      needs: { workers: 1 },
+      deps,
+      priority: 1,
+      affinity: null,
+      since: 0,
+    });
+    const events: SchedulerEvent[] = [
+      { type: "submit", at: 0, job: job("b1", "build") },
+      { type: "submit", at: 0, job: job("b2", "build") },
+      { type: "submit", at: 0, job: job("d1", "docs") },
+      { type: "submit", at: 0, job: job("d2", "docs", ["b1"]) },
+      { type: "tick", at: 0 },
+      { type: "end", at: 60_000, job: "b1" },
+      { type: "tick", at: 60_000 },
+    ];
+    const policy = { kind: "multiqueue" };
+    expect(stateProblems(state)).toEqual([]);
+    const { picks, state: after } = replay(state, policy, events);
+    expect(picks.map((pick) => `${pick.tick}: ${pick.job}`)).toEqual(["0: b1", "0: d1", "1: b2"]);
+    expect(after.waiting.map((item) => item.id)).toEqual(["d2"]);
+    expect(stateProblems(after)).toEqual([]);
+
+    const stored = JSON.stringify({ state, policy, events, picks });
+    const record = JSON.parse(stored) as { state: typeof state; policy: typeof policy; events: SchedulerEvent[]; picks: typeof picks };
+    expect(pickDifference(record.picks, replay(record.state, record.policy, record.events).picks)).toBeNull();
+  });
+
+  it("gives the picks of the flat entry", () => {
+    const candidate = (ref: string, queue: string) => ({ ref, queue, priority: 1, repo: null, since: 0 });
+    const picks = multiqueueOrder({
+      queues: [
+        { id: "a", share: 3 },
+        { id: "b", share: 1 },
+      ],
+      spill: null,
+      candidates: [candidate("a/0", "a"), candidate("a/1", "a"), candidate("a/2", "a"), candidate("b/0", "b")],
+      claims: {},
+      warm: [],
+      now: 0,
+      agingMs: 0,
+    });
+    expect(picks.map((pick) => pick.candidate.ref)).toEqual(["a/0", "a/1", "b/0", "a/2"]);
+  });
+
+  it("gives good policies from the strategy space", () => {
+    const space = policySpace(POLICIES);
+    const policies = enumerateSpace(space, { mode: "sample", n: 30, seed: 7 }).map(policyOf);
+    expect(policies).toHaveLength(30);
+    for (const policy of policies) expect(policyProblems(policy, POLICIES)).toEqual([]);
+  });
+});
