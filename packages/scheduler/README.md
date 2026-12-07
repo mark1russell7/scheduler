@@ -1,0 +1,174 @@
+# @mark1russell7/scheduler
+
+One scheduler engine as data. It decides which jobs start next on shared resources.
+
+The engine is one pure function. It reads no clock, it does no I/O, and it draws only from a seed of the state. Thus the same inputs give the same picks, and a recorded history replays pick for pick.
+
+The package is not on npm at this time. In this repository, use it with `workspace:*`.
+
+## What the package gives
+
+- **Resources.** Each resource has a capacity: workers, the tokens of an account, minutes, megabytes of memory.
+- **A tree of queues with shares.** A queue holds jobs, or it holds child queues. Each queue has a share of its level.
+- **Jobs.** Each job has a size, needs, dependencies, a priority and an affinity key.
+- **Policies as data.** A policy is a record with a kind and params. A registry gives the pure function of each kind.
+- **One pure tick.** `tick(state, policy, now)` gives the picks and the next state.
+- **A replay.** `replay(state, policy, events)` gives the pick history of a list of events.
+- **The multiqueue policy.** It is the first policy: each queue gets its share of the workers.
+
+Each value is plain JSON. A host can store a state, a policy, the events and the picks, and read them again.
+
+## Example
+
+Two queues share two workers. The queue `build` has two times the share of the queue `docs`.
+
+```ts
+import { emptyState, replay, stateProblems, type Job, type SchedulerEvent } from "@mark1russell7/scheduler";
+
+const tree = { queues: [{ id: "build", share: 2 }, { id: "docs", share: 1 }], spill: null };
+const state = emptyState(tree, [{ id: "workers", capacity: 2 }]);
+
+const job = (id: string, queue: string, deps: readonly string[] = []): Job => ({
+  id,
+  queue,
+  size: 1,
+  needs: { workers: 1 },
+  deps,
+  priority: 1,
+  affinity: null,
+  since: 0,
+});
+
+const events: SchedulerEvent[] = [
+  { type: "submit", at: 0, job: job("b1", "build") },
+  { type: "submit", at: 0, job: job("b2", "build") },
+  { type: "submit", at: 0, job: job("d1", "docs") },
+  { type: "submit", at: 0, job: job("d2", "docs", ["b1"]) },
+  { type: "tick", at: 0 },
+  { type: "end", at: 60_000, job: "b1" },
+  { type: "tick", at: 60_000 },
+];
+
+stateProblems(state); // []
+const { picks } = replay(state, { kind: "multiqueue" }, events);
+picks.map((pick) => `${pick.tick}: ${pick.job}`); // ["0: b1", "0: d1", "1: b2"]
+```
+
+The first tick starts one job of each queue, because each queue is below its target. The job `d2` waits for the end of `b1`. The second tick gives the free worker to `build`, because `docs` has its part already.
+
+## The state
+
+A `SchedulerState` has these parts:
+
+| Part | Content |
+| --- | --- |
+| `resources` | The resources and the capacity of each. |
+| `tree` | The tree of the queues, with the share of each queue and an optional spill queue for each level. |
+| `waiting` | The jobs that wait. The order of the list decides the last tie of a policy. |
+| `running` | The jobs that started, with the time of each start. |
+| `ended` | One record for each start that ended: complete, or stopped and back in its queue. |
+| `warm` | The affinity keys that are warm. |
+| `seed`, `ticks` | The seed of the state and the count of the ticks. A policy that draws gets its seed from them. |
+
+`stateProblems(state)` gives the problems of a state as a list of sentences. An empty list tells that the state is good. A cycle of dependencies is a problem.
+
+The size of a job is one number or a law of sizes. A law is a `DistributionSpec` of `@mark1russell7/rigor-generators`, for example the measured sizes of earlier jobs. `sizeQuantile(size, p)` gives a quantile of a size. The tick does not read the size: it is data for a policy or for a simulator.
+
+## The tick
+
+`tick` asks the policy for one job at a time, and it starts each chosen job at the time `now`. A job can start when each dependency is complete and its needs fit in the free amount of each resource. The tick stops when no job can start, or when the policy gives no job.
+
+A job that does not fit stays in its queue, and the tick continues with the jobs that fit.
+
+## Events and the replay
+
+An event is a fact with its time, or a tick:
+
+- `submit` adds a job.
+- `end` tells that a job is complete.
+- `requeue` stops a job and puts it back in its queue.
+- `capacity` gives a resource a new capacity.
+- `warm` changes the list of the warm affinity keys.
+- `tick` does one tick.
+
+`applyEvent(state, event)` applies one fact. `replay` applies a list of events and collects the picks of each tick. `pickDifference(expected, actual)` gives the first place where two histories differ, or `null`.
+
+To hold a history, store the first state, the policy, the events and the picks. A later replay of the stored text gives the same picks.
+
+## Policies
+
+A policy is data: `{ kind: "multiqueue", params: { agingMs: 3_600_000 } }`. A param with no value gets its default. `policyProblems(policy, registry)` gives the problems of a policy.
+
+A host adds its own policy with a `PolicyDefinition`. A definition has a kind, the params with their ranges, and a pure function `next(view, params)`. The function gives one job of `view.ready`, or `null`. Make a registry with `policyRegistry`, and give it to `tick` and `replay`.
+
+The params of the policies are a strategy space of `@mark1russell7/strategy-space`. `policySpace(registry)` gives the space, and each kind of policy is one option of it. Thus the tools of that package check, count, name and sample policies:
+
+```ts
+import { POLICIES, policyOf, policySpace } from "@mark1russell7/scheduler";
+import { enumerateSpace } from "@mark1russell7/strategy-space";
+
+const space = policySpace(POLICIES);
+const policies = enumerateSpace(space, { mode: "sample", n: 30, seed: 7 }).map(policyOf);
+```
+
+## The multiqueue policy
+
+Each queue has a share of the workers. The queue that is furthest below its target gets the next pick.
+
+- The load of a queue counts its running jobs and its starts that ended in the window of the service.
+- A queue with no job that can start gives its unused part to its spill queue. Without a spill queue, the other queues get that part by their shares.
+- The wait of the oldest job of a queue adds to its score, up to one full worker. Thus a small queue does not wait without end.
+- In a tree, the policy applies the rule on each level, from the top level down to a queue that holds jobs.
+- In a queue, the order is an overdue job, then the priority, then a warm affinity key, then the oldest job.
+
+| Param | Default | Content |
+| --- | --- | --- |
+| `agingMs` | 1 day | The wait that adds one full worker to the score of a queue. The value 0 stops the aging. |
+| `servedWindowMs` | 1 day | The window of the memory of the service. |
+| `overdue` | `false` | With `true`, a job that waited too long gets the next pick, also over the shares. |
+| `overdueAfterMs` | 1 day | The wait after which a job is overdue. |
+| `overdueMaxPriority` | 1 | The largest priority number of the overdue rule. |
+
+Each pick has the facts of each level of the tree: the queue, its target, its load and its aging.
+
+## The flat entry
+
+The entry `@mark1russell7/scheduler/multiqueue` gives the same rule with no state. Use it when the caller keeps its own state. Its input is one list of queues, the candidates and the counts.
+
+```ts
+import { multiqueueOrder } from "@mark1russell7/scheduler/multiqueue";
+
+const candidate = (ref: string, queue: string) => ({ ref, queue, priority: 1, repo: null, since: 0 });
+const picks = multiqueueOrder({
+  queues: [
+    { id: "a", share: 3 },
+    { id: "b", share: 1 },
+  ],
+  spill: null,
+  candidates: [candidate("a/0", "a"), candidate("a/1", "a"), candidate("a/2", "a"), candidate("b/0", "b")],
+  claims: {},
+  warm: [],
+  now: 0,
+  agingMs: 0,
+});
+picks.map((pick) => pick.candidate.ref); // ["a/0", "a/1", "b/0", "a/2"]
+```
+
+The entry has `multiqueueOrder`, `multiqueuePick`, `multiqueueTargets` and `multiqueueProblems`. One tick of the engine gives the picks of `multiqueueOrder` for the same facts. A test holds this for each case of the suite and for random inputs.
+
+## The laws that the tests hold
+
+- The running jobs do not hold more of a resource than its capacity after a tick.
+- A tick is a function of its inputs. It does not change its inputs.
+- A job does not start before the end of each dependency.
+- A recorded history replays pick for pick, also from stored JSON text.
+- A replay of two lists in sequence gives the result of a replay of the two lists as one list.
+- The picks of each queue stay near its share of all picks, at each point of the order.
+- The picks do not change when the queues get other ids.
+- A record of the picks of the first implementation of the multiqueue holds each pick of the policy.
+
+## Limits
+
+- The tick has no reservation. A large job can wait while small jobs take the free amounts.
+- The state keeps each ended record. A prune of the old records is a next step.
+- The package has one policy and no simulator. The roadmap of the repository has the next steps.

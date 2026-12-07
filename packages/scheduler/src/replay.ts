@@ -1,0 +1,126 @@
+/**
+ * Events and the replay. A list of events with the first state and the policy gives the pick history again, pick for pick.
+ */
+import { canonicalJson } from "@mark1russell7/rigor-generators";
+import { jobContext, jobProblems, type Job, type SchedulerState } from "./model.ts";
+import { POLICIES } from "./policies.ts";
+import { resolvePolicy, type PolicyRegistry, type PolicySpec } from "./policy.ts";
+import { tickWith, type JobPick, type TickResult } from "./tick.ts";
+
+/**
+ * One fact that changes a state between the ticks. Each event has its time `at`, in milliseconds.
+ *
+ * - `submit`: a new job waits. Its dependencies are jobs of the state.
+ * - `end`: a running job is complete.
+ * - `requeue`: a running job stops and waits again, from the time of the event, at the end of the list.
+ * - `capacity`: a resource gets a new capacity. A new id adds a resource.
+ * - `warm`: the list of the warm affinity keys changes.
+ */
+export type FactEvent =
+  | { readonly type: "submit"; readonly at: number; readonly job: Job }
+  | { readonly type: "end"; readonly at: number; readonly job: string }
+  | { readonly type: "requeue"; readonly at: number; readonly job: string }
+  | { readonly type: "capacity"; readonly at: number; readonly resource: string; readonly capacity: number }
+  | { readonly type: "warm"; readonly at: number; readonly keys: readonly string[] };
+
+/** One event of a replay: a fact, or a tick at the time `at`. */
+export type SchedulerEvent = FactEvent | { readonly type: "tick"; readonly at: number };
+
+/** The first place where two pick histories differ. A history that ends early has `null` at that place. */
+export interface PickDifference {
+  /** The index of the pick, from 0. */
+  readonly index: number;
+  readonly expected: JobPick | null;
+  readonly actual: JobPick | null;
+}
+
+/**
+ * This function applies one fact to a state. It is pure, and it does not change its inputs.
+ * A state with no problem stays a state with no problem.
+ *
+ * @throws RangeError when the event is not good. Examples are a job that the state has already and the end of a job with no start.
+ */
+export function applyEvent(state: SchedulerState, event: FactEvent): SchedulerState {
+  if (typeof event.at !== "number" || !Number.isFinite(event.at)) throw new RangeError("The time of an event is a finite number.");
+  switch (event.type) {
+    case "submit": {
+      const context = jobContext(state);
+      const problems = jobProblems(event.job, context);
+      if (context.jobs.has(event.job.id)) problems.push(`The state has the job ${event.job.id} already.`);
+      if (problems.length > 0) throw new RangeError(problems.join(" "));
+      return { ...state, waiting: [...state.waiting, event.job] };
+    }
+    case "end":
+    case "requeue": {
+      const index = state.running.findIndex((run) => run.job.id === event.job);
+      const run = state.running[index];
+      if (run === undefined) throw new RangeError(`The job ${String(event.job)} does not run.`);
+      if (event.at < run.start) throw new RangeError(`The job ${event.job} ends before its start.`);
+      const running = state.running.filter((_, at) => at !== index);
+      const ended = [...state.ended, { id: run.job.id, queue: run.job.queue, start: run.start, end: event.at, done: event.type === "end" }];
+      if (event.type === "end") return { ...state, running, ended };
+      return { ...state, running, ended, waiting: [...state.waiting, { ...run.job, since: event.at }] };
+    }
+    case "capacity": {
+      const { resource, capacity } = event;
+      if (typeof resource !== "string" || resource.trim() === "") throw new RangeError("A resource needs an id.");
+      if (typeof capacity !== "number" || !Number.isFinite(capacity) || capacity < 0) throw new RangeError(`The resource ${resource} needs a capacity of 0 or more.`);
+      if (!state.resources.some((item) => item.id === resource)) return { ...state, resources: [...state.resources, { id: resource, capacity }] };
+      return { ...state, resources: state.resources.map((item) => (item.id === resource ? { ...item, capacity } : item)) };
+    }
+    case "warm":
+      return { ...state, warm: [...event.keys] };
+    default:
+      throw new RangeError(`The event type ${String((event as { readonly type?: unknown }).type)} is not known.`);
+  }
+}
+
+/**
+ * This function replays a list of events from a first state. Each fact changes the state, and each tick adds its picks.
+ *
+ * - The result is a function of its inputs only. Thus a recorded list of events gives the recorded picks again.
+ * - A replay of two lists in sequence gives the same result as a replay of the two lists as one list.
+ * - The events go in the order of the list. Give them in the order of their times.
+ *
+ * @param initial - The state before the first event.
+ * @param policy - The policy as data.
+ * @param events - The facts and the ticks.
+ * @param registry - The definitions of the policies. The default has the policies of the package.
+ * @returns The picks of all ticks in their order, and the state after the last event.
+ * @throws RangeError when the policy or an event is not good. The message has the index of the event.
+ */
+export function replay(initial: SchedulerState, policy: PolicySpec, events: readonly SchedulerEvent[], registry: PolicyRegistry = POLICIES): TickResult {
+  const resolved = resolvePolicy(policy, registry);
+  const picks: JobPick[] = [];
+  let state = initial;
+  events.forEach((event, index) => {
+    try {
+      if (event.type === "tick") {
+        const result = tickWith(state, resolved, event.at);
+        for (const pick of result.picks) picks.push(pick);
+        state = result.state;
+      } else state = applyEvent(state, event);
+    } catch (error) {
+      if (error instanceof RangeError) throw new RangeError(`The event ${index} is not good. ${error.message}`, { cause: error });
+      throw error;
+    }
+  });
+  return { picks, state };
+}
+
+/**
+ * This function compares two pick histories. It gives the first place where they differ, or `null` when they are equal.
+ * Two picks are equal when their canonical JSON texts are equal.
+ *
+ * @param expected - The recorded history.
+ * @param actual - The history of a replay.
+ */
+export function pickDifference(expected: readonly JobPick[], actual: readonly JobPick[]): PickDifference | null {
+  const count = Math.max(expected.length, actual.length);
+  for (let index = 0; index < count; index += 1) {
+    const before = expected[index] ?? null;
+    const after = actual[index] ?? null;
+    if (before === null || after === null || canonicalJson(before) !== canonicalJson(after)) return { index, expected: before, actual: after };
+  }
+  return null;
+}

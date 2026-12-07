@@ -1,0 +1,185 @@
+import fc from "fast-check";
+import { describe, expect, it } from "vitest";
+import { recordForm } from "../../test/golden-record.ts";
+import { tickOrder } from "../../test/support.ts";
+import { multiqueueOrder, type MultiqueueInput } from "./index.ts";
+import { shareOrder, shareProblems, shareTargets, type QueueShare, type ShareEntry, type ShareInput } from "./kernel.ts";
+
+// A fixed time, so that no test reads the clock.
+const NOW = Date.parse("2099-01-05T12:00:00Z");
+const HOUR = 3_600_000;
+const KEYS = ["key/one", "key/two", "key/three"];
+
+interface Entry extends ShareEntry {
+  readonly ref: string;
+}
+
+const entry = (ref: string, queue: string, extra: Partial<Entry> = {}): Entry => ({ ref, queue, priority: 2, affinity: null, since: NOW - HOUR, ...extra });
+const level = (extra: Partial<ShareInput<Entry>>): ShareInput<Entry> => ({ queues: [], spill: null, entries: [], running: {}, warm: [], now: NOW, agingMs: 0, ...extra });
+
+/** This function gives the picks as plain values: the ref, the queue, the target, the load and the aging of each pick. */
+const plain = (input: ShareInput<Entry>, limit?: number): (string | number)[][] =>
+  shareOrder(input, limit).map((pick) => [pick.entry.ref, pick.entry.queue, pick.target, pick.load, pick.aging]);
+
+/** The arbitrary of an input of the flat policy with whole counts. The engine can hold each such input as a state. */
+const wholeInputArb: fc.Arbitrary<MultiqueueInput> = fc
+  .record({
+    shares: fc.array(fc.constantFrom(1, 1, 2, 3, 0.5, 2.5), { minLength: 1, maxLength: 5 }),
+    spill: fc.option(fc.nat({ max: 4 }), { nil: null }),
+    candidates: fc.array(
+      fc.record({
+        queue: fc.nat({ max: 5 }),
+        priority: fc.integer({ min: 0, max: 3 }),
+        repo: fc.option(fc.nat({ max: 2 }), { nil: null }),
+        hours: fc.integer({ min: 0, max: 96 }),
+      }),
+      { maxLength: 20 },
+    ),
+    claims: fc.array(fc.integer({ min: 0, max: 3 }), { maxLength: 5 }),
+    served: fc.option(fc.array(fc.integer({ min: 0, max: 3 }), { maxLength: 5 }), { nil: null }),
+    warm: fc.subarray(KEYS),
+    agingMs: fc.constantFrom(0, 6 * HOUR, 24 * HOUR),
+    overdue: fc.option(fc.record({ afterMs: fc.constantFrom(HOUR, 24 * HOUR, 48 * HOUR), maxPriority: fc.integer({ min: 0, max: 3 }) }), { nil: null }),
+  })
+  .map(({ shares, spill, candidates, claims, served, warm, agingMs, overdue }) => {
+    const queues = shares.map((share, i) => ({ id: `q${i}`, share }));
+    const counts = (values: readonly number[]): Record<string, number> => Object.fromEntries(values.slice(0, queues.length).map((count, i) => [`q${i}`, count]));
+    return {
+      queues,
+      spill: spill === null ? null : `q${spill % queues.length}`,
+      // The queue with the largest number is not in the list of queues.
+      candidates: candidates.map((item, i) => ({
+        ref: `job/${i}`,
+        queue: item.queue === 5 ? "x" : `q${item.queue % queues.length}`,
+        priority: item.priority,
+        repo: item.repo === null ? null : (KEYS[item.repo] ?? null),
+        since: NOW - item.hours * HOUR,
+      })),
+      claims: counts(claims),
+      ...(served === null ? {} : { served: counts(served) }),
+      warm,
+      now: NOW,
+      agingMs,
+      ...(overdue === null ? {} : { overdue }),
+    };
+  });
+
+describe("the share rule of one level", () => {
+  it("gives the picks with the facts of each queue at the time of the pick", () => {
+    const queues = [{ id: "a", share: 3 }, { id: "b", share: 1 }];
+    const entries = [entry("a/0", "a"), entry("a/1", "a"), entry("a/2", "a"), entry("b/0", "b")];
+    expect(plain(level({ queues, entries }))).toEqual([
+      ["a/0", "a", 0.75, 0, 0],
+      ["a/1", "a", 1.5, 1, 0],
+      ["b/0", "b", 0.75, 0, 0],
+      // The queue b has no entry and one earlier pick, so it has no unused part to give.
+      ["a/2", "a", 3, 2, 0],
+    ]);
+  });
+
+  it("gives the entry objects of the input, and does not change the input", () => {
+    const entries = [entry("a/0", "a"), entry("b/0", "b")];
+    const input = level({ queues: [{ id: "a", share: 1 }, { id: "b", share: 1 }], entries });
+    const before = JSON.stringify(input);
+    const picks = shareOrder(input);
+    expect(picks.map((pick) => pick.entry)).toEqual(entries);
+    picks.forEach((pick) => expect(entries).toContain(pick.entry));
+    expect(JSON.stringify(input)).toBe(before);
+  });
+
+  it("gives no pick for a limit of 0, for no queue and for queues with no share", () => {
+    const entries = [entry("a/0", "a")];
+    expect(shareOrder(level({ queues: [{ id: "a", share: 1 }], entries }), 0)).toEqual([]);
+    expect(shareOrder(level({ entries }))).toEqual([]);
+    expect([...shareTargets([{ id: "a", share: 0 }], null, {}, () => true, 4)]).toEqual([]);
+  });
+
+  it("takes a queue id that is a name of Object.prototype as each other id", () => {
+    const ids = ["constructor", "__proto__", "toString", "hasOwnProperty"];
+    const plainIds = ["q0", "q1", "q2", "q3"];
+    const build = (names: readonly string[]): ShareInput<Entry> => {
+      const queues = names.map((id, i) => ({ id, share: i === 0 ? 2 : 1 }));
+      const entries = names.flatMap((id, k) => Array.from({ length: 3 }, (_, i) => entry(`${k}/${i}`, id, { priority: (i + k) % 3, since: NOW - (i + k) * HOUR })));
+      // A record from JSON has each key as its own key, also the key __proto__.
+      const running = JSON.parse(`{"${names[1] ?? ""}": 2, "${names[2] ?? ""}": 1}`) as Record<string, number>;
+      const served = JSON.parse(`{"${names[0] ?? ""}": 1}`) as Record<string, number>;
+      return level({ queues, spill: names[3] ?? null, entries, running, served, agingMs: 6 * HOUR });
+    };
+    const picks = plain(build(ids));
+    expect(picks).toHaveLength(12);
+    expect(picks.flat().every((value) => typeof value === "string" || Number.isFinite(value))).toBe(true);
+    const renamed = plain(build(plainIds)).map(([ref, queue, ...numbers]) => [ref, ids[plainIds.indexOf(String(queue))], ...numbers]);
+    expect(picks).toEqual(renamed);
+    // The counts of the record are in the loads: the queue with 2 running entries starts with the load 2.
+    expect(picks.find(([, queue]) => queue === "__proto__")?.[3]).toBe(2);
+    expect(Object.fromEntries(shareTargets([{ id: "constructor", share: 1 }, { id: "toString", share: 1 }], null, {}, (id) => id === "toString", 4))).toEqual({ toString: 4 });
+    expect(shareProblems(ids.map((id) => ({ id, share: 1 })), "__proto__")).toEqual([]);
+  });
+
+  it("does not read a count of a queue from Object.prototype", () => {
+    const queues = [{ id: "valueOf", share: 1 }, { id: "b", share: 1 }];
+    const entries = [entry("v/0", "valueOf"), entry("b/0", "b")];
+    // The records have no count for the queue valueOf, so its load is 0 and the first queue gets the tie.
+    expect(plain(level({ queues, entries }))).toEqual([
+      ["v/0", "valueOf", 0.5, 0, 0],
+      ["b/0", "b", 1, 0, 0],
+    ]);
+  });
+
+  it("gives the same picks when the queues have other ids", () => {
+    fc.assert(
+      fc.property(wholeInputArb, fc.constantFrom(1, 2, 5, Number.POSITIVE_INFINITY), (input, limit) => {
+        // The new ids are whole numbers in a falling order. An object lists such keys in a rising order.
+        const rename = (id: string): string => (id === "x" ? "x" : String(90 - Number(id.slice(1)) * 7));
+        const renamed: MultiqueueInput = {
+          ...input,
+          queues: input.queues.map((queue) => ({ ...queue, id: rename(queue.id) })),
+          spill: input.spill === null ? null : rename(input.spill),
+          candidates: input.candidates.map((candidate) => ({ ...candidate, queue: rename(candidate.queue) })),
+          claims: Object.fromEntries(Object.entries(input.claims).map(([id, count]) => [rename(id), count])),
+          ...(input.served === undefined ? {} : { served: Object.fromEntries(Object.entries(input.served).map(([id, count]) => [rename(id), count])) }),
+        };
+        expect(recordForm(multiqueueOrder(renamed, limit))).toEqual(recordForm(multiqueueOrder(input, limit)));
+      }),
+      { numRuns: 150 },
+    );
+  });
+
+  it("holds each queue near its share: after each count of picks, a queue with work has its share of the picks", () => {
+    const sharesArb = fc.array(fc.constantFrom(1, 2, 3, 0.5, 2.5), { minLength: 1, maxLength: 5 });
+    fc.assert(
+      fc.property(sharesArb, fc.integer({ min: 1, max: 60 }), (shares, count) => {
+        const queues: QueueShare[] = shares.map((share, i) => ({ id: `q${i}`, share }));
+        // Each queue has more entries than the picks, so each queue has work at each pick.
+        const entries = queues.flatMap((queue) => Array.from({ length: count }, (_, i) => entry(`${queue.id}/${i}`, queue.id)));
+        const picks = shareOrder(level({ queues, entries }), count);
+        expect(picks).toHaveLength(count);
+        const total = shares.reduce((sum, share) => sum + share, 0);
+        const taken = new Map(queues.map((queue) => [queue.id, 0]));
+        picks.forEach((pick, i) => {
+          taken.set(pick.entry.queue, (taken.get(pick.entry.queue) ?? 0) + 1);
+          for (const queue of queues) {
+            const fair = ((i + 1) * queue.share) / total;
+            const got = taken.get(queue.id) ?? 0;
+            // A queue is never one full pick above its share, and the other queues are together never more above theirs.
+            expect(got).toBeLessThan(fair + 1 + 1e-6);
+            expect(got).toBeGreaterThan(fair - (queues.length - 1) - 1e-6);
+          }
+        });
+      }),
+      { numRuns: 100 },
+    );
+  });
+
+  it("gives the picks of the flat entry from one tick of the engine, for each input with whole counts", () => {
+    fc.assert(
+      fc.property(wholeInputArb, fc.constantFrom(1, 2, 5, Number.POSITIVE_INFINITY), (input, limit) => {
+        const flat = multiqueueOrder(input, limit);
+        const engine = tickOrder(input, limit);
+        expect(recordForm(engine)).toEqual(recordForm(flat));
+        engine.forEach((pick, i) => expect(pick.candidate).toBe(flat[i]?.candidate));
+      }),
+      { numRuns: 150 },
+    );
+  });
+});
