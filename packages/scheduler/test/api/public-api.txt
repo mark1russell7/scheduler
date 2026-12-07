@@ -282,7 +282,7 @@ export declare function policySpace(registry: PolicyRegistry): StrategySpace;
 export declare function queuePaths(tree: QueueTree): Map<string, readonly string[]>;
 
 ### build/index.d.ts#readyJobs
-export declare function readyJobs(state: SchedulerState): Job[];
+export declare function readyJobs(state: SchedulerState, now?: number): Job[];
 
 ### build/index.d.ts#replay
 export declare function replay(initial: SchedulerState, policy: PolicySpec, events: readonly SchedulerEvent[], registry?: PolicyRegistry): TickResult;

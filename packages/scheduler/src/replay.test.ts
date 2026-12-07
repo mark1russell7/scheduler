@@ -32,6 +32,21 @@ const EVENTS: readonly SchedulerEvent[] = [
   { type: "tick", at: T + 7 * MINUTE },
 ];
 
+describe("the replay refuses an event that is not good, with its index", () => {
+  it("refuses a time below the time of the event before it", () => {
+    const events: SchedulerEvent[] = [{ type: "submit", at: T, job: job("a1") }, { type: "tick", at: T + 2 * MINUTE }, { type: "end", at: T + 3 * MINUTE, job: "a1" }, { type: "tick", at: T + MINUTE }];
+    expect(() => replay(INITIAL, POLICY, events)).toThrow(new RangeError(`The event 3 is not good. The time ${T + MINUTE} is before the time ${T + 3 * MINUTE} of the event before it.`));
+  });
+
+  it("refuses an event from JSON that lacks a field, with a RangeError and not a TypeError", () => {
+    expect(() => replay(INITIAL, POLICY, [{ type: "warm", at: T } as unknown as SchedulerEvent])).toThrow(new RangeError("The event 0 is not good. The keys of a warm event are a list of texts."));
+    expect(() => replay(INITIAL, POLICY, [{ type: "end", at: T } as unknown as SchedulerEvent])).toThrow(new RangeError("The event 0 is not good. An end or a requeue event names its job with a text."));
+    expect(() => replay(INITIAL, POLICY, [{ type: "submit", at: T } as unknown as SchedulerEvent])).toThrow(new RangeError("The event 0 is not good. A submit event needs a job."));
+    const { deps: _deps, ...noDeps } = job("a1");
+    expect(() => replay(INITIAL, POLICY, [{ type: "submit", at: T, job: noDeps as Job }])).toThrow(/^The event 0 is not good. The job a1 has dependencies that are not a list.$/);
+  });
+});
+
 const pick = (tick: number, minute: number, id: string, queue: string, target: number, load: number): JobPick => ({ tick, at: T + minute * MINUTE, job: id, queue, levels: [{ queue, target, load, aging: 0 }] });
 
 /** The pick history of the recorded events. A replay gives exactly these picks. */

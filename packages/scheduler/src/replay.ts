@@ -44,6 +44,7 @@ export function applyEvent(state: SchedulerState, event: FactEvent): SchedulerSt
   if (typeof event.at !== "number" || !Number.isFinite(event.at)) throw new RangeError("The time of an event is a finite number.");
   switch (event.type) {
     case "submit": {
+      if (typeof event.job !== "object" || event.job === null) throw new RangeError("A submit event needs a job.");
       const context = jobContext(state);
       const problems = jobProblems(event.job, context);
       if (context.jobs.has(event.job.id)) problems.push(`The state has the job ${event.job.id} already.`);
@@ -52,6 +53,7 @@ export function applyEvent(state: SchedulerState, event: FactEvent): SchedulerSt
     }
     case "end":
     case "requeue": {
+      if (typeof event.job !== "string") throw new RangeError("An end or a requeue event names its job with a text.");
       const index = state.running.findIndex((run) => run.job.id === event.job);
       const run = state.running[index];
       if (run === undefined) throw new RangeError(`The job ${String(event.job)} does not run.`);
@@ -69,6 +71,7 @@ export function applyEvent(state: SchedulerState, event: FactEvent): SchedulerSt
       return { ...state, resources: state.resources.map((item) => (item.id === resource ? { ...item, capacity } : item)) };
     }
     case "warm":
+      if (!Array.isArray(event.keys) || !event.keys.every((key) => typeof key === "string")) throw new RangeError("The keys of a warm event are a list of texts.");
       return { ...state, warm: [...event.keys] };
     default:
       throw new RangeError(`The event type ${String((event as { readonly type?: unknown }).type)} is not known.`);
@@ -80,7 +83,7 @@ export function applyEvent(state: SchedulerState, event: FactEvent): SchedulerSt
  *
  * - The result is a function of its inputs only. Thus a recorded list of events gives the recorded picks again.
  * - A replay of two lists in sequence gives the same result as a replay of the two lists as one list.
- * - The events go in the order of the list. Give them in the order of their times.
+ * - The events go in the order of the list. A time below the time of the event before it is a problem.
  *
  * @param initial - The state before the first event.
  * @param policy - The policy as data.
@@ -93,8 +96,12 @@ export function replay(initial: SchedulerState, policy: PolicySpec, events: read
   const resolved = resolvePolicy(policy, registry);
   const picks: JobPick[] = [];
   let state = initial;
+  let last = Number.NEGATIVE_INFINITY;
   events.forEach((event, index) => {
     try {
+      if (typeof event !== "object" || event === null) throw new RangeError("An event is an object.");
+      if (typeof event.at === "number" && event.at < last) throw new RangeError(`The time ${event.at} is before the time ${last} of the event before it.`);
+      if (typeof event.at === "number" && Number.isFinite(event.at)) last = event.at;
       if (event.type === "tick") {
         const result = tickWith(state, resolved, event.at);
         for (const pick of result.picks) picks.push(pick);

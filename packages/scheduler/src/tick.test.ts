@@ -234,6 +234,21 @@ describe("the tick", () => {
     expect(later.map((view) => view.seed)).toEqual(views.map((view) => view.seed));
   });
 
+  it("starts no job before the end of its dependency, also when the record of the end is in the state", () => {
+    const ended = [{ id: "dep", queue: "a", start: T, end: T + 100, done: true }];
+    const before = state(FLAT, SLOTS(2), { waiting: [job("b/1", { queue: "b", deps: ["dep"] })], ended });
+    expect(readyJobs(before, T + 50)).toEqual([]);
+    expect(tick(before, SHARES, T + 50).picks).toEqual([]);
+    expect(tick(before, SHARES, T + 100).picks.map((pick) => pick.job)).toEqual(["b/1"]);
+    // With no time, each complete record counts.
+    expect(readyJobs(before).map((item) => item.id)).toEqual(["b/1"]);
+  });
+
+  it("frees no capacity for a negative need", () => {
+    const before = state(FLAT, SLOTS(1), { waiting: [job("neg", { needs: { slot: -5 } }), job("a/1"), job("a/2"), job("a/3")] });
+    expect(tick(before, { kind: "first" }, T, policyRegistry([firstPolicy()])).picks.map((pick) => pick.job)).toEqual(["neg", "a/1"]);
+  });
+
   it("stops when the policy gives no job", () => {
     const stop: PolicyDefinition = { kind: "stop", params: [], next: () => null };
     const before = state(FLAT, SLOTS(3), { waiting: [job("a/1")] });

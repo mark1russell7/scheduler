@@ -36,9 +36,12 @@ function doneTimes(state: SchedulerState): Map<string, number> {
 /**
  * This function gives the jobs of a state whose dependencies are complete, in the order of the state.
  * The `since` of a job with dependencies is the later of its own `since` and the end of its last dependency.
+ * A dependency that ends after `now` is not complete at `now`.
  * The function does not examine the needs. `tick` also holds a job whose needs do not fit.
+ *
+ * @param now - The time of the read. The default is the end of time: each complete record counts.
  */
-export function readyJobs(state: SchedulerState): Job[] {
+export function readyJobs(state: SchedulerState, now: number = Number.POSITIVE_INFINITY): Job[] {
   const done = doneTimes(state);
   const ready: Job[] = [];
   for (const job of state.waiting) {
@@ -46,7 +49,7 @@ export function readyJobs(state: SchedulerState): Job[] {
     let open = false;
     for (const dep of job.deps) {
       const end = done.get(dep);
-      if (end === undefined) open = true;
+      if (end === undefined || end > now) open = true;
       else if (end > since) since = end;
     }
     if (!open) ready.push(since === job.since ? job : { ...job, since });
@@ -60,13 +63,14 @@ export function tickWith(state: SchedulerState, policy: ResolvedPolicy, now: num
   const capacity = new Map(state.resources.map((resource) => [resource.id, resource.capacity]));
   const used = new Map<string, number>();
   const hold = (job: Job): void => {
-    for (const [key, amount] of Object.entries(job.needs)) used.set(key, (used.get(key) ?? 0) + amount);
+    // A negative need is a problem of the state. It frees nothing.
+    for (const [key, amount] of Object.entries(job.needs)) used.set(key, (used.get(key) ?? 0) + Math.max(0, amount));
   };
   for (const run of state.running) hold(run.job);
   // A need of 0 fits also when the resource is full or unknown.
   const fits = (job: Job): boolean => Object.entries(job.needs).every(([key, amount]) => amount <= 0 || (used.get(key) ?? 0) + amount <= (capacity.get(key) ?? 0));
   const originals = new Map(state.waiting.map((job) => [job.id, job]));
-  let open = readyJobs(state);
+  let open = readyJobs(state, now);
   let running: readonly RunningJob[] = state.running;
   const seed = deriveSeed(state.seed, `tick ${state.ticks}`);
   const picks: JobPick[] = [];
@@ -103,7 +107,7 @@ export function tickWith(state: SchedulerState, policy: ResolvedPolicy, now: num
  * This function does one tick. It asks the policy for one job at a time, and starts each chosen job at `now`.
  * It stops when no job can start or when the policy gives no job.
  *
- * - A job can start when each dependency is complete and its needs fit in the free amount of each resource.
+ * - A job can start when each dependency ended at `now` or before, and its needs fit in the free amount of each resource.
  * - Thus a job does not start when it takes a resource above its capacity.
  * - The function is pure: it reads no clock, it does no I/O and it does not change its inputs.
  * - The same state, policy and time give the same picks. A policy that draws gets its seed from the state.

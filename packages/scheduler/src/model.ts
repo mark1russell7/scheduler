@@ -109,7 +109,8 @@ export function queuePaths(tree: QueueTree): Map<string, readonly string[]> {
       seen.add(queue.id);
       const path = [...above, queue.id];
       if (queue.queues === undefined) paths.set(queue.id, path);
-      else walk(queue.queues, path);
+      // A list of queues that is not a list is a problem of the tree. Such a queue holds no jobs.
+      else if (Array.isArray(queue.queues)) walk(queue.queues, path);
     }
   };
   walk(tree.queues, []);
@@ -117,6 +118,11 @@ export function queuePaths(tree: QueueTree): Map<string, readonly string[]> {
 }
 
 /** This function tells if a value is a finite number of 0 or more. */
+/** This function tells whether a value is a record: an object that is not null and not a list. */
+function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 function isAmount(value: unknown): boolean {
   return typeof value === "number" && Number.isFinite(value) && value >= 0;
 }
@@ -133,7 +139,8 @@ function treeProblems(tree: QueueTree): string[] {
       seen.add(id);
     }
     for (const queue of queues) {
-      if (queue.queues === undefined) {
+      if (queue.queues !== undefined && !Array.isArray(queue.queues)) problems.push(`The queue ${queue.id} has a list of queues that is not a list.`);
+      else if (queue.queues === undefined) {
         if (queue.spill !== undefined && queue.spill !== null) problems.push(`The queue ${queue.id} holds jobs, so it has no spill queue.`);
       } else if (queue.queues.length === 0) problems.push(`The queue ${queue.id} has an empty list of queues.`);
       else walk(queue.queues, queue.spill ?? null);
@@ -161,7 +168,7 @@ function queueIds(tree: QueueTree): Set<string> {
   const walk = (queues: readonly Queue[]): void => {
     for (const queue of queues) {
       ids.add(queue.id);
-      if (queue.queues !== undefined) walk(queue.queues);
+      if (Array.isArray(queue.queues)) walk(queue.queues);
     }
   };
   walk(tree.queues);
@@ -189,13 +196,16 @@ export function jobProblems(job: Job, context: JobContext): string[] {
   else if (!context.leaves.has(job.queue)) problems.push(`The job ${job.id} is in the queue ${job.queue}, which holds queues.`);
   const size = sizeProblem(job.size);
   if (size !== undefined) problems.push(`The job ${job.id} has a bad size: ${size}.`);
-  for (const [key, amount] of Object.entries(job.needs)) {
+  if (!isRecord(job.needs)) problems.push(`The job ${job.id} has needs that are not a record of amounts.`);
+  for (const [key, amount] of Object.entries(isRecord(job.needs) ? job.needs : {})) {
     if (!context.resources.has(key)) problems.push(`The job ${job.id} needs the unknown resource ${key}.`);
     if (!isAmount(amount)) problems.push(`The job ${job.id} needs an amount of ${key} that is not a finite number of 0 or more.`);
   }
   if (typeof job.priority !== "number" || !Number.isFinite(job.priority)) problems.push(`The job ${job.id} has a priority that is not a finite number.`);
   if (typeof job.since !== "number" || !Number.isFinite(job.since)) problems.push(`The job ${job.id} has a wait start that is not a finite number.`);
-  for (const dep of job.deps) {
+  if (job.affinity !== null && typeof job.affinity !== "string") problems.push(`The job ${job.id} has an affinity that is not a text or null.`);
+  if (!Array.isArray(job.deps)) problems.push(`The job ${job.id} has dependencies that are not a list.`);
+  for (const dep of Array.isArray(job.deps) ? job.deps : []) {
     if (dep === job.id) problems.push(`The job ${job.id} depends on itself.`);
     else if (!context.jobs.has(dep)) problems.push(`The job ${job.id} depends on the unknown job ${dep}.`);
   }
@@ -210,6 +220,10 @@ export function jobProblems(job: Job, context: JobContext): string[] {
  * can change.
  */
 export function stateProblems(state: SchedulerState): string[] {
+  const lists = (["resources", "waiting", "running", "ended", "warm"] as const).filter((key) => !Array.isArray(state[key]));
+  if (lists.length > 0) return lists.map((key) => `The state has no list of ${key}.`);
+  if (!isRecord(state.tree) || !Array.isArray(state.tree.queues)) return ["The state has no tree of queues."];
+  for (const run of state.running) if (!isRecord(run) || !isRecord(run.job)) return ["A running record has no job."];
   const problems: string[] = [];
   const resources = new Set<string>();
   for (const resource of state.resources) {
@@ -221,13 +235,28 @@ export function stateProblems(state: SchedulerState): string[] {
   problems.push(...treeProblems(state.tree));
   const context = jobContext(state);
   const live = [...state.waiting, ...state.running.map((run) => run.job)];
-  const seen = new Set(state.ended.filter((record) => record.done).map((record) => record.id));
+  const seen = new Set<string>();
+  for (const record of state.ended) {
+    if (!record.done) continue;
+    if (seen.has(record.id)) problems.push(`The job ${record.id} has two complete records.`);
+    seen.add(record.id);
+  }
+  const complete = new Set(seen);
+  const liveIds = new Set(live.map((job) => job.id));
   for (const job of live) {
     problems.push(...jobProblems(job, context));
     if (seen.has(job.id)) problems.push(`The job ${job.id} is in the state two times.`);
     seen.add(job.id);
   }
-  const deps = new Map(live.map((job) => [job.id, job.deps]));
+  for (const job of live) {
+    for (const dep of Array.isArray(job.deps) ? job.deps : []) {
+      // A job that stopped and does not wait again never ends, so a job that depends on it never starts.
+      if (dep !== job.id && context.jobs.has(dep) && !complete.has(dep) && !liveIds.has(dep)) {
+        problems.push(`The job ${job.id} depends on the job ${dep}, which stopped and does not wait.`);
+      }
+    }
+  }
+  const deps = new Map(live.map((job) => [job.id, Array.isArray(job.deps) ? job.deps : []]));
   for (const component of stronglyConnectedComponents(deps.keys(), (id) => deps.get(id) ?? [])) {
     if (component.length > 1) problems.push(`The jobs ${component.join(", ")} depend on each other.`);
   }

@@ -119,6 +119,31 @@ describe("the state of a scheduler", () => {
     expect(stateProblems(state({ waiting: [job("x")], ended: [{ ...done, done: false }] }))).toEqual([]);
   });
 
+  it("gives problems, not a TypeError, for a state from JSON that lacks a field", () => {
+    const { deps: _deps, ...noDeps } = job("j");
+    const { needs: _needs, ...noNeeds } = job("k");
+    expect(stateProblems(state({ waiting: [noDeps as Job, noNeeds as Job] }))).toEqual([
+      "The job j has dependencies that are not a list.",
+      "The job k has needs that are not a record of amounts.",
+    ]);
+    expect(stateProblems(state({ waiting: [job("n", { affinity: 3 as unknown as string })] }))).toEqual(["The job n has an affinity that is not a text or null."]);
+    const nullQueues = { queues: [{ id: "a", share: 1, queues: null as unknown as undefined }], spill: null };
+    expect(stateProblems(state({ tree: nullQueues }))).toContain("The queue a has a list of queues that is not a list.");
+    const { waiting: _waiting, ...noWaiting } = state();
+    expect(stateProblems(noWaiting as SchedulerState)).toEqual(["The state has no list of waiting."]);
+    expect(stateProblems({ ...state(), tree: null as unknown as QueueTree })).toEqual(["The state has no tree of queues."]);
+    expect(stateProblems(state({ running: [{ start: T } as unknown as SchedulerState["running"][number]] }))).toEqual(["A running record has no job."]);
+  });
+
+  it("finds two complete records of one job, and a dependency on a job that stopped and does not wait", () => {
+    const done = { id: "x", queue: "a", start: T - 5, end: T, done: true };
+    expect(stateProblems(state({ ended: [done, { ...done, start: T, end: T + 5 }] }))).toEqual(["The job x has two complete records."]);
+    const stopped = { ...done, done: false };
+    expect(stateProblems(state({ waiting: [job("w", { deps: ["x"] })], ended: [stopped] }))).toEqual(["The job w depends on the job x, which stopped and does not wait."]);
+    // The stopped job waits again, so the job w can start after it.
+    expect(stateProblems(state({ waiting: [job("x"), job("w", { deps: ["x"] })], ended: [stopped] }))).toEqual([]);
+  });
+
   it("finds a cycle of dependencies, and accepts a chain", () => {
     const chain = [job("p", { deps: ["q"] }), job("q", { deps: ["r"] }), job("r")];
     expect(stateProblems(state({ waiting: chain }))).toEqual([]);
