@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/package",
   "name": "@mark1russell7/scheduler",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "One scheduler engine as data: resources, a tree of queues with shares, jobs with needs and dependencies, policies as data, one pure tick and the replay of a pick history.",
   "keywords": [
     "scheduler",
