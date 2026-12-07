@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json.schemastore.org/package",
+  "name": "scheduler-monorepo",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.25.1",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "package": "template package",
+    "template": "template repo",
+    "test": "pnpm -r run test",
+    "build:actions": "pnpm --filter @mark1russell7/conventions run build:actions",
+    "typecheck": "pnpm -r run typecheck && pnpm run typecheck:scripts",
+    "typecheck:scripts": "tsc -p tsconfig.scripts.json",
+    "lint:ste": "ste-lint",
+    "check:boundaries": "depcruise --config .dependency-cruiser.ts packages",
+    "check:api": "api-report check",
+    "check:conventions": "conventions check"
+  },
+  "sitePages": {
+    "bareErrors": "fail"
+  },
+  "apiReport": {
+    "uniqueNames": true
+  },
+  "devDependencies": {
+    "@changesets/cli": "^3.1.0",
+    "@mark1russell7/api-report": "^0.5.36",
+    "@mark1russell7/boundaries": "^0.4.0",
+    "@mark1russell7/code-shape": "^0.0.2",
+    "@mark1russell7/conventions": "^0.66.2",
+    "@mark1russell7/cue": "^2.0.0",
+    "@mark1russell7/service": "^0.9.3",
+    "@mark1russell7/ste-lint": "^0.11.0",
+    "@mark1russell7/template-cli": "^0.1.16",
+    "@mark1russell7/text": "^0.0.35",
+    "@swc/core": "^1.15.0",
+    "@types/node": "^26.6.5",
+    "dependency-cruiser": "^18.7.0",
+    "publint": "^0.3.25",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "yaml": "^2.9.1"
+  },
+  "releaseTrain": {
+    "keep": {
+      "packages/site": {
+        "@mark1russell7/packing": "The data stamp of the packing explorer is a study of packing 0.6.1 (src/data-stamps.ts). A newer packing gives no number of that record, so the site keeps this exact version."
+      }
+    }
+  },
+  "conventions": {
+    "rules": {
+      "no-console": {
+        "fail": true,
+        "reason": "A new repository starts with no console call. Output for a person goes to the printer of @mark1russell7/text/print, and a diagnostic goes to a log record of @mark1russell7/otel-ts."
+      }
+    }
+  }
+}
