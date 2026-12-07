@@ -5,7 +5,7 @@ This file is the plan of scheduler. The Status page of the site reads it, and th
 | ID | Item | Status | Summary |
 | --- | --- | --- | --- |
 | R1 | The first package | done | The package `@mark1russell7/scheduler` has the core: resources, a tree of queues with shares, jobs, policies as data, one pure tick and the replay. Its first policy is the multiqueue. |
-| R2 | The first npm release | waiting | The owner of the npm work publishes 0.1.0 with the bootstrap of a new package. Other repositories cannot import the package before that. |
+| R2 | The first npm release | waiting | The changeset of the package gives the version 0.1.0 in the version pull request. The owner of the npm work then publishes it with the bootstrap of a new package. Other repositories cannot import the package before that. |
 | R3 | The first user of the flat entry | blocked | The first user of the multiqueue replaces its local copy with an import of `@mark1russell7/scheduler/multiqueue`. Its own parity test stays as it is. R2 blocks this item. |
 | R4 | The simulator | open | A Monte Carlo over the dependency graph. It gives the value curve with bands, its velocity and acceleration, and the worth of each item: one pass with the item and one pass without it. Seeds come from `@mark1russell7/rigor-generators`, and fits come from `@mark1russell7/rigor-statistics`. |
 | R5 | More policies | open | First in, first out. Strict priority. The shortest job first, from the law of the sizes. Each policy is one more option of the policy space. |

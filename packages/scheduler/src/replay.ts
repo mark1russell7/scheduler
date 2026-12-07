@@ -65,7 +65,7 @@ export function applyEvent(state: SchedulerState, event: FactEvent): SchedulerSt
       const { resource, capacity } = event;
       if (typeof resource !== "string" || resource.trim() === "") throw new RangeError("A resource needs an id.");
       if (typeof capacity !== "number" || !Number.isFinite(capacity) || capacity < 0) throw new RangeError(`The resource ${resource} needs a capacity of 0 or more.`);
-      if (!state.resources.some((item) => item.id === resource)) return { ...state, resources: [...state.resources, { id: resource, capacity }] };
+      if (state.resources.every((item) => item.id !== resource)) return { ...state, resources: [...state.resources, { id: resource, capacity }] };
       return { ...state, resources: state.resources.map((item) => (item.id === resource ? { ...item, capacity } : item)) };
     }
     case "warm":

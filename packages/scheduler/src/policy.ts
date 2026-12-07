@@ -111,8 +111,9 @@ function examine(policy: PolicySpec, registry: PolicyRegistry): { readonly probl
   if (definition === undefined) return { problems: [`The policy kind ${String(policy.kind)} is not in the registry.`], resolved: undefined };
   const given = policy.params ?? {};
   const problems: string[] = [];
+  const names = new Set(definition.params.map((param) => param.name));
   for (const key of Object.keys(given)) {
-    if (!definition.params.some((param) => param.name === key)) problems.push(`The policy ${definition.kind} has no param ${key}.`);
+    if (!names.has(key)) problems.push(`The policy ${definition.kind} has no param ${key}.`);
   }
   // The params go in their order, because the condition of a param reads the values of the params before it.
   const values: Record<string, ParamValue> = {};

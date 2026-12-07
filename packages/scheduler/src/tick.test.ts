@@ -43,7 +43,8 @@ function held(state: SchedulerState, resource: string): number {
 
 /** This function tells if the needs of a job fit in the free amounts of a state. */
 function fits(state: SchedulerState, item: Job): boolean {
-  return Object.entries(item.needs).every(([key, amount]) => amount <= 0 || held(state, key) + amount <= (state.resources.find((resource) => resource.id === key)?.capacity ?? 0));
+  const capacity = new Map(state.resources.map((resource) => [resource.id, resource.capacity]));
+  return Object.entries(item.needs).every(([key, amount]) => amount <= 0 || held(state, key) + amount <= (capacity.get(key) ?? 0));
 }
 
 describe("the tick", () => {

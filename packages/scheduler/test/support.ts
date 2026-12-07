@@ -80,10 +80,9 @@ export function tickOrder(input: MultiqueueInput, limit: number = Number.POSITIV
 
 /** This function freezes a value and each value in it. A function that changes a frozen input throws. */
 export function deepFreeze<T>(value: T): T {
-  if (typeof value === "object" && value !== null && !Object.isFrozen(value)) {
-    Object.freeze(value);
-    for (const item of Object.values(value)) deepFreeze(item);
-  }
+  if (typeof value !== "object" || value === null || Object.isFrozen(value)) return value;
+  Object.freeze(value);
+  for (const item of Object.values(value)) deepFreeze(item);
   return value;
 }
 
