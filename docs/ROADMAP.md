@@ -20,3 +20,4 @@ This file is the plan of scheduler. The Status page of the site reads it, and th
 | R14 | The demo site | open | Replace the first site with a live demo: a tree of queues, the picks of each tick and the replay of a history. |
 | R15 | Nested jobs and no deadlock | done | A job can run inside a running job, and it takes the unused needs of its parent first. Each job has a claim. Each start keeps a safe order (the rule of the banker). A property test shows that each job of a load with true claims starts and ends. |
 | R16 | The first user of the safe order | open | The broker of headroom moves onto this core, so its leases do not deadlock. R2 blocks this item. |
+| R17 | The procedures and the telemetry of the engine | open | A `@procedures` wrapper package gives the tick, the replay and the explain query as procedures. Each call has a span, metrics and log records through `@mark1russell7/otel-ts`. The core stays pure. |
