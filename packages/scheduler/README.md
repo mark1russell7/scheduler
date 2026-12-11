@@ -94,7 +94,7 @@ A job with the field `parent` runs inside its parent. It starts only while its p
 
 The field `claim` of a job is the most of each resource that the job and its nested jobs hold together. Give the measured peaks. The default is the needs of the job.
 
-The tick starts a job only when a safe order remains after the start. In a safe order, each tree can get the rest of its claim from the free amounts and from the holds of the trees before it. This is the rule of the banker. With true claims, each job starts and ends after a finite count of ticks, and the jobs do not deadlock.
+The tick starts a job only when a safe order remains after the start. In a safe order, each tree gets the rest of its claim from the free amounts. It also gets the holds of the trees before it. This is the rule of the banker. With true claims, each job starts and ends after a finite count of ticks, and the jobs do not deadlock.
 
 A claim that is too small can still deadlock. The explain query then shows the cycle.
 
@@ -102,8 +102,8 @@ A claim that is too small can still deadlock. The explain query then shows the c
 
 With the rule `reservation: { afterMs }`, a job of the top level that waited `afterMs` and cannot start gets the reservation. The job that waited longest gets it. No other job of the top level takes the room of its claim. These jobs do not wait for the reservation:
 
-- a nested job of a running job;
-- a job that a running job waits for;
+- a nested job of a running job
+- a job that a running job waits for
 - a job that needs no resource of the claim of the reserved job.
 
 Thus the reservation keeps a safe order. A job whose claim is above the capacity gets no reservation.
@@ -119,7 +119,7 @@ Thus the reservation keeps a safe order. A job whose claim is above the capacity
 | `reservation` | The job with the reservation, or `null`. |
 | `order`, `unsafe` | The running trees in a safe order, and the trees that no safe order reaches. |
 | `edges`, `cycles` | The graph of the waits, and each set of jobs that wait for each other. |
-| `stuck` | The jobs that never start or end in a projection where no new job comes. |
+| `stuck` | The jobs that do not start or end in a projection where no new job comes. |
 
 ## Events and the replay
 

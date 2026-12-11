@@ -1,10 +1,10 @@
 /**
- * The room of the running jobs and the safe order. A job of the top level and its nested jobs make one tree. A nested
- * job takes the unused needs of its parent first, so a tree holds the larger of the needs of its top job and the sum of
- * the holds of its nested jobs. The claim of a tree is the most that it holds.
+ * The room of the running jobs and the safe order. A job of the top level and its nested jobs make one tree.
+ * A nested job takes the unused needs of its parent first. So a tree holds the larger of two amounts:
+ * the needs of its top job, and the sum of the holds of its nested jobs. The claim of a tree is the most that it holds.
  *
- * The safe order is the rule of the banker: each tree in the order can get the rest of its claim from the free amounts
- * and from the holds of the trees before it. When such an order holds all running trees, no tree waits for ever.
+ * The safe order is the rule of the banker. Each tree in the order gets the rest of its claim from the free amounts.
+ * It also gets the holds of the trees before it. When such an order holds all running trees, no tree waits for ever.
  */
 import type { Job, Resource } from "./model.ts";
 
@@ -44,7 +44,7 @@ export interface Short {
   readonly free: number;
 }
 
-/** One resource that is smaller than the claim of a tree, so the tree can never get its claim. */
+/** One resource that is smaller than the claim of a tree, so the tree does not get its claim at any time. */
 export interface Over {
   readonly resource: string;
   /** The claim of the tree. */
@@ -130,8 +130,8 @@ function treesOf(running: readonly Job[]): TreeRoom[] {
 
 /**
  * This function gives the safe order of trees: the reduction of the banker. A tree comes next in the order when the
- * rest of its claim fits in the free amounts and in the holds of the trees before it. The set of the trees in the order
- * does not depend on the order of the list, because more free room never stops a tree.
+ * rest of its claim fits. It fits in the free amounts and in the holds of the trees before it. The set of the trees in the order
+ * does not depend on the order of the list, because more free room does not stop a tree.
  *
  * @returns The trees in the order, and the trees that no order reaches.
  */
@@ -178,7 +178,7 @@ export function freeOf(room: Room, resource: string): number {
   return (room.capacity[resource] ?? 0) - (room.used[resource] ?? 0);
 }
 
-/** This function gives the id of the top job of a job that would start now: the first ancestor whose parent does not run. */
+/** This function gives the id of the top job of a job that starts at this time: the first ancestor whose parent does not run. */
 function rootOf(room: Room, job: Job): string {
   const running = new Map(room.running.map((each) => [each.id, each]));
   const seen = new Set<string>([job.id]);
@@ -191,8 +191,8 @@ function rootOf(room: Room, job: Job): string {
 }
 
 /**
- * This function gives the facts of the start of one job: the amounts that it takes from the free room, the resources
- * that are short, and the result of the safe order. The function does not examine the dependencies or the parent.
+ * This function gives the facts of the start of one job. The facts are the amounts that it takes from the free room,
+ * the resources that are short, and the result of the safe order. The function does not examine the dependencies or the parent.
  */
 export function startFacts(room: Room, job: Job): StartFacts {
   const root = rootOf(room, job);

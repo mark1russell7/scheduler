@@ -1,6 +1,6 @@
 /**
- * The explain query: the reason that each waiting job does not start, the graph of the waits, its cycles, and the jobs
- * that no order of ends lets start.
+ * The explain query. It gives the reason that each waiting job does not start, and the graph of the waits with its cycles.
+ * It also gives the jobs that no order of ends lets start.
  */
 import { stronglyConnectedComponents } from "@mark1russell7/collections/graph";
 import type { SchedulerState } from "./model.ts";
@@ -15,7 +15,7 @@ import { openJobs, startGate, tickWith } from "./tick.ts";
  *
  * - `dependency`: the job `job` is not complete.
  * - `parent`: the parent `job` does not run.
- * - `capacity`: the claim of the tree of the job is above the capacity of a resource. The job never starts at this capacity.
+ * - `capacity`: the claim of the tree of the job is above the capacity of a resource. The job does not start at any time at this capacity.
  * - `room`: the draw of the job is above the free amount of a resource.
  * - `safe-order`: the draw fits, but no safe order of the running trees remains after the start.
  * - `reservation`: the reservation of the job `job` holds the room.
@@ -30,7 +30,7 @@ export type WaitReason =
   | { readonly kind: "reservation"; readonly job: string }
   | { readonly kind: "policy" };
 
-/** The reasons of one waiting job. An empty list tells that the job can start now. */
+/** The reasons of one waiting job. An empty list tells that the job can start at this time. */
 export interface JobWait {
   readonly job: string;
   readonly reasons: readonly WaitReason[];
@@ -73,8 +73,8 @@ export interface Explanation {
   /** Each cycle of the graph: a set of two or more jobs that wait for each other, with sorted ids. */
   readonly cycles: readonly (readonly string[])[];
   /**
-   * The jobs that do not start or end in a projection of the engine. In the projection no job comes, each running job
-   * ends when its nested jobs ended, and each tick starts the ready jobs in the order of the state.
+   * The jobs that do not start or end in a projection of the engine. In the projection, no job comes.
+   * Each running job ends when its nested jobs ended. Each tick starts the ready jobs in the order of the state.
    */
   readonly stuck: readonly string[];
 }
@@ -94,8 +94,8 @@ const FIRST: ResolvedPolicy = {
 };
 
 /**
- * This function gives the jobs that do not start or end in a projection of the engine: no job comes, each running
- * job with no live nested job ends, and each tick starts the ready jobs in the order of the state.
+ * This function gives the jobs that do not start or end in a projection of the engine. In the projection, no job comes.
+ * Each running job with no live nested job ends. Each tick starts the ready jobs in the order of the state.
  */
 function stuckJobs(state: SchedulerState, now: number): string[] {
   let current = state;
@@ -113,12 +113,12 @@ function stuckJobs(state: SchedulerState, now: number): string[] {
 }
 
 /**
- * This function explains a state at one time: the reasons of each waiting job, the reservation, the safe order, the
- * graph of the waits with its cycles, and the stuck jobs. It is pure.
+ * This function explains a state at one time. It gives the reasons of each waiting job, the reservation and the safe order.
+ * It also gives the graph of the waits with its cycles, and the stuck jobs. It is pure.
  *
  * - A cycle is a set of jobs that wait for each other. A cycle with a `room` edge is a deadlock only when no order of
  *   ends frees the room. A state with a safe order has no deadlock.
- * - The list `stuck` tells the jobs that never start or end when no job comes. With true claims and the tick of the
+ * - The list `stuck` tells the jobs that do not start or end when no job comes. With true claims and the tick of the
  *   package, it is empty.
  *
  * @param state - The state.

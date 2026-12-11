@@ -74,11 +74,17 @@ const loadArb: fc.Arbitrary<Load> = fc
       { minLength: 1, maxLength: 6 },
     ),
   })
-  .map((load) => ({
-    ...load,
+  .map((load) => {
     // A dependency points to an earlier job of the top level, so the dependencies make no loop.
-    arrivals: load.arrivals.map((arrival, index) => ({ ...arrival, dep: arrival.dep === null || index === 0 ? null : arrival.dep % index })),
-  }))
+    // A job arrives at the tick of its dependency or after it, so each dependency is a known job.
+    const arrivals: Arrival[] = [];
+    load.arrivals.forEach((arrival, index) => {
+      const dep = arrival.dep === null || index === 0 ? null : arrival.dep % index;
+      const at = dep === null ? arrival.at : Math.max(arrival.at, arrivals[dep]?.at ?? 0);
+      arrivals.push({ ...arrival, dep, at });
+    });
+    return { ...load, arrivals };
+  })
   // A true claim above the capacity never fits. The gate is for the loads that can run.
   .filter((load) => load.arrivals.every(({ work }) => claimOf(work).mem <= load.mem && claimOf(work).cpu <= load.cpu));
 
@@ -173,7 +179,7 @@ const TWO_TREES: Load = {
   mem: 8,
   cpu: 2,
   reserveAfter: null,
-  arrivals: [0, 1].map((index) => ({ work: { mem: 3, cpu: 0, ticks: 1, serial: false, inside: [{ mem: 6, cpu: 0, ticks: 1, serial: false, inside: [] }] }, at: 0, queue: "a" as const, dep: null })),
+  arrivals: [0, 1].map(() => ({ work: { mem: 3, cpu: 0, ticks: 1, serial: false, inside: [{ mem: 6, cpu: 0, ticks: 1, serial: false, inside: [] }] }, at: 0, queue: "a" as const, dep: null })),
 };
 
 describe("the liveness of the tick (WS-156)", () => {
@@ -188,8 +194,8 @@ describe("the liveness of the tick (WS-156)", () => {
     expect(result.ended).toBeLessThan(result.total);
     const answer = explain(result.state, 1000 * TICK_MS);
     expect(answer.cycles).toEqual([["t0", "t0.0", "t1", "t1.0"]]);
-    expect(answer.stuck.sort()).toEqual(["t0", "t0.0", "t1", "t1.0"]);
-    expect(answer.unsafe.sort()).toEqual(["t0", "t1"]);
+    expect([...answer.stuck].sort()).toEqual(["t0", "t0.0", "t1", "t1.0"]);
+    expect([...answer.unsafe].sort()).toEqual(["t0", "t1"]);
   });
 
   it("starts and ends each job of each load with nesting and true claims, for each policy", () => {

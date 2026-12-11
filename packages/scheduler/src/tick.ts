@@ -75,7 +75,7 @@ export const TICK_RULES: TickRules = { safeOrder: true };
 
 /** The result of the start gate at one time. */
 export interface StartGate {
-  /** The jobs that can start now, in the order of the state. */
+  /** The jobs that can start at this time, in the order of the state. */
   readonly ready: readonly Job[];
   /** The job that has the reservation, or `null`. */
   readonly reservation: Job | null;
@@ -88,8 +88,8 @@ export interface StartGate {
 }
 
 /**
- * This function gives the waiting jobs that a running job waits for: the nested jobs of the running trees, and each job
- * that such a job waits for through its dependencies and its parent.
+ * This function gives the waiting jobs that a running job waits for. These are the nested jobs of the running trees.
+ * Each job that such a job waits for through its dependencies and its parent is in the set too.
  */
 function neededJobs(waiting: readonly Job[], running: ReadonlySet<string>): Set<string> {
   const byId = new Map(waiting.map((job) => [job.id, job]));
@@ -119,8 +119,8 @@ function neededJobs(waiting: readonly Job[], running: ReadonlySet<string>): Set<
 /**
  * This function gives the jobs that can start at one time, and the reservation.
  *
- * - A job starts when each dependency is complete, its parent runs, its draw fits in the free amounts, and a safe order
- *   remains after the start.
+ * - A job starts when each dependency is complete, its parent runs and its draw fits in the free amounts.
+ *   A safe order also remains after the start.
  * - The reservation goes to the job of the top level that waited longest past `afterMs` and cannot start. Its claim
  *   is not above the capacity. No other job of the top level takes the room of its claim. A nested job and a job
  *   that a running job waits for are free of the hold, so the hold keeps a safe order.

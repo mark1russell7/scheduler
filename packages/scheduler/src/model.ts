@@ -314,8 +314,8 @@ export function stateProblems(state: SchedulerState): string[] {
 }
 
 /**
- * This function gives the problems of the nested jobs of a state: a running job whose parent does not run, a loop of
- * parents, and a cycle of waits through the parents. A cycle of the dependencies alone has its own problem already.
+ * This function gives the problems of the nested jobs of a state. A problem is a running job whose parent does not run.
+ * A loop of parents and a cycle of waits through the parents are problems too. A cycle of the dependencies alone has its own problem already.
  *
  * The graph has a start and an end for each job that waits or runs. A start waits for the end of each open dependency
  * and for the start of the parent. An end waits for the start of the job and for the end of each nested job.
