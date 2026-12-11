@@ -10,9 +10,9 @@ import { tickWith, type JobPick, type TickResult } from "./tick.ts";
 /**
  * One fact that changes a state between the ticks. Each event has its time `at`, in milliseconds.
  *
- * - `submit`: a new job waits. Its dependencies are jobs of the state.
- * - `end`: a running job is complete.
- * - `requeue`: a running job stops and waits again, from the time of the event, at the end of the list.
+ * - `submit`: a new job waits. Its dependencies are jobs of the state. Its parent waits or runs.
+ * - `end`: a running job is complete. Each nested job of it ended first.
+ * - `requeue`: a running job stops and waits again, from the time of the event, at the end of the list. Each running nested job of it ended first.
  * - `capacity`: a resource gets a new capacity. A new id adds a resource.
  * - `warm`: the list of the warm affinity keys changes.
  */
@@ -58,6 +58,8 @@ export function applyEvent(state: SchedulerState, event: FactEvent): SchedulerSt
       const run = state.running[index];
       if (run === undefined) throw new RangeError(`The job ${String(event.job)} does not run.`);
       if (event.at < run.start) throw new RangeError(`The job ${event.job} ends before its start.`);
+      const inside = [...state.running.map((each) => each.job), ...(event.type === "end" ? state.waiting : [])].filter((job) => job.parent === event.job);
+      if (inside.length > 0) throw new RangeError(`The job ${event.job} has the nested jobs ${inside.map((job) => job.id).join(", ")}. They end first.`);
       const running = state.running.filter((_, at) => at !== index);
       const ended = [...state.ended, { id: run.job.id, queue: run.job.queue, start: run.start, end: event.at, done: event.type === "end" }];
       if (event.type === "end") return { ...state, running, ended };

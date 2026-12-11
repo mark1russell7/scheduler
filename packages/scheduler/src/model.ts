@@ -47,6 +47,16 @@ export interface Job {
   readonly affinity: string | null;
   /** The time, in milliseconds, from which the job waits. */
   readonly since: number;
+  /**
+   * The id of the job that this job runs inside, or no value for a job of the top level. A nested job starts only while its
+   * parent runs. It takes the unused needs of its parent first, and only the rest comes from the free amounts.
+   */
+  readonly parent?: string | undefined;
+  /**
+   * The most of each resource that the job and its nested jobs hold together, from the measured peaks. The default is
+   * the needs of the job. The tick starts a job only when a safe order of the running jobs remains with these claims.
+   */
+  readonly claim?: Readonly<Record<string, number>> | undefined;
 }
 
 /** One job that runs, with the time of its start. */
@@ -84,6 +94,18 @@ export interface SchedulerState {
   readonly seed: number;
   /** The count of the ticks so far. */
   readonly ticks: number;
+  /** The rule of the reservation for a large job, or no value for no reservation. */
+  readonly reservation?: ReservationRule | undefined;
+}
+
+/**
+ * The rule of the reservation for a large job. A job of the top level that waited this long and cannot start gets a
+ * reservation. Then no other job of the top level starts in the room of its claim. A nested job and a job that a
+ * running job waits for do not wait for the reservation.
+ */
+export interface ReservationRule {
+  /** The wait, in milliseconds, after which a job that cannot start gets the reservation. */
+  readonly afterMs: number;
 }
 
 /**
@@ -156,6 +178,8 @@ export interface JobContext {
   readonly resources: ReadonlySet<string>;
   /** The ids of the jobs of the state: the jobs that wait, that run and that ended. */
   readonly jobs: ReadonlySet<string>;
+  /** The ids of the jobs that wait or run. */
+  readonly live: ReadonlySet<string>;
 }
 
 /** This function gives the ids of all queues of a tree. */
@@ -178,12 +202,14 @@ export function jobContext(state: SchedulerState): JobContext {
     queues: queueIds(state.tree),
     resources: new Set(state.resources.map((resource) => resource.id)),
     jobs: new Set([...state.waiting.map((job) => job.id), ...state.running.map((run) => run.job.id), ...state.ended.map((record) => record.id)]),
+    live: new Set([...state.waiting.map((job) => job.id), ...state.running.map((run) => run.job.id)]),
   };
 }
 
 /**
  * This function gives the problems of one job against the facts of a state. An empty list tells that the job is good.
- * It examines the id, the queue, the size, the needs, the priority, the wait start and the names of the dependencies.
+ * It examines the id, the queue, the size, the needs, the claim, the parent, the priority, the wait start and the names
+ * of the dependencies.
  */
 export function jobProblems(job: Job, context: JobContext): string[] {
   if (typeof job.id !== "string" || job.id.trim() === "") return ["A job needs an id."];
@@ -196,6 +222,20 @@ export function jobProblems(job: Job, context: JobContext): string[] {
   for (const [key, amount] of Object.entries(isRecord(job.needs) ? job.needs : {})) {
     if (!context.resources.has(key)) problems.push(`The job ${job.id} needs the unknown resource ${key}.`);
     if (!isAmount(amount)) problems.push(`The job ${job.id} needs an amount of ${key} that is not a finite number of 0 or more.`);
+  }
+  if (job.claim !== undefined) {
+    if (!isRecord(job.claim)) problems.push(`The job ${job.id} has a claim that is not a record of amounts.`);
+    const needs: Readonly<Record<string, unknown>> = isRecord(job.needs) ? job.needs : {};
+    for (const [key, amount] of Object.entries(isRecord(job.claim) ? job.claim : {})) {
+      if (!context.resources.has(key)) problems.push(`The job ${job.id} claims the unknown resource ${key}.`);
+      if (!isAmount(amount)) problems.push(`The job ${job.id} claims an amount of ${key} that is not a finite number of 0 or more.`);
+      else if (isAmount(needs[key]) && (amount as number) < (needs[key] as number)) problems.push(`The job ${job.id} claims less ${key} than it needs.`);
+    }
+  }
+  if (job.parent !== undefined) {
+    if (typeof job.parent !== "string" || job.parent.trim() === "") problems.push(`The job ${job.id} has a parent that is not an id.`);
+    else if (job.parent === job.id) problems.push(`The job ${job.id} runs inside itself.`);
+    else if (!context.live.has(job.parent)) problems.push(`The job ${job.id} runs inside the job ${job.parent}, which does not run or wait.`);
   }
   if (typeof job.priority !== "number" || !Number.isFinite(job.priority)) problems.push(`The job ${job.id} has a priority that is not a finite number.`);
   if (typeof job.since !== "number" || !Number.isFinite(job.since)) problems.push(`The job ${job.id} has a wait start that is not a finite number.`);
@@ -212,8 +252,8 @@ export function jobProblems(job: Job, context: JobContext): string[] {
  * This function gives the problems of a state. An empty list tells that the state is good.
  *
  * It examines the resources, the tree of the queues, each job and the dependencies. A cycle of dependencies is a
- * problem, because its jobs cannot start. A need above the capacity of a resource is not a problem: the capacity
- * can change.
+ * problem, because its jobs cannot start. A cycle of waits through the parents of nested jobs is a problem too.
+ * A need or a claim above the capacity of a resource is not a problem: the capacity can change.
  */
 export function stateProblems(state: SchedulerState): string[] {
   const lists = (["resources", "waiting", "running", "ended", "warm"] as const).filter((key) => !Array.isArray(state[key]));
@@ -253,16 +293,72 @@ export function stateProblems(state: SchedulerState): string[] {
     }
   }
   const deps = new Map(live.map((job) => [job.id, Array.isArray(job.deps) ? job.deps : []]));
+  const depCycles = new Set<string>();
   for (const component of stronglyConnectedComponents(deps.keys(), (id) => deps.get(id) ?? [])) {
     if (component.length > 1) problems.push(`The jobs ${component.join(", ")} depend on each other.`);
+    if (component.length > 1) depCycles.add([...component].sort().join(" "));
   }
+  problems.push(...nestingProblems(state, complete, depCycles));
   for (const run of state.running) {
     if (typeof run.start !== "number" || !Number.isFinite(run.start)) problems.push(`The job ${run.job.id} has a start that is not a finite number.`);
   }
   for (const record of state.ended) {
     if (!Number.isFinite(record.start) || !Number.isFinite(record.end) || record.end < record.start) problems.push(`The ended record of the job ${record.id} has a bad time.`);
   }
+  if (state.reservation !== undefined && (!isRecord(state.reservation) || !isAmount(state.reservation.afterMs))) {
+    problems.push("The reservation rule needs a wait of 0 or more milliseconds.");
+  }
   if (typeof state.seed !== "number" || !Number.isFinite(state.seed)) problems.push("The seed is not a finite number.");
   if (!Number.isInteger(state.ticks) || state.ticks < 0) problems.push("The count of the ticks is not a whole number of 0 or more.");
+  return problems;
+}
+
+/**
+ * This function gives the problems of the nested jobs of a state. A problem is a running job whose parent does not run.
+ * A loop of parents and a cycle of waits through the parents are problems too. A cycle of the dependencies alone has its own problem already.
+ *
+ * The graph has a start and an end for each job that waits or runs. A start waits for the end of each open dependency
+ * and for the start of the parent. An end waits for the start of the job and for the end of each nested job.
+ */
+function nestingProblems(state: SchedulerState, complete: ReadonlySet<string>, depCycles: ReadonlySet<string>): string[] {
+  const problems: string[] = [];
+  const running = new Set(state.running.map((run) => run.job.id));
+  const live = new Map<string, Job>();
+  for (const job of [...state.waiting, ...state.running.map((run) => run.job)]) if (!live.has(job.id)) live.set(job.id, job);
+  const children = new Map<string, string[]>();
+  for (const job of live.values()) {
+    if (typeof job.parent !== "string" || job.parent === job.id || !live.has(job.parent)) continue;
+    children.set(job.parent, [...(children.get(job.parent) ?? []), job.id]);
+    if (running.has(job.id) && !running.has(job.parent)) problems.push(`The job ${job.id} runs, but its parent ${job.parent} does not run.`);
+  }
+  const looped = new Set<string>();
+  for (const job of live.values()) {
+    if (job.parent === job.id) continue;
+    const seen = new Set<string>([job.id]);
+    for (let parent = job.parent; typeof parent === "string" && live.has(parent); parent = live.get(parent)?.parent) {
+      if (seen.has(parent)) {
+        if (!looped.has(parent)) problems.push(`The parents of the job ${job.id} make a loop.`);
+        for (const id of seen) looped.add(id);
+        break;
+      }
+      seen.add(parent);
+    }
+  }
+  const edges = (node: string): string[] => {
+    const id = node.slice(2);
+    const job = live.get(id);
+    if (job === undefined) return [];
+    if (node.startsWith("e:")) return [`s:${id}`, ...(children.get(id) ?? []).map((child) => `e:${child}`)];
+    if (running.has(id)) return [];
+    const deps = (Array.isArray(job.deps) ? job.deps : []).filter((dep) => dep !== id && live.has(dep) && !complete.has(dep)).map((dep) => `e:${dep}`);
+    return typeof job.parent === "string" && live.has(job.parent) ? [...deps, `s:${job.parent}`] : deps;
+  };
+  const nodes = [...live.keys()].flatMap((id) => [`s:${id}`, `e:${id}`]);
+  for (const component of stronglyConnectedComponents(nodes, edges)) {
+    if (component.length < 2) continue;
+    const ids = [...new Set(component.map((node) => node.slice(2)))].sort();
+    if (depCycles.has(ids.join(" ")) || ids.every((id) => looped.has(id))) continue;
+    problems.push(`The jobs ${ids.join(", ")} wait for each other through their parents.`);
+  }
   return problems;
 }
