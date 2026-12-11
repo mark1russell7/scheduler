@@ -1,9 +1,10 @@
 /**
  * One scheduler engine as data. A state has resources, a tree of queues with shares, and jobs with needs and dependencies.
- * A policy is data. One pure tick gives the picks, and a replay gives a pick history again.
+ * A policy is data. One pure tick gives the picks, and a replay gives a pick history again. A job can run inside a job,
+ * and each start keeps a safe order, so the jobs do not deadlock. The explain query gives the reason of each wait.
  */
 export { emptyState, queuePaths, stateProblems } from "./model.ts";
-export type { EndedJob, Job, Queue, QueueTree, Resource, RunningJob, SchedulerState } from "./model.ts";
+export type { EndedJob, Job, Queue, QueueTree, ReservationRule, Resource, RunningJob, SchedulerState } from "./model.ts";
 export { sizeProblem, sizeQuantile } from "./size.ts";
 export type { JobSize } from "./size.ts";
 export { POLICY_SPACE, POLICY_STAGE, numberParam, policyConfig, policyOf, policyProblems, policyRegistry, policySpace, resolvePolicy } from "./policy.ts";
@@ -13,6 +14,8 @@ export { readyJobs, tick } from "./tick.ts";
 export type { JobPick, TickResult } from "./tick.ts";
 export { applyEvent, pickDifference, replay } from "./replay.ts";
 export type { FactEvent, PickDifference, SchedulerEvent } from "./replay.ts";
+export { explain } from "./explain.ts";
+export type { ExplainOptions, Explanation, JobWait, WaitEdge, WaitEdgeKind, WaitReason } from "./explain.ts";
 export { MULTIQUEUE_PARAMS, MULTIQUEUE_POLICY } from "./multiqueue/policy.ts";
 export { shareOrder, shareProblems, shareTargets } from "./multiqueue/kernel.ts";
 export type { OverdueRule, QueueShare, ShareEntry, ShareInput, SharePick } from "./multiqueue/kernel.ts";

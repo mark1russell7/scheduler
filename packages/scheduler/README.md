@@ -10,10 +10,12 @@ The package is not on npm at this time. In this repository, use it with `workspa
 
 - **Resources.** Each resource has a capacity: workers, the tokens of an account, minutes, megabytes of memory.
 - **A tree of queues with shares.** A queue holds jobs, or it holds child queues. Each queue has a share of its level.
-- **Jobs.** Each job has a size, needs, dependencies, a priority and an affinity key.
+- **Jobs.** Each job has a size, needs, dependencies, a priority and an affinity key. A job can run inside a running job.
+- **No deadlock.** Each start keeps a safe order of the running jobs, from the claim of each job.
 - **Policies as data.** A policy is a record with a kind and params. A registry gives the pure function of each kind.
 - **One pure tick.** `tick(state, policy, now)` gives the picks and the next state.
 - **A replay.** `replay(state, policy, events)` gives the pick history of a list of events.
+- **The explain query.** `explain(state, now)` gives the reason of each wait, the graph of the waits and its cycles.
 - **The multiqueue policy.** It is the first policy: each queue gets its share of the workers.
 
 Each value is plain JSON. A host can store a state, a policy, the events and the picks, and read them again.
@@ -69,16 +71,55 @@ A `SchedulerState` has these parts:
 | `ended` | One record for each start that ended: complete, or stopped and back in its queue. |
 | `warm` | The affinity keys that are warm. |
 | `seed`, `ticks` | The seed of the state and the count of the ticks. A policy that draws gets its seed from them. |
+| `reservation` | Optional. The rule of the reservation for a large job: `{ afterMs }`. |
 
-`stateProblems(state)` gives the problems of a state as a list of sentences. An empty list tells that the state is good. A cycle of dependencies is a problem.
+`stateProblems(state)` gives the problems of a state as a list of sentences. An empty list tells that the state is good. A cycle of dependencies is a problem. A cycle of waits through the parents of nested jobs is a problem too.
 
 The size of a job is one number or a law of sizes. A law is a `DistributionSpec` of `@mark1russell7/rigor-generators`, for example the measured sizes of earlier jobs. `sizeQuantile(size, p)` gives a quantile of a size. The tick does not read the size: it is data for a policy or for a simulator.
 
 ## The tick
 
-`tick` asks the policy for one job at a time, and it starts each chosen job at the time `now`. A job can start when each dependency is complete and its needs fit in the free amount of each resource. The tick stops when no job can start, or when the policy gives no job.
+`tick` asks the policy for one job at a time, and it starts each chosen job at the time `now`. The tick stops when no job can start, or when the policy gives no job. A job can start when these conditions are true:
 
-A job that does not fit stays in its queue, and the tick continues with the jobs that fit.
+- Each dependency is complete, and the parent of the job runs.
+- The draw of the job fits in the free amount of each resource.
+- A safe order of the running jobs remains after the start.
+- The reservation of a large job does not hold the room.
+
+A job that cannot start stays in its queue, and the tick continues with the jobs that can start.
+
+## Nested jobs and the safe order
+
+A job with the field `parent` runs inside its parent. It starts only while its parent runs. It takes the unused needs of its parent first, and the rest is its draw from the free amounts. A job of the top level and its nested jobs make one tree.
+
+The field `claim` of a job is the most of each resource that the job and its nested jobs hold together. Give the measured peaks. The default is the needs of the job.
+
+The tick starts a job only when a safe order remains after the start. In a safe order, each tree can get the rest of its claim from the free amounts and from the holds of the trees before it. This is the rule of the banker. With true claims, each job starts and ends after a finite count of ticks, and the jobs do not deadlock.
+
+A claim that is too small can still deadlock. The explain query then shows the cycle.
+
+## The reservation of a large job
+
+With the rule `reservation: { afterMs }`, a job of the top level that waited `afterMs` and cannot start gets the reservation. The job that waited longest gets it. No other job of the top level takes the room of its claim. These jobs do not wait for the reservation:
+
+- a nested job of a running job;
+- a job that a running job waits for;
+- a job that needs no resource of the claim of the reserved job.
+
+Thus the reservation keeps a safe order. A job whose claim is above the capacity gets no reservation.
+
+## The explain query
+
+`explain(state, now, { policy })` gives these parts:
+
+| Part | Content |
+| --- | --- |
+| `waits` | The reasons of each waiting job: `dependency`, `parent`, `capacity`, `room`, `safe-order`, `reservation` or `policy`. |
+| `starts` | With a policy, the jobs that a tick at `now` starts. |
+| `reservation` | The job with the reservation, or `null`. |
+| `order`, `unsafe` | The running trees in a safe order, and the trees that no safe order reaches. |
+| `edges`, `cycles` | The graph of the waits, and each set of jobs that wait for each other. |
+| `stuck` | The jobs that never start or end in a projection where no new job comes. |
 
 ## Events and the replay
 
@@ -161,6 +202,8 @@ The entry has `multiqueueOrder`, `multiqueuePick`, `multiqueueTargets` and `mult
 - The running jobs do not hold more of a resource than its capacity after a tick.
 - A tick is a function of its inputs. It does not change its inputs.
 - A job does not start before the end of each dependency.
+- With nested jobs and true claims, each job starts and ends after a finite count of ticks. Without the safe-order rule this test fails.
+- With true claims, the explain query finds no stuck job after each tick.
 - A recorded history replays pick for pick, also from stored JSON text.
 - A replay of two lists in sequence gives the result of a replay of the two lists as one list.
 - The picks of each queue stay near its share of all picks, at each point of the order.
@@ -169,6 +212,7 @@ The entry has `multiqueueOrder`, `multiqueuePick`, `multiqueueTargets` and `mult
 
 ## Limits
 
-- The tick has no reservation. A large job can wait while small jobs take the free amounts.
+- The claim of a job is its data. The engine does not measure it.
+- A nested job that depends on a job outside its tree can deadlock, because the claim of the tree does not hold that job.
 - The state keeps each ended record. A prune of the old records is a next step.
 - The package has one policy and no simulator. The roadmap of the repository has the next steps.

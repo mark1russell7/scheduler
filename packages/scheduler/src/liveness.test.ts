@@ -1,0 +1,229 @@
+import { seedOf } from "@mark1russell7/rigor-generators";
+import fc from "fast-check";
+import { describe, expect, it } from "vitest";
+import { explain } from "./explain.ts";
+import { emptyState, stateProblems, type Job, type QueueTree, type SchedulerState } from "./model.ts";
+import { POLICIES } from "./policies.ts";
+import { resolvePolicy, type ResolvedPolicy } from "./policy.ts";
+import { applyEvent } from "./replay.ts";
+import { tickWith, type TickRules } from "./tick.ts";
+
+// The gate of WS-156: with nested jobs and true claims, each job starts and ends within a finite count of ticks.
+// The world is a model: each job runs for some ticks, it submits its nested jobs at its start, and it ends after them.
+
+const TICK_MS = 1000;
+const TREE: QueueTree = { queues: [{ id: "a", share: 2 }, { id: "b", share: 1 }], spill: null };
+
+/** One job of a generated load, with its nested jobs. */
+interface Work {
+  readonly mem: number;
+  readonly cpu: number;
+  /** The count of the ticks that the job runs before it can end. */
+  readonly ticks: number;
+  /** With `true`, the job submits its nested jobs one at a time: the next one at the end of the one before it. */
+  readonly serial: boolean;
+  readonly inside: readonly Work[];
+}
+
+/** One job of the top level, with the tick of its submit and the index of the job that it depends on. */
+interface Arrival {
+  readonly work: Work;
+  readonly at: number;
+  readonly queue: "a" | "b";
+  readonly dep: number | null;
+}
+
+/** One generated load. */
+interface Load {
+  readonly mem: number;
+  readonly cpu: number;
+  readonly reserveAfter: number | null;
+  readonly arrivals: readonly Arrival[];
+}
+
+/** This function gives the true claim of a job: the most that it and its nested jobs hold together. */
+function claimOf(work: Work): { readonly mem: number; readonly cpu: number } {
+  const inside = work.inside.map(claimOf);
+  const combine = work.serial ? Math.max : (left: number, right: number): number => left + right;
+  const mem = inside.reduce((sum, claim) => combine(sum, claim.mem), 0);
+  const cpu = inside.reduce((sum, claim) => combine(sum, claim.cpu), 0);
+  return { mem: Math.max(work.mem, mem), cpu: Math.max(work.cpu, cpu) };
+}
+
+/** This function gives the count of the jobs of a tree. */
+function countOf(work: Work): number {
+  return 1 + work.inside.reduce((sum, each) => sum + countOf(each), 0);
+}
+
+const leafArb = (depth: number): fc.Arbitrary<Work> =>
+  fc.record({
+    mem: fc.integer({ min: 0, max: 4 }),
+    cpu: fc.integer({ min: 0, max: 2 }),
+    ticks: fc.integer({ min: 1, max: 3 }),
+    serial: fc.boolean(),
+    inside: depth <= 0 ? fc.constant([]) : fc.array(leafArb(depth - 1), { maxLength: 3 }),
+  });
+
+const loadArb: fc.Arbitrary<Load> = fc
+  .record({
+    mem: fc.integer({ min: 4, max: 10 }),
+    cpu: fc.integer({ min: 2, max: 5 }),
+    reserveAfter: fc.option(fc.integer({ min: 0, max: 3 }), { nil: null }),
+    arrivals: fc.array(
+      fc.record({ work: leafArb(2), at: fc.integer({ min: 0, max: 4 }), queue: fc.constantFrom("a" as const, "b" as const), dep: fc.option(fc.nat(), { nil: null }) }),
+      { minLength: 1, maxLength: 6 },
+    ),
+  })
+  .map((load) => ({
+    ...load,
+    // A dependency points to an earlier job of the top level, so the dependencies make no loop.
+    arrivals: load.arrivals.map((arrival, index) => ({ ...arrival, dep: arrival.dep === null || index === 0 ? null : arrival.dep % index })),
+  }))
+  // A true claim above the capacity never fits. The gate is for the loads that can run.
+  .filter((load) => load.arrivals.every(({ work }) => claimOf(work).mem <= load.mem && claimOf(work).cpu <= load.cpu));
+
+/** The result of one run of the world. */
+interface Run {
+  /** The count of the jobs that ended. */
+  readonly ended: number;
+  /** The count of all jobs of the load. */
+  readonly total: number;
+  /** The last state. */
+  readonly state: SchedulerState;
+  /** The problems of the states and the stuck jobs of the explain query, after each tick. */
+  readonly problems: readonly string[];
+}
+
+/** This function runs a load in the world model, with the tick of the package or with other rules. */
+function run(load: Load, policy: ResolvedPolicy, rules: TickRules = { safeOrder: true }, options: { readonly explain?: boolean } = {}): Run {
+  const resources = [
+    { id: "mem", capacity: load.mem },
+    { id: "cpu", capacity: load.cpu },
+  ];
+  let state: SchedulerState = { ...emptyState(TREE, resources, seedOf("liveness")), ...(load.reserveAfter === null ? {} : { reservation: { afterMs: load.reserveAfter * TICK_MS } }) };
+  const works = new Map<string, Work>();
+  const left = new Map<string, number>();
+  const next = new Map<string, number>();
+  const total = load.arrivals.reduce((sum, arrival) => sum + countOf(arrival.work), 0);
+  const problems: string[] = [];
+  let ended = 0;
+  const jobOf = (id: string, work: Work, queue: string, at: number, extra: Partial<Job>): Job => {
+    works.set(id, work);
+    const claim = claimOf(work);
+    return { id, queue, size: work.ticks, needs: { mem: work.mem, cpu: work.cpu }, claim, deps: [], priority: 1, affinity: null, since: at, ...extra };
+  };
+  const submitInside = (parent: Job, index: number, at: number): void => {
+    const work = works.get(parent.id);
+    const inside = work?.inside[index];
+    if (work === undefined || inside === undefined) return;
+    state = applyEvent(state, { type: "submit", at, job: jobOf(`${parent.id}.${index}`, inside, parent.queue, at, { parent: parent.id }) });
+    next.set(parent.id, index + 1);
+  };
+  // Each job runs for its ticks, and a job of each tick ends in the world. The bound is far above the serial time of the load.
+  const bound = 8 + 2 * load.arrivals.reduce((sum, arrival) => sum + arrival.at + countOf(arrival.work) * 4, 0);
+  for (let tick = 0; tick < bound && ended < total; tick += 1) {
+    const at = tick * TICK_MS;
+    load.arrivals.forEach((arrival, index) => {
+      if (arrival.at !== tick) return;
+      const deps = arrival.dep === null ? [] : [`t${arrival.dep}`];
+      state = applyEvent(state, { type: "submit", at, job: jobOf(`t${index}`, arrival.work, arrival.queue, at, { deps }) });
+    });
+    const result = tickWith(state, policy, at, rules);
+    state = result.state;
+    for (const pick of result.picks) {
+      const job = state.running.find((each) => each.job.id === pick.job)?.job;
+      const work = works.get(pick.job);
+      if (job === undefined || work === undefined) continue;
+      left.set(job.id, work.ticks);
+      if (work.serial) submitInside(job, 0, at);
+      else for (let index = 0; index < work.inside.length; index += 1) submitInside(job, index, at);
+    }
+    for (const each of state.running) left.set(each.job.id, (left.get(each.job.id) ?? 0) - 1);
+    // A job ends when its ticks are over and its nested jobs ended. The end of a nested job can end its parent.
+    for (let moved = true; moved; ) {
+      moved = false;
+      const live = new Set([...state.waiting, ...state.running.map((each) => each.job)].map((job) => job.parent));
+      for (const { job } of state.running) {
+        const work = works.get(job.id);
+        if ((left.get(job.id) ?? 0) > 0 || live.has(job.id) || work === undefined || (next.get(job.id) ?? 0) < (work.serial ? work.inside.length : 0)) continue;
+        state = applyEvent(state, { type: "end", at, job: job.id });
+        ended += 1;
+        moved = true;
+        const parent = job.parent === undefined ? undefined : state.running.find((each) => each.job.id === job.parent)?.job;
+        const parentWork = parent === undefined ? undefined : works.get(parent.id);
+        if (parent !== undefined && parentWork?.serial === true) submitInside(parent, next.get(parent.id) ?? 0, at);
+        break;
+      }
+    }
+    problems.push(...stateProblems(state).map((problem) => `tick ${tick}: ${problem}`));
+    if (options.explain === true) {
+      const stuck = explain(state, at).stuck;
+      if (stuck.length > 0) problems.push(`tick ${tick}: the explain query gives the stuck jobs ${stuck.join(", ")}.`);
+    }
+  }
+  return { ended, total, state, problems };
+}
+
+const MULTIQUEUE = resolvePolicy({ kind: "multiqueue", params: { agingMs: 2000 } }, POLICIES);
+const FIRST: ResolvedPolicy = { definition: { kind: "first", params: [], next: (view) => (view.ready[0] === undefined ? null : { job: view.ready[0].id }) }, params: {} };
+const LAST: ResolvedPolicy = { definition: { kind: "last", params: [], next: (view) => (view.ready.at(-1) === undefined ? null : { job: view.ready.at(-1)?.id ?? "" }) }, params: {} };
+
+/** Two jobs whose nested jobs need more than the free room when both run: the case of the deadlock. */
+const TWO_TREES: Load = {
+  mem: 8,
+  cpu: 2,
+  reserveAfter: null,
+  arrivals: [0, 1].map((index) => ({ work: { mem: 3, cpu: 0, ticks: 1, serial: false, inside: [{ mem: 6, cpu: 0, ticks: 1, serial: false, inside: [] }] }, at: 0, queue: "a" as const, dep: null })),
+};
+
+describe("the liveness of the tick (WS-156)", () => {
+  it("runs each job of two nested trees, because the second tree waits for a safe order", () => {
+    const result = run(TWO_TREES, FIRST, undefined, { explain: true });
+    expect(result.problems).toEqual([]);
+    expect(result.ended).toBe(result.total);
+  });
+
+  it("deadlocks the two nested trees without the safe-order rule, and the explain query finds the cycle", () => {
+    const result = run(TWO_TREES, FIRST, { safeOrder: false });
+    expect(result.ended).toBeLessThan(result.total);
+    const answer = explain(result.state, 1000 * TICK_MS);
+    expect(answer.cycles).toEqual([["t0", "t0.0", "t1", "t1.0"]]);
+    expect(answer.stuck.sort()).toEqual(["t0", "t0.0", "t1", "t1.0"]);
+    expect(answer.unsafe.sort()).toEqual(["t0", "t1"]);
+  });
+
+  it("starts and ends each job of each load with nesting and true claims, for each policy", () => {
+    fc.assert(
+      fc.property(loadArb, fc.constantFrom(MULTIQUEUE, FIRST, LAST), (load, policy) => {
+        const result = run(load, policy);
+        expect(result.problems).toEqual([]);
+        expect(result.ended).toBe(result.total);
+      }),
+      { numRuns: 300, seed: seedOf("WS-156 liveness") },
+    );
+  });
+
+  it("finds no stuck job in the explain query after each tick of a load with true claims", () => {
+    fc.assert(
+      fc.property(loadArb, (load) => {
+        const result = run(load, FIRST, undefined, { explain: true });
+        expect(result.problems).toEqual([]);
+        expect(result.ended).toBe(result.total);
+      }),
+      { numRuns: 60, seed: seedOf("WS-156 explain") },
+    );
+  });
+
+  it("fails without the safe-order rule: the gate finds a load that deadlocks", () => {
+    const outcome = fc.check(
+      fc.property(loadArb, (load) => run(load, FIRST, { safeOrder: false }).ended === countAll(load)),
+      { numRuns: 300, seed: seedOf("WS-156 liveness") },
+    );
+    expect(outcome.failed).toBe(true);
+  });
+});
+
+/** This function gives the count of all jobs of a load. */
+function countAll(load: Load): number {
+  return load.arrivals.reduce((sum, arrival) => sum + countOf(arrival.work), 0);
+}
