@@ -130,8 +130,8 @@ function treesOf(running: readonly Job[]): TreeRoom[] {
 
 /**
  * This function gives the safe order of trees: the reduction of the banker. A tree comes next in the order when the
- * rest of its claim fits. It fits in the free amounts and in the holds of the trees before it. The set of the trees in the order
- * does not depend on the order of the list, because more free room does not stop a tree.
+ * rest of its claim fits. It fits in the free amounts and in the holds of the trees before it.
+ * The set of the trees in the order does not depend on the order of the list. More free room does not stop a tree.
  *
  * @returns The trees in the order, and the trees that no order reaches.
  */

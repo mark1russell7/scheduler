@@ -7,10 +7,13 @@
 ## . (build/index.d.ts): names
 
 type EndedJob: build/index.d.ts#EndedJob
+type ExplainOptions: build/index.d.ts#ExplainOptions
+type Explanation: build/index.d.ts#Explanation
 type FactEvent: build/index.d.ts#FactEvent
 type Job: build/index.d.ts#Job
 type JobPick: build/index.d.ts#JobPick
 type JobSize: build/index.d.ts#JobSize
+type JobWait: build/index.d.ts#JobWait
 MULTIQUEUE_PARAMS: build/index.d.ts#MULTIQUEUE_PARAMS
 MULTIQUEUE_POLICY: build/index.d.ts#MULTIQUEUE_POLICY
 type OverdueRule: build/kernel.chunk.d.ts#OverdueRule
@@ -28,6 +31,7 @@ type PolicyView: build/index.d.ts#PolicyView
 type Queue: build/index.d.ts#Queue
 type QueueShare: build/kernel.chunk.d.ts#QueueShare
 type QueueTree: build/index.d.ts#QueueTree
+type ReservationRule: build/index.d.ts#ReservationRule
 type ResolvedPolicy: build/index.d.ts#ResolvedPolicy
 type Resource: build/index.d.ts#Resource
 type RunningJob: build/index.d.ts#RunningJob
@@ -37,8 +41,12 @@ type ShareEntry: build/kernel.chunk.d.ts#ShareEntry
 type ShareInput: build/kernel.chunk.d.ts#ShareInput
 type SharePick: build/kernel.chunk.d.ts#SharePick
 type TickResult: build/index.d.ts#TickResult
+type WaitEdge: build/index.d.ts#WaitEdge
+type WaitEdgeKind: build/index.d.ts#WaitEdgeKind
+type WaitReason: build/index.d.ts#WaitReason
 applyEvent: build/index.d.ts#applyEvent
 emptyState: build/index.d.ts#emptyState
+explain: build/index.d.ts#explain
 numberParam: build/index.d.ts#numberParam
 pickDifference: build/index.d.ts#pickDifference
 policyConfig: build/index.d.ts#policyConfig
@@ -81,6 +89,25 @@ interface EndedJob {
   readonly done: boolean;
 }
 
+### build/index.d.ts#ExplainOptions
+interface ExplainOptions {
+  readonly policy?: PolicySpec | undefined;
+  readonly registry?: PolicyRegistry | undefined;
+}
+
+### build/index.d.ts#Explanation
+interface Explanation {
+  readonly now: number;
+  readonly waits: readonly JobWait[];
+  readonly starts: readonly string[];
+  readonly reservation: string | null;
+  readonly order: readonly string[];
+  readonly unsafe: readonly string[];
+  readonly edges: readonly WaitEdge[];
+  readonly cycles: readonly (readonly string[])[];
+  readonly stuck: readonly string[];
+}
+
 ### build/index.d.ts#FactEvent
 type FactEvent = {
   readonly type: "submit";
@@ -115,6 +142,8 @@ interface Job {
   readonly priority: number;
   readonly affinity: string | null;
   readonly since: number;
+  readonly parent?: string | undefined;
+  readonly claim?: Readonly<Record<string, number>> | undefined;
 }
 
 ### build/index.d.ts#JobPick
@@ -128,6 +157,12 @@ interface JobPick {
 
 ### build/index.d.ts#JobSize
 type JobSize = number | DistributionSpec;
+
+### build/index.d.ts#JobWait
+interface JobWait {
+  readonly job: string;
+  readonly reasons: readonly WaitReason[];
+}
 
 ### build/index.d.ts#MULTIQUEUE_PARAMS
 export declare const MULTIQUEUE_PARAMS: readonly SpaceParam[];
@@ -209,6 +244,11 @@ interface QueueTree {
   readonly spill: string | null;
 }
 
+### build/index.d.ts#ReservationRule
+interface ReservationRule {
+  readonly afterMs: number;
+}
+
 ### build/index.d.ts#ResolvedPolicy
 interface ResolvedPolicy {
   readonly definition: PolicyDefinition;
@@ -243,6 +283,7 @@ interface SchedulerState {
   readonly warm: readonly string[];
   readonly seed: number;
   readonly ticks: number;
+  readonly reservation?: ReservationRule | undefined;
 }
 
 ### build/index.d.ts#TickResult
@@ -251,11 +292,50 @@ interface TickResult {
   readonly state: SchedulerState;
 }
 
+### build/index.d.ts#WaitEdge
+interface WaitEdge {
+  readonly from: string;
+  readonly to: string;
+  readonly kind: WaitEdgeKind;
+}
+
+### build/index.d.ts#WaitEdgeKind
+type WaitEdgeKind = "dependency" | "parent" | "nested" | "room" | "reservation";
+
+### build/index.d.ts#WaitReason
+type WaitReason = {
+  readonly kind: "dependency";
+  readonly job: string;
+} | {
+  readonly kind: "parent";
+  readonly job: string;
+} | {
+  readonly kind: "capacity";
+  readonly resource: string;
+  readonly claim: number;
+  readonly capacity: number;
+} | {
+  readonly kind: "room";
+  readonly resource: string;
+  readonly amount: number;
+  readonly free: number;
+} | {
+  readonly kind: "safe-order";
+} | {
+  readonly kind: "reservation";
+  readonly job: string;
+} | {
+  readonly kind: "policy";
+};
+
 ### build/index.d.ts#applyEvent
 export declare function applyEvent(state: SchedulerState, event: FactEvent): SchedulerState;
 
 ### build/index.d.ts#emptyState
 export declare function emptyState(tree: QueueTree, resources: readonly Resource[], seed?: number): SchedulerState;
+
+### build/index.d.ts#explain
+export declare function explain(state: SchedulerState, now: number, options?: ExplainOptions): Explanation;
 
 ### build/index.d.ts#numberParam
 export declare function numberParam(params: PolicyParams, name: string): number;
