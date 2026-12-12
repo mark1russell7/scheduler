@@ -27,16 +27,23 @@ export interface TickResult {
   readonly state: SchedulerState;
 }
 
-/** This function gives the time at which each complete job ended. */
-function doneTimes(state: SchedulerState): Map<string, number> {
-  const done = new Map<string, number>();
+/**
+ * This function gives the time at which each complete job ended. The ends of the jobs outside the state come first,
+ * and a record of the state replaces such an end.
+ */
+function doneTimes(state: SchedulerState, outside?: ReadonlyMap<string, number>): Map<string, number> {
+  const done = new Map<string, number>(outside);
   for (const record of state.ended) if (record.done) done.set(record.id, record.end);
   return done;
 }
 
-/** This function gives the waiting jobs whose dependencies are complete at `now`, with the later `since` of each. */
-export function openJobs(state: SchedulerState, now: number): Job[] {
-  const done = doneTimes(state);
+/**
+ * This function gives the waiting jobs whose dependencies are complete at `now`, with the later `since` of each.
+ *
+ * @param outside - The end of each job outside the state, by id. A dependency on such a job is complete at its end.
+ */
+export function openJobs(state: SchedulerState, now: number, outside?: ReadonlyMap<string, number>): Job[] {
+  const done = doneTimes(state, outside);
   const ready: Job[] = [];
   for (const job of state.waiting) {
     let since = job.since;
@@ -72,6 +79,14 @@ export interface TickRules {
 
 /** The rules of each tick of the package. */
 export const TICK_RULES: TickRules = { safeOrder: true };
+
+/** The options of one tick inside the package, for example a tick of the forward run. */
+export interface TickOptions {
+  /** The most picks of the tick. The default is no limit. */
+  readonly limit?: number | undefined;
+  /** The end of each job outside the state, by id. A dependency on such a job is complete at its end. */
+  readonly outside?: ReadonlyMap<string, number> | undefined;
+}
 
 /** The result of the start gate at one time. */
 export interface StartGate {
@@ -158,14 +173,15 @@ export function startGate(state: SchedulerState, open: readonly Job[], running: 
 }
 
 /** This function does one tick with a resolved policy. */
-export function tickWith(state: SchedulerState, policy: ResolvedPolicy, now: number, rules: TickRules = TICK_RULES): TickResult {
+export function tickWith(state: SchedulerState, policy: ResolvedPolicy, now: number, rules: TickRules = TICK_RULES, options: TickOptions = {}): TickResult {
   if (typeof now !== "number" || !Number.isFinite(now)) throw new RangeError("The time of a tick is a finite number.");
+  const limit = options.limit ?? Number.POSITIVE_INFINITY;
   const originals = new Map(state.waiting.map((job) => [job.id, job]));
-  let open = openJobs(state, now);
+  let open = openJobs(state, now, options.outside);
   let running: readonly RunningJob[] = state.running;
   const seed = deriveSeed(state.seed, `tick ${state.ticks}`);
   const picks: JobPick[] = [];
-  for (;;) {
+  while (picks.length < limit) {
     const { ready } = startGate(state, open, running, now, rules);
     if (ready.length === 0) break;
     const room = roomOf(capacityOf(state.resources), running.map((run) => run.job));

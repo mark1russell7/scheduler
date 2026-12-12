@@ -10,6 +10,12 @@ type EndedJob: build/index.d.ts#EndedJob
 type ExplainOptions: build/index.d.ts#ExplainOptions
 type Explanation: build/index.d.ts#Explanation
 type FactEvent: build/index.d.ts#FactEvent
+type ForwardDurations: build/index.d.ts#ForwardDurations
+type ForwardInput: build/index.d.ts#ForwardInput
+type ForwardLane: build/index.d.ts#ForwardLane
+type ForwardLanes: build/index.d.ts#ForwardLanes
+type ForwardPick: build/index.d.ts#ForwardPick
+type ForwardRun: build/index.d.ts#ForwardRun
 type Job: build/index.d.ts#Job
 type JobPick: build/index.d.ts#JobPick
 type JobSize: build/index.d.ts#JobSize
@@ -41,12 +47,16 @@ type ShareEntry: build/kernel.chunk.d.ts#ShareEntry
 type ShareInput: build/kernel.chunk.d.ts#ShareInput
 type SharePick: build/kernel.chunk.d.ts#SharePick
 type TickResult: build/index.d.ts#TickResult
+type Unplanned: build/index.d.ts#Unplanned
+type UnplannedReason: build/index.d.ts#UnplannedReason
 type WaitEdge: build/index.d.ts#WaitEdge
 type WaitEdgeKind: build/index.d.ts#WaitEdgeKind
 type WaitReason: build/index.d.ts#WaitReason
 applyEvent: build/index.d.ts#applyEvent
 emptyState: build/index.d.ts#emptyState
 explain: build/index.d.ts#explain
+forwardProblems: build/index.d.ts#forwardProblems
+forwardRun: build/index.d.ts#forwardRun
 numberParam: build/index.d.ts#numberParam
 pickDifference: build/index.d.ts#pickDifference
 policyConfig: build/index.d.ts#policyConfig
@@ -131,6 +141,60 @@ type FactEvent = {
   readonly at: number;
   readonly keys: readonly string[];
 };
+
+### build/index.d.ts#ForwardDurations
+type ForwardDurations = {
+  readonly kind: "quantile";
+  readonly p: number;
+} | {
+  readonly kind: "draw";
+  readonly seed: number;
+};
+
+### build/index.d.ts#ForwardInput
+interface ForwardInput {
+  readonly state: SchedulerState;
+  readonly policy: PolicySpec;
+  readonly start: number;
+  readonly horizonMs: number;
+  readonly unitMs?: number | undefined;
+  readonly durations?: ForwardDurations | undefined;
+  readonly lanes?: ForwardLanes | undefined;
+  readonly ends?: Readonly<Record<string, number>> | undefined;
+  readonly outside?: Readonly<Record<string, number>> | undefined;
+}
+
+### build/index.d.ts#ForwardLane
+interface ForwardLane {
+  readonly id: string;
+  readonly warm?: string | null | undefined;
+}
+
+### build/index.d.ts#ForwardLanes
+interface ForwardLanes {
+  readonly resource: string;
+  readonly lanes: readonly ForwardLane[];
+}
+
+### build/index.d.ts#ForwardPick
+interface ForwardPick {
+  readonly rank: number;
+  readonly job: string;
+  readonly queue: string;
+  readonly lane: string | null;
+  readonly start: number;
+  readonly end: number;
+  readonly levels: readonly PickLevel[];
+}
+
+### build/index.d.ts#ForwardRun
+interface ForwardRun {
+  readonly picks: readonly ForwardPick[];
+  readonly ends: Readonly<Record<string, number>>;
+  readonly unplanned: readonly Unplanned[];
+  readonly horizonEnd: number;
+  readonly state: SchedulerState;
+}
 
 ### build/index.d.ts#Job
 interface Job {
@@ -292,6 +356,23 @@ interface TickResult {
   readonly state: SchedulerState;
 }
 
+### build/index.d.ts#Unplanned
+interface Unplanned {
+  readonly job: string;
+  readonly reason: UnplannedReason;
+}
+
+### build/index.d.ts#UnplannedReason
+type UnplannedReason = {
+  readonly kind: "outside";
+  readonly jobs: readonly string[];
+} | {
+  readonly kind: "late";
+  readonly jobs: readonly string[];
+} | {
+  readonly kind: "horizon";
+};
+
 ### build/index.d.ts#WaitEdge
 interface WaitEdge {
   readonly from: string;
@@ -336,6 +417,12 @@ export declare function emptyState(tree: QueueTree, resources: readonly Resource
 
 ### build/index.d.ts#explain
 export declare function explain(state: SchedulerState, now: number, options?: ExplainOptions): Explanation;
+
+### build/index.d.ts#forwardProblems
+export declare function forwardProblems(input: ForwardInput, registry?: PolicyRegistry): string[];
+
+### build/index.d.ts#forwardRun
+export declare function forwardRun(input: ForwardInput, registry?: PolicyRegistry): ForwardRun;
 
 ### build/index.d.ts#numberParam
 export declare function numberParam(params: PolicyParams, name: string): number;

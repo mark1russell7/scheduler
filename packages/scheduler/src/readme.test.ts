@@ -1,6 +1,20 @@
 import { enumerateSpace } from "@mark1russell7/strategy-space";
 import { describe, expect, it } from "vitest";
-import { POLICIES, emptyState, pickDifference, policyOf, policyProblems, policySpace, replay, stateProblems, type Job, type SchedulerEvent } from "./index.ts";
+import {
+  POLICIES,
+  emptyState,
+  forwardProblems,
+  forwardRun,
+  pickDifference,
+  policyOf,
+  policyProblems,
+  policySpace,
+  replay,
+  stateProblems,
+  type ForwardInput,
+  type Job,
+  type SchedulerEvent,
+} from "./index.ts";
 import { multiqueueOrder } from "./multiqueue/index.ts";
 
 // These tests hold the examples of the README. Change the README and this file together.
@@ -37,6 +51,41 @@ describe("the examples of the README", () => {
     const stored = JSON.stringify({ state, policy, events, picks });
     const record = JSON.parse(stored) as { state: typeof state; policy: typeof policy; events: SchedulerEvent[]; picks: typeof picks };
     expect(pickDifference(record.picks, replay(record.state, record.policy, record.events).picks)).toBeNull();
+  });
+
+  it("gives the picks of the forward run", () => {
+    const HOUR = 3_600_000;
+    const job = (id: string, queue: string, size: number, deps: readonly string[] = []): Job => ({
+      id,
+      queue,
+      size,
+      needs: { workers: 1 },
+      deps,
+      priority: 1,
+      affinity: null,
+      since: 0,
+    });
+    const input: ForwardInput = {
+      state: {
+        resources: [{ id: "workers", capacity: 2 }],
+        tree: { queues: [{ id: "build", share: 2 }, { id: "docs", share: 1 }], spill: null },
+        waiting: [job("b1", "build", 2), job("b2", "build", 1), job("d1", "docs", 1), job("d2", "docs", 1, ["b1"])],
+        running: [],
+        ended: [],
+        warm: [],
+        seed: 0,
+        ticks: 0,
+      },
+      policy: { kind: "multiqueue" },
+      start: 0,
+      horizonMs: 24 * HOUR,
+      unitMs: HOUR,
+      lanes: { resource: "workers", lanes: [{ id: "w1" }, { id: "w2" }] },
+    };
+    expect(forwardProblems(input)).toEqual([]);
+    const { picks, unplanned } = forwardRun(input);
+    expect(picks.map((pick) => `${pick.lane}: ${pick.job} at ${pick.start / HOUR} h`)).toEqual(["w1: b1 at 0 h", "w2: d1 at 0 h", "w2: b2 at 1 h", "w1: d2 at 2 h"]);
+    expect(unplanned).toEqual([]);
   });
 
   it("gives the picks of the flat entry", () => {

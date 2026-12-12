@@ -16,6 +16,7 @@ The package is not on npm at this time. In this repository, use it with `workspa
 - **One pure tick.** `tick(state, policy, now)` gives the picks and the next state.
 - **A replay.** `replay(state, policy, events)` gives the pick history of a list of events.
 - **The explain query.** `explain(state, now)` gives the reason of each wait, the graph of the waits and its cycles.
+- **The forward run.** `forwardRun(input)` runs a policy forward on a clock to a horizon, on worker lanes, with the sizes as laws.
 - **The multiqueue policy.** It is the first policy: each queue gets its share of the workers.
 
 Each value is plain JSON. A host can store a state, a policy, the events and the picks, and read them again.
@@ -121,6 +122,55 @@ Thus the reservation keeps a safe order. A job whose claim is above the capacity
 | `edges`, `cycles` | The graph of the waits, and each set of jobs that wait for each other. |
 | `stuck` | The jobs that do not start or end in a projection where no new job comes. |
 
+## The forward run
+
+`forwardRun(input)` runs a policy forward from a start time to a horizon. It gives the planned picks of the jobs that wait.
+
+- At each time, the jobs whose planned end is at that time or before end first. Their ends count in the load of their queues.
+- Then each free lane takes one pick, in the order of the lanes. A lane keeps the affinity key of its last job warm.
+- Then the clock moves to the next planned end. The run stops at the horizon, or when no job waits.
+- The duration of a job is the median of its size by default. With `durations: { kind: "draw", seed }`, each job gets one seeded draw from the law of its size.
+- The jobs that run at the start hold no lane. They end at their time in `ends`.
+- A job can depend on a job outside the state, with its end in `outside`. A dependency on another job that the state does not have does not end in the run.
+
+```ts
+import { forwardRun, type ForwardInput, type Job } from "@mark1russell7/scheduler";
+
+const HOUR = 3_600_000;
+const job = (id: string, queue: string, size: number, deps: readonly string[] = []): Job => ({
+  id,
+  queue,
+  size,
+  needs: { workers: 1 },
+  deps,
+  priority: 1,
+  affinity: null,
+  since: 0,
+});
+const input: ForwardInput = {
+  state: {
+    resources: [{ id: "workers", capacity: 2 }],
+    tree: { queues: [{ id: "build", share: 2 }, { id: "docs", share: 1 }], spill: null },
+    waiting: [job("b1", "build", 2), job("b2", "build", 1), job("d1", "docs", 1), job("d2", "docs", 1, ["b1"])],
+    running: [],
+    ended: [],
+    warm: [],
+    seed: 0,
+    ticks: 0,
+  },
+  policy: { kind: "multiqueue" },
+  start: 0,
+  horizonMs: 24 * HOUR,
+  unitMs: HOUR,
+  lanes: { resource: "workers", lanes: [{ id: "w1" }, { id: "w2" }] },
+};
+
+const { picks } = forwardRun(input);
+picks.map((pick) => `${pick.lane}: ${pick.job} at ${pick.start / HOUR} h`); // ["w1: b1 at 0 h", "w2: d1 at 0 h", "w2: b2 at 1 h", "w1: d2 at 2 h"]
+```
+
+The job `d2` starts when `b1` ends. `forwardProblems(input)` gives the problems of an input. Each job that does not start before the horizon has a reason: `outside`, `late` or `horizon`.
+
 ## Events and the replay
 
 An event is a fact with its time, or a tick:
@@ -209,10 +259,14 @@ The entry has `multiqueueOrder`, `multiqueuePick`, `multiqueueTargets` and `mult
 - The picks of each queue stay near its share of all picks, at each point of the order.
 - The picks do not change when the queues get other ids.
 - A record of the picks of the first implementation of the multiqueue holds each pick of the policy.
+- A record of the first implementation of the forward plan holds each pick, lane, start and end of the forward run. It has a recorded plan of a real queue of work, with 232 picks, and 120 seeded inputs.
+- In a forward run, a lane runs one job at a time, and a job starts after each of its dependencies ends.
+- A move of each time of the input moves each pick of a forward run by the same time.
 
 ## Limits
 
 - The claim of a job is its data. The engine does not measure it.
 - A nested job that depends on a job outside its tree can deadlock, because the claim of the tree does not hold that job.
 - The state keeps each ended record. A prune of the old records is a next step.
-- The package has one policy and no simulator. The roadmap of the repository has the next steps.
+- The forward run does not take nested jobs.
+- The package has one policy. The forward run is the base of a simulator, which is a next step. The roadmap of the repository has the next steps.

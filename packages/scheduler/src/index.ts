@@ -14,6 +14,8 @@ export { readyJobs, tick } from "./tick.ts";
 export type { JobPick, TickResult } from "./tick.ts";
 export { applyEvent, pickDifference, replay } from "./replay.ts";
 export type { FactEvent, PickDifference, SchedulerEvent } from "./replay.ts";
+export { forwardProblems, forwardRun } from "./forward.ts";
+export type { ForwardDurations, ForwardInput, ForwardLane, ForwardLanes, ForwardPick, ForwardRun, Unplanned, UnplannedReason } from "./forward.ts";
 export { explain } from "./explain.ts";
 export type { ExplainOptions, Explanation, JobWait, WaitEdge, WaitEdgeKind, WaitReason } from "./explain.ts";
 export { MULTIQUEUE_PARAMS, MULTIQUEUE_POLICY } from "./multiqueue/policy.ts";
