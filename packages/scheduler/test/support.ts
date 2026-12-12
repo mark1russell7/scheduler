@@ -49,7 +49,11 @@ export function coreOf(input: MultiqueueInput, limit: number = Number.POSITIVE_I
     affinity: candidate.repo,
     since: candidate.since,
   }));
-  const overdue = input.overdue === undefined ? {} : { overdue: true, overdueAfterMs: input.overdue.afterMs, overdueMaxPriority: input.overdue.maxPriority };
+  // The params of the policy hold one tier of the overdue rule.
+  const tiers = input.overdue === undefined ? [] : "afterMs" in input.overdue ? [input.overdue] : input.overdue;
+  if (tiers.length > 1) throw new Error("The multiqueue policy of the engine holds one tier of the overdue rule.");
+  const tier = tiers[0];
+  const overdue = tier === undefined ? {} : { overdue: true, overdueAfterMs: tier.afterMs, overdueMaxPriority: tier.maxPriority };
   return {
     state: {
       resources: [{ id: SLOT, capacity: running.length + Math.min(limit, waiting.length) }],

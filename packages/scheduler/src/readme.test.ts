@@ -105,6 +105,29 @@ describe("the examples of the README", () => {
     expect(picks.map((pick) => pick.candidate.ref)).toEqual(["a/0", "a/1", "b/0", "a/2"]);
   });
 
+  it("gives the picks of the flat entry with the tiers of the overdue rule", () => {
+    const DAY = 86_400_000;
+    const job = (ref: string, queue: string, priority: number, since: number) => ({ ref, queue, priority, repo: null, since });
+    const input = {
+      queues: [
+        { id: "a", share: 1 },
+        { id: "b", share: 1 },
+      ],
+      spill: null,
+      candidates: [job("a/late", "a", 1, 0), job("a/new", "a", 0, 2 * DAY), job("b/new", "b", 0, 2 * DAY)],
+      claims: { b: 3 },
+      warm: [],
+      now: 2 * DAY,
+      agingMs: 0,
+    };
+    expect(multiqueueOrder({ ...input, overdue: { afterMs: DAY, maxPriority: 1 } }).map((pick) => pick.candidate.ref)).toEqual(["a/new", "a/late", "b/new"]);
+    const tiers = [
+      { afterMs: 0, maxPriority: 0 },
+      { afterMs: DAY, maxPriority: 1 },
+    ];
+    expect(multiqueueOrder({ ...input, overdue: tiers }).map((pick) => pick.candidate.ref)).toEqual(["a/new", "b/new", "a/late"]);
+  });
+
   it("gives good policies from the strategy space", () => {
     const space = policySpace(POLICIES);
     const policies = enumerateSpace(space, { mode: "sample", n: 30, seed: 7 }).map(policyOf);

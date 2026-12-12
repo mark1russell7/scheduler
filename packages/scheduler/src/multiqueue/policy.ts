@@ -17,8 +17,8 @@ const YEAR_MS = 365 * DAY_MS;
  *
  * - `agingMs`: the wait that adds one full worker to the score of a queue. The value 0 stops the aging.
  * - `servedWindowMs`: the window of the memory of the service. A run that ended in the window counts in the load of its queue.
- * - `overdue`: with `true`, a job that waited too long gets the next pick, also over the shares.
- * - `overdueAfterMs`: the wait after which a job is overdue.
+ * - `overdue`: with `true`, a job that waited too long goes before the other jobs of its priority, also over the shares.
+ * - `overdueAfterMs`: the wait after which a job is overdue. The value 0 makes the priorities of the rule urgent.
  * - `overdueMaxPriority`: the largest priority number of the overdue rule.
  */
 export const MULTIQUEUE_PARAMS: readonly SpaceParam[] = [
@@ -83,6 +83,7 @@ function next(view: PolicyView, params: PolicyParams): PolicyChoice | null {
  * - The load of a queue is the count of its running jobs and of its runs that ended in the window of the service.
  * - A queue with no job that can start gives its unused part to its spill queue, else to the other queues by their shares.
  * - In a tree, the policy applies the rule on each level, from the top level down to a queue that holds jobs.
- * - In a queue, the order is an overdue job, then the priority, then a warm affinity key, then the oldest job.
+ * - In a queue, the order is the priority, then an overdue job, then a warm affinity key, then the oldest job.
+ * - Across the queues, an overdue first job gets the next pick, also over the shares. The best priority goes first.
  */
 export const MULTIQUEUE_POLICY: PolicyDefinition = { kind: "multiqueue", params: MULTIQUEUE_PARAMS, next };

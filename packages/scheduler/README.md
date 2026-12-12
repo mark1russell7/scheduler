@@ -213,14 +213,16 @@ Each queue has a share of the workers. The queue that is furthest below its targ
 - A queue with no job that can start gives its unused part to its spill queue. Without a spill queue, the other queues get that part by their shares.
 - The wait of the oldest job of a queue adds to its score, up to one full worker. Thus a small queue does not wait without end.
 - In a tree, the policy applies the rule on each level, from the top level down to a queue that holds jobs.
-- In a queue, the order is an overdue job, then the priority, then a warm affinity key, then the oldest job.
+- In a queue, the order is the priority, then an overdue job, then a warm affinity key, then the oldest job.
+- An overdue job goes before the other jobs of its priority. It does not go before a job of a better priority.
+- Across the queues, an overdue first job gets the next pick, also over the shares. The best priority goes first, then the oldest job.
 
 | Param | Default | Content |
 | --- | --- | --- |
 | `agingMs` | 1 day | The wait that adds one full worker to the score of a queue. The value 0 stops the aging. |
 | `servedWindowMs` | 1 day | The window of the memory of the service. |
-| `overdue` | `false` | With `true`, a job that waited too long gets the next pick, also over the shares. |
-| `overdueAfterMs` | 1 day | The wait after which a job is overdue. |
+| `overdue` | `false` | With `true`, a job that waited too long goes before the other jobs of its priority, also over the shares. |
+| `overdueAfterMs` | 1 day | The wait after which a job is overdue. The value 0 makes the priorities of the rule urgent. |
 | `overdueMaxPriority` | 1 | The largest priority number of the overdue rule. |
 
 Each pick has the facts of each level of the tree: the queue, its target, its load and its aging.
@@ -262,6 +264,35 @@ const picks = multiqueueOrder({
 picks.map((pick) => pick.candidate.ref); // ["a/0", "a/1", "b/0", "a/2"]
 ```
 
+The field `overdue` of the input is one tier or a list of tiers. A candidate is overdue when one tier holds it. A tier with `afterMs: 0` makes its priorities urgent:
+
+```ts
+const DAY = 86_400_000;
+const job = (ref: string, queue: string, priority: number, since: number) => ({ ref, queue, priority, repo: null, since });
+const input = {
+  queues: [
+    { id: "a", share: 1 },
+    { id: "b", share: 1 },
+  ],
+  spill: null,
+  candidates: [job("a/late", "a", 1, 0), job("a/new", "a", 0, 2 * DAY), job("b/new", "b", 0, 2 * DAY)],
+  claims: { b: 3 },
+  warm: [],
+  now: 2 * DAY,
+  agingMs: 0,
+};
+// The priority 1 is overdue after one day. The overdue a/late does not go before a/new, which has a better priority.
+multiqueueOrder({ ...input, overdue: { afterMs: DAY, maxPriority: 1 } }).map((pick) => pick.candidate.ref); // ["a/new", "a/late", "b/new"]
+// The priority 0 is urgent. Thus b/new goes before a/late, also over the shares.
+const tiers = [
+  { afterMs: 0, maxPriority: 0 },
+  { afterMs: DAY, maxPriority: 1 },
+];
+multiqueueOrder({ ...input, overdue: tiers }).map((pick) => pick.candidate.ref); // ["a/new", "b/new", "a/late"]
+```
+
+The params of the engine policy hold one tier.
+
 The entry has `multiqueueOrder`, `multiqueuePick`, `multiqueueTargets` and `multiqueueProblems`. One tick of the engine gives the picks of `multiqueueOrder` for the same facts. A test holds this for each case of the suite and for random inputs.
 
 ## The laws that the tests hold
@@ -278,8 +309,11 @@ The entry has `multiqueueOrder`, `multiqueuePick`, `multiqueueTargets` and `mult
 - A replay of two lists in sequence gives the result of a replay of the two lists as one list.
 - The picks of each queue stay near its share of all picks, at each point of the order.
 - The picks do not change when the queues get other ids.
-- A record of the picks of the first implementation of the multiqueue holds each pick of the policy.
-- A record of the first implementation of the forward plan holds each pick, lane, start and end of the forward run. It has a recorded plan of a real queue of work, with 232 picks, and 120 seeded inputs.
+- The picks of one queue keep the order of the priorities. An overdue entry does not go before a better priority.
+- With an urgent tier for the priority 0, each entry of the priority 0 gets a pick before each other entry.
+- One tier of the overdue rule and the list of that one tier give the same picks.
+- A record of the picks of the multiqueue holds each pick of the policy. Only a breaking change of the order changes the record.
+- A record of the forward plan holds each pick, lane, start and end of the forward run. It has a recorded plan of a real queue of work, with 232 picks, and 120 seeded inputs.
 - In a forward run, a lane runs one job at a time, and a job starts after each of its dependencies ends.
 - A move of each time of the input moves each pick of a forward run by the same time.
 
