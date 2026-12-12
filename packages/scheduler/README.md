@@ -10,7 +10,7 @@ The package is not on npm at this time. In this repository, use it with `workspa
 
 - **Resources.** Each resource has a capacity: workers, the tokens of an account, minutes, megabytes of memory.
 - **A tree of queues with shares.** A queue holds jobs, or it holds child queues. Each queue has a share of its level.
-- **Jobs.** Each job has a size, needs, dependencies, a priority and an affinity key. A job can run inside a running job.
+- **Jobs.** Each job has a size, needs, dependencies, a priority, an affinity key and an optional deadline. A job can run inside a running job.
 - **No deadlock.** Each start keeps a safe order of the running jobs, from the claim of each job.
 - **Policies as data.** A policy is a record with a kind and params. A registry gives the pure function of each kind.
 - **One pure tick.** `tick(state, policy, now)` gives the picks and the next state.
@@ -18,6 +18,7 @@ The package is not on npm at this time. In this repository, use it with `workspa
 - **The explain query.** `explain(state, now)` gives the reason of each wait, the graph of the waits and its cycles.
 - **The forward run.** `forwardRun(input)` runs a policy forward on a clock to a horizon, on worker lanes, with the sizes as laws.
 - **The multiqueue policy.** It is the first policy: each queue gets its share of the workers.
+- **The single-queue policies.** First in first out, strict priority with aging, the shortest job first, the shortest remaining time and the earliest deadline first.
 
 Each value is plain JSON. A host can store a state, a policy, the events and the picks, and read them again.
 
@@ -76,7 +77,9 @@ A `SchedulerState` has these parts:
 
 `stateProblems(state)` gives the problems of a state as a list of sentences. An empty list tells that the state is good. A cycle of dependencies is a problem. A cycle of waits through the parents of nested jobs is a problem too.
 
-The size of a job is one number or a law of sizes. A law is a `DistributionSpec` of `@mark1russell7/rigor-generators`, for example the measured sizes of earlier jobs. `sizeQuantile(size, p)` gives a quantile of a size. The tick does not read the size: it is data for a policy or for a simulator.
+The size of a job is one number or a law of sizes. A law is a `DistributionSpec` of `@mark1russell7/rigor-generators`, for example the measured sizes of earlier jobs. `sizeQuantile(size, p)` gives a quantile of a size. `sizeRemaining(size, done, p)` gives a quantile of the rest of a size after a done part. The tick does not read the size: it is data for a policy or for a simulator.
+
+The field `deadline` of a job is optional. It is the time at which the job is due. The tick does not read it: it is data for a policy.
 
 ## The tick
 
@@ -222,6 +225,20 @@ Each queue has a share of the workers. The queue that is furthest below its targ
 
 Each pick has the facts of each level of the tree: the queue, its target, its load and its aging.
 
+## The single-queue policies
+
+Each of these policies reads the jobs that can start as one queue. It does not read the tree or the shares. The job with the lowest rank starts first. A tie goes to the earlier `since`, and then to the lower id. Thus a replay gives the same picks.
+
+| Kind | The job that starts first | Params |
+| --- | --- | --- |
+| `fifo` | The job that waits longest. | None. |
+| `strict-priority` | The lowest priority number, less 1 for each `agingMs` of wait. Thus each job gets its start. | `agingMs`: 1 day. |
+| `shortest-job` | The smallest estimate of the size: the median, or the quantile `p` of the law. | `estimate`: `median`. `p`: 0.9, for `estimate: "quantile"`. |
+| `shortest-remaining` | The smallest estimate of the rest of the size. The done part is the time of the earlier starts that stopped. | The params of `shortest-job`, and `unitMs`: 1. |
+| `earliest-deadline` | The earliest `deadline`. A job with no deadline comes after each job with a deadline. | None. |
+
+No policy stops a running job. A policy that reads a law of sizes fixes each range parameter of the law from the seed of the pick.
+
 ## The flat entry
 
 The entry `@mark1russell7/scheduler/multiqueue` gives the same rule with no state. Use it when the caller keeps its own state. Its input is one list of queues, the candidates and the counts.
@@ -254,6 +271,9 @@ The entry has `multiqueueOrder`, `multiqueuePick`, `multiqueueTargets` and `mult
 - A job does not start before the end of each dependency.
 - With nested jobs and true claims, each job starts and ends after a finite count of ticks. Without the safe-order rule this test fails.
 - With true claims, the explain query finds no stuck job after each tick.
+- Each policy of the registry keeps a safe order at each start, and each job of each load starts and ends. A policy that holds back the jobs of one queue fails this test.
+- No two policies of the registry give the same picks on each state of a seeded set.
+- With aging, a stream of new jobs of a high priority does not hold back a job of a low priority without end.
 - A recorded history replays pick for pick, also from stored JSON text.
 - A replay of two lists in sequence gives the result of a replay of the two lists as one list.
 - The picks of each queue stay near its share of all picks, at each point of the order.
@@ -269,4 +289,5 @@ The entry has `multiqueueOrder`, `multiqueuePick`, `multiqueueTargets` and `mult
 - A nested job that depends on a job outside its tree can deadlock, because the claim of the tree does not hold that job.
 - The state keeps each ended record. A prune of the old records is a next step.
 - The forward run does not take nested jobs.
-- The package has one policy. The forward run is the base of a simulator, which is a next step. The roadmap of the repository has the next steps.
+- The single-queue policies do not read the shares of the tree. No policy stops a running job, because the tick has no preemption.
+- The forward run is the base of a simulator, which is a next step. The roadmap of the repository has the next steps.

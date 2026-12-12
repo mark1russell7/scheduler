@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sizeProblem, sizeQuantile, type JobSize } from "./size.ts";
+import { sizeProblem, sizeQuantile, sizeRemaining, type JobSize } from "./size.ts";
 
 /** This function gives a value from JSON as a size. The check of a size reads such values. */
 const fromJson = (text: string): JobSize => JSON.parse(text) as JobSize;
@@ -51,6 +51,24 @@ describe("the size of a job", () => {
     expect([0, 0.1, 0.5, 0.9, 1].map((p) => sizeQuantile(measured, p))).toEqual([1, 1, 3, 5, 5]);
     expect(() => sizeQuantile(measured, 1.5)).toThrow(RangeError);
     expect(() => sizeQuantile({ family: "recorded", values: [] }, 0.5)).toThrow(RangeError);
+  });
+
+  it("gives a quantile of the rest of a size after a done part", () => {
+    expect([sizeRemaining(7, 3, 0.5), sizeRemaining(7, 9, 0.5), sizeRemaining(7, -2, 0.5)]).toEqual([4, 0, 7]);
+    const measured: JobSize = { family: "recorded", values: [5, 1, 3, 2, 4] };
+    // With no done part, the rest is the quantile of the size.
+    expect([0, 0.1, 0.5, 0.9, 1].map((p) => sizeRemaining(measured, 0, p))).toEqual([0, 0.1, 0.5, 0.9, 1].map((p) => sizeQuantile(measured, p)));
+    // After 2.5 units, the sizes 3, 4 and 5 remain. Their median is 4, so the median of the rest is 1.5.
+    expect(sizeRemaining(measured, 2.5, 0.5)).toBe(1.5);
+    expect(sizeRemaining(measured, 4.5, 0.5)).toBe(0.5);
+    // A job that ran past each size of its law gets the rest 0.
+    expect(sizeRemaining(measured, 5, 0.5)).toBe(0);
+    expect(sizeRemaining(measured, 50, 0.9)).toBe(0);
+    expect(() => sizeRemaining(measured, 1, 1.5)).toThrow(RangeError);
+    const law: JobSize = { family: "lognormal", mu: [0, 2], sigma: 1 };
+    expect(sizeRemaining(law, 0, 0.5, 3)).toBe(sizeQuantile(law, 0.5, 3));
+    // The size of a job that ran for a time is above that time, so the done part and the rest are above the plain quantile.
+    expect(sizeRemaining(law, 2, 0.5, 3) + 2).toBeGreaterThan(sizeQuantile(law, 0.5, 3));
   });
 
   it("fixes a range parameter of a law by the seed", () => {

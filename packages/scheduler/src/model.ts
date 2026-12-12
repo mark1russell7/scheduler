@@ -48,6 +48,11 @@ export interface Job {
   /** The time, in milliseconds, from which the job waits. */
   readonly since: number;
   /**
+   * The time, in milliseconds, at which the job is due, or no value for a job with no due time. The tick does not read it.
+   * A policy can read it, for example the policy `earliest-deadline`.
+   */
+  readonly deadline?: number | undefined;
+  /**
    * The id of the job that this job runs inside, or no value for a job of the top level. A nested job starts only while its
    * parent runs. It takes the unused needs of its parent first, and only the rest comes from the free amounts.
    */
@@ -208,8 +213,8 @@ export function jobContext(state: SchedulerState): JobContext {
 
 /**
  * This function gives the problems of one job against the facts of a state. An empty list tells that the job is good.
- * It examines the id, the queue, the size, the needs, the claim, the parent, the priority, the wait start and the names
- * of the dependencies.
+ * It examines the id, the queue, the size, the needs, the claim and the parent. It also examines the priority, the wait
+ * start, the deadline and the names of the dependencies.
  */
 export function jobProblems(job: Job, context: JobContext): string[] {
   if (typeof job.id !== "string" || job.id.trim() === "") return ["A job needs an id."];
@@ -239,6 +244,7 @@ export function jobProblems(job: Job, context: JobContext): string[] {
   }
   if (typeof job.priority !== "number" || !Number.isFinite(job.priority)) problems.push(`The job ${job.id} has a priority that is not a finite number.`);
   if (typeof job.since !== "number" || !Number.isFinite(job.since)) problems.push(`The job ${job.id} has a wait start that is not a finite number.`);
+  if (job.deadline !== undefined && (typeof job.deadline !== "number" || !Number.isFinite(job.deadline))) problems.push(`The job ${job.id} has a deadline that is not a finite number.`);
   if (job.affinity !== null && typeof job.affinity !== "string") problems.push(`The job ${job.id} has an affinity that is not a text or null.`);
   if (!Array.isArray(job.deps)) problems.push(`The job ${job.id} has dependencies that are not a list.`);
   for (const dep of Array.isArray(job.deps) ? job.deps : []) {

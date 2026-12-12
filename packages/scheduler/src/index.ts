@@ -5,7 +5,7 @@
  */
 export { emptyState, queuePaths, stateProblems } from "./model.ts";
 export type { EndedJob, Job, Queue, QueueTree, ReservationRule, Resource, RunningJob, SchedulerState } from "./model.ts";
-export { sizeProblem, sizeQuantile } from "./size.ts";
+export { sizeProblem, sizeQuantile, sizeRemaining } from "./size.ts";
 export type { JobSize } from "./size.ts";
 export { POLICY_SPACE, POLICY_STAGE, numberParam, policyConfig, policyOf, policyProblems, policyRegistry, policySpace, resolvePolicy } from "./policy.ts";
 export type { PickLevel, PolicyChoice, PolicyDefinition, PolicyParams, PolicyRegistry, PolicySpec, PolicyView, ResolvedPolicy } from "./policy.ts";
@@ -19,5 +19,6 @@ export type { ForwardDurations, ForwardInput, ForwardLane, ForwardLanes, Forward
 export { explain } from "./explain.ts";
 export type { ExplainOptions, Explanation, JobWait, WaitEdge, WaitEdgeKind, WaitReason } from "./explain.ts";
 export { MULTIQUEUE_PARAMS, MULTIQUEUE_POLICY } from "./multiqueue/policy.ts";
+export { EARLIEST_DEADLINE_POLICY, FIFO_POLICY, SHORTEST_JOB_POLICY, SHORTEST_REMAINING_POLICY, STRICT_PRIORITY_POLICY } from "./single-queue/policy.ts";
 export { shareOrder, shareProblems, shareTargets } from "./multiqueue/kernel.ts";
 export type { OverdueRule, QueueShare, ShareEntry, ShareInput, SharePick } from "./multiqueue/kernel.ts";

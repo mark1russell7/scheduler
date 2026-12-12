@@ -55,3 +55,26 @@ export function sizeQuantile(size: JobSize, p: number, seed: number = 0): number
   if (typeof size === "number") return size;
   return distributionOf(size, random(seed)).quantile(p);
 }
+
+/**
+ * This function gives a quantile of the rest of a size after a part of the work is done. The rest of a law is the law
+ * of the sizes above the done part, less that part.
+ *
+ * - A number gives the number less the done part, and not below 0.
+ * - With no done part, the result is the quantile of `sizeQuantile`.
+ * - A done part above each size of the law gives the rest 0.
+ *
+ * @param size - The size of a job.
+ * @param done - The part of the size that is done.
+ * @param p - The probability, from 0 to 1. The value 0.5 gives the median of the rest.
+ * @param seed - The seed that fixes each range parameter of a law. A law with no range does not read it.
+ * @throws RangeError when the law or the probability is not good
+ */
+export function sizeRemaining(size: JobSize, done: number, p: number, seed: number = 0): number {
+  if (typeof size === "number") return Math.max(0, size - Math.max(0, done));
+  const law = distributionOf(size, random(seed));
+  if (!(done > 0)) return law.quantile(p);
+  const below = law.cdf(done);
+  if (below >= 1) return 0;
+  return Math.max(0, law.quantile(below + p * (1 - below)) - done);
+}

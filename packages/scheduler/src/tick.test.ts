@@ -281,6 +281,8 @@ describe("the laws of the tick", () => {
     { kind: "multiqueue", params: { agingMs: 0, servedWindowMs: 30 * MINUTE } },
     { kind: "multiqueue", params: { agingMs: 2 * HOUR, overdue: true, overdueAfterMs: 20 * HOUR, overdueMaxPriority: 1 } },
     { kind: "draw" },
+    // Each other policy of the registry of the package, with its defaults.
+    ...[...POLICIES.keys()].filter((kind) => kind !== "multiqueue").map((kind): PolicySpec => ({ kind })),
   ];
   const policyArb = fc.constantFrom(...policies);
 
