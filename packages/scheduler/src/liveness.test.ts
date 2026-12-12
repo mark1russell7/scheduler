@@ -6,6 +6,7 @@ import { emptyState, stateProblems, type Job, type QueueTree, type SchedulerStat
 import { POLICIES } from "./policies.ts";
 import { resolvePolicy, type ResolvedPolicy } from "./policy.ts";
 import { applyEvent } from "./replay.ts";
+import { capacityOf, roomOf, safeOrder } from "./room.ts";
 import { tickWith, type TickRules } from "./tick.ts";
 
 // The gate of WS-156: with nested jobs and true claims, each job starts and ends within a finite count of ticks.
@@ -96,12 +97,26 @@ interface Run {
   readonly total: number;
   /** The last state. */
   readonly state: SchedulerState;
-  /** The problems of the states and the stuck jobs of the explain query, after each tick. */
+  /** The problems of the states, the running trees with no safe order and the stuck jobs of the explain query, after each tick. */
   readonly problems: readonly string[];
 }
 
+/** The options of one run of the world. */
+interface RunOptions {
+  /** With `true`, the run asks the explain query for the stuck jobs after each tick. */
+  readonly explain?: boolean;
+  /** With `true`, the jobs get priorities and deadlines from their work, so the policies that read them make other picks. */
+  readonly mixed?: boolean;
+}
+
+/** This function gives the priority and the deadline of a job of a mixed run. The values come from the work, so a seed gives the same values. */
+function mixOf(work: Work, at: number): Partial<Job> {
+  const priority = (work.mem + work.cpu) % 3;
+  return work.ticks % 2 === 1 ? { priority, deadline: at + (work.ticks + work.mem) * TICK_MS } : { priority };
+}
+
 /** This function runs a load in the world model, with the tick of the package or with other rules. */
-function run(load: Load, policy: ResolvedPolicy, rules: TickRules = { safeOrder: true }, options: { readonly explain?: boolean } = {}): Run {
+function run(load: Load, policy: ResolvedPolicy, rules: TickRules = { safeOrder: true }, options: RunOptions = {}): Run {
   const resources = [
     { id: "mem", capacity: load.mem },
     { id: "cpu", capacity: load.cpu },
@@ -116,7 +131,8 @@ function run(load: Load, policy: ResolvedPolicy, rules: TickRules = { safeOrder:
   const jobOf = (id: string, work: Work, queue: string, at: number, extra: Partial<Job>): Job => {
     works.set(id, work);
     const claim = claimOf(work);
-    return { id, queue, size: work.ticks, needs: { mem: work.mem, cpu: work.cpu }, claim, deps: [], priority: 1, affinity: null, since: at, ...extra };
+    const mix = options.mixed === true ? mixOf(work, at) : {};
+    return { id, queue, size: work.ticks, needs: { mem: work.mem, cpu: work.cpu }, claim, deps: [], priority: 1, affinity: null, since: at, ...mix, ...extra };
   };
   const submitInside = (parent: Job, index: number, at: number): void => {
     const work = works.get(parent.id);
@@ -136,6 +152,10 @@ function run(load: Load, policy: ResolvedPolicy, rules: TickRules = { safeOrder:
     });
     const result = tickWith(state, policy, at, rules);
     state = result.state;
+    // Each start keeps a safe order (R15). A subset of trees with a safe order has one too, so one check after the tick covers each start.
+    const room = roomOf(capacityOf(state.resources), state.running.map((each) => each.job));
+    const unsafe = safeOrder(room.trees, room.capacity).rest;
+    if (unsafe.length > 0) problems.push(`tick ${tick}: no safe order reaches the running trees ${unsafe.join(", ")}.`);
     for (const pick of result.picks) {
       const job = state.running.find((each) => each.job.id === pick.job)?.job;
       const work = works.get(pick.job);
@@ -226,6 +246,26 @@ describe("the liveness of the tick (WS-156)", () => {
       { numRuns: 300, seed: seedOf("WS-156 liveness") },
     );
     expect(outcome.failed).toBe(true);
+  });
+});
+
+describe("the safe order and the liveness of each registered policy (R5, R15)", () => {
+  // Each policy of the registry of the package gets its own seeded loads. A new policy gets this gate with no new test.
+  it.each([...POLICIES.keys()])("keeps a safe order at each start and ends each job of each load, under the policy %s", (kind) => {
+    const policy = resolvePolicy({ kind }, POLICIES);
+    fc.assert(
+      fc.property(loadArb, (load) => {
+        const result = run(load, policy, undefined, { mixed: true });
+        expect(result.problems).toEqual([]);
+        expect(result.ended).toBe(result.total);
+      }),
+      { numRuns: 120, seed: seedOf(`registered policy ${kind}`) },
+    );
+  });
+
+  it("finds the running trees with no safe order without the safe-order rule", () => {
+    const result = run(TWO_TREES, FIRST, { safeOrder: false });
+    expect(result.problems).toContain("tick 0: no safe order reaches the running trees t0, t1.");
   });
 });
 

@@ -6,9 +6,11 @@
 
 ## . (build/index.d.ts): names
 
+EARLIEST_DEADLINE_POLICY: build/index.d.ts#EARLIEST_DEADLINE_POLICY
 type EndedJob: build/index.d.ts#EndedJob
 type ExplainOptions: build/index.d.ts#ExplainOptions
 type Explanation: build/index.d.ts#Explanation
+FIFO_POLICY: build/index.d.ts#FIFO_POLICY
 type FactEvent: build/index.d.ts#FactEvent
 type ForwardDurations: build/index.d.ts#ForwardDurations
 type ForwardInput: build/index.d.ts#ForwardInput
@@ -41,6 +43,9 @@ type ReservationRule: build/index.d.ts#ReservationRule
 type ResolvedPolicy: build/index.d.ts#ResolvedPolicy
 type Resource: build/index.d.ts#Resource
 type RunningJob: build/index.d.ts#RunningJob
+SHORTEST_JOB_POLICY: build/index.d.ts#SHORTEST_JOB_POLICY
+SHORTEST_REMAINING_POLICY: build/index.d.ts#SHORTEST_REMAINING_POLICY
+STRICT_PRIORITY_POLICY: build/index.d.ts#STRICT_PRIORITY_POLICY
 type SchedulerEvent: build/index.d.ts#SchedulerEvent
 type SchedulerState: build/index.d.ts#SchedulerState
 type ShareEntry: build/kernel.chunk.d.ts#ShareEntry
@@ -73,6 +78,7 @@ shareProblems: build/kernel.chunk.d.ts#shareProblems
 shareTargets: build/kernel.chunk.d.ts#shareTargets
 sizeProblem: build/index.d.ts#sizeProblem
 sizeQuantile: build/index.d.ts#sizeQuantile
+sizeRemaining: build/index.d.ts#sizeRemaining
 stateProblems: build/index.d.ts#stateProblems
 tick: build/index.d.ts#tick
 
@@ -89,6 +95,9 @@ multiqueueProblems: build/multiqueue/index.d.ts#multiqueueProblems
 multiqueueTargets: build/multiqueue/index.d.ts#multiqueueTargets
 
 ## Declarations
+
+### build/index.d.ts#EARLIEST_DEADLINE_POLICY
+export declare const EARLIEST_DEADLINE_POLICY: PolicyDefinition;
 
 ### build/index.d.ts#EndedJob
 interface EndedJob {
@@ -117,6 +126,9 @@ interface Explanation {
   readonly cycles: readonly (readonly string[])[];
   readonly stuck: readonly string[];
 }
+
+### build/index.d.ts#FIFO_POLICY
+export declare const FIFO_POLICY: PolicyDefinition;
 
 ### build/index.d.ts#FactEvent
 type FactEvent = {
@@ -206,6 +218,7 @@ interface Job {
   readonly priority: number;
   readonly affinity: string | null;
   readonly since: number;
+  readonly deadline?: number | undefined;
   readonly parent?: string | undefined;
   readonly claim?: Readonly<Record<string, number>> | undefined;
 }
@@ -330,6 +343,15 @@ interface RunningJob {
   readonly job: Job;
   readonly start: number;
 }
+
+### build/index.d.ts#SHORTEST_JOB_POLICY
+export declare const SHORTEST_JOB_POLICY: PolicyDefinition;
+
+### build/index.d.ts#SHORTEST_REMAINING_POLICY
+export declare const SHORTEST_REMAINING_POLICY: PolicyDefinition;
+
+### build/index.d.ts#STRICT_PRIORITY_POLICY
+export declare const STRICT_PRIORITY_POLICY: PolicyDefinition;
 
 ### build/index.d.ts#SchedulerEvent
 type SchedulerEvent = FactEvent | {
@@ -462,6 +484,9 @@ export declare function sizeProblem(size: JobSize): string | undefined;
 
 ### build/index.d.ts#sizeQuantile
 export declare function sizeQuantile(size: JobSize, p: number, seed?: number): number;
+
+### build/index.d.ts#sizeRemaining
+export declare function sizeRemaining(size: JobSize, done: number, p: number, seed?: number): number;
 
 ### build/index.d.ts#stateProblems
 export declare function stateProblems(state: SchedulerState): string[];

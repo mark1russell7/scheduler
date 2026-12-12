@@ -22,6 +22,9 @@ import { tick } from "./tick.ts";
 const T = Date.parse("2099-01-05T12:00:00Z");
 const DAY = 86_400_000;
 
+/** The kinds of the registry of the package, in its order. */
+const KINDS = ["multiqueue", "fifo", "strict-priority", "shortest-job", "shortest-remaining", "earliest-deadline"];
+
 /** A policy for tests: it takes the first job that can start. */
 const FIRST: PolicyDefinition = { kind: "first", params: [], next: (view) => (view.ready[0] === undefined ? null : { job: view.ready[0].id }) };
 
@@ -33,13 +36,13 @@ function sample(): SchedulerState {
 }
 
 describe("policies as data", () => {
-  it("has the multiqueue policy in the registry of the package", () => {
-    expect([...POLICIES.keys()]).toEqual(["multiqueue"]);
+  it("has the multiqueue policy and the single-queue policies in the registry of the package", () => {
+    expect([...POLICIES.keys()]).toEqual(KINDS);
   });
 
   it("makes a registry, and refuses a kind that is in the list two times", () => {
     const registry = policyRegistry([FIRST, ...POLICIES.values()]);
-    expect([...registry.keys()]).toEqual(["first", "multiqueue"]);
+    expect([...registry.keys()]).toEqual(["first", ...KINDS]);
     expect(() => policyRegistry([FIRST, FIRST])).toThrow(new RangeError("The policy kind first is in the list two times."));
   });
 
@@ -97,8 +100,8 @@ describe("the policies as a strategy space", () => {
     expect(checkSpace(space)).toEqual([]);
     expect(space.engine).toBe(POLICY_SPACE);
     expect(space.stages.map((stage) => stage.name)).toEqual([POLICY_STAGE]);
-    expect(space.stages[0]?.options.map((option) => option.id)).toEqual(["multiqueue"]);
-    expect(policySpace(policyRegistry([FIRST, ...POLICIES.values()])).stages[0]?.options.map((option) => option.id)).toEqual(["first", "multiqueue"]);
+    expect(space.stages[0]?.options.map((option) => option.id)).toEqual(KINDS);
+    expect(policySpace(policyRegistry([FIRST, ...POLICIES.values()])).stages[0]?.options.map((option) => option.id)).toEqual(["first", ...KINDS]);
   });
 
   it("changes a policy to a config of the space and back", () => {
@@ -119,24 +122,29 @@ describe("the policies as a strategy space", () => {
 
   it("agrees with the check of the space on each policy", () => {
     const value = fc.oneof(fc.double({ min: -10, max: 400 * DAY }), fc.integer({ min: -2, max: 120 }), fc.boolean(), fc.constant("text"));
-    const params = fc.record({ agingMs: value, servedWindowMs: value, overdue: value, overdueAfterMs: value, overdueMaxPriority: value, nope: value }, { requiredKeys: [] });
-    const policyArb = fc.record({ kind: fc.constantFrom("multiqueue", "multiqueue", "multiqueue", "other"), params: fc.option(params, { nil: undefined }) });
+    const estimate = fc.oneof(value, fc.constantFrom("median", "quantile", "mean"));
+    const params = fc.record(
+      { agingMs: value, servedWindowMs: value, overdue: value, overdueAfterMs: value, overdueMaxPriority: value, estimate, p: value, unitMs: value, nope: value },
+      { requiredKeys: [] },
+    );
+    const policyArb = fc.record({ kind: fc.constantFrom(...KINDS, "multiqueue", "multiqueue", "other"), params: fc.option(params, { nil: undefined }) });
     fc.assert(
       fc.property(policyArb, (policy) => {
         const mine = policyProblems(policy, POLICIES);
         expect(mine.length === 0).toBe(checkConfig(space, policyConfig(policy)).length === 0);
         // A good policy resolves, and a bad policy does not.
-        if (mine.length === 0) expect(resolvePolicy(policy, POLICIES).definition.kind).toBe("multiqueue");
+        if (mine.length === 0) expect(resolvePolicy(policy, POLICIES).definition.kind).toBe(policy.kind);
         else expect(() => resolvePolicy(policy, POLICIES)).toThrow(RangeError);
       }),
-      { numRuns: 300 },
+      { numRuns: 600 },
     );
   });
 
   it("gives samples and a grid of the space, and each one is a good policy that the tick accepts", () => {
     const configs = [...enumerateSpace(space, { mode: "sample", n: 30, seed: 7 }), ...enumerateSpace(space, { mode: "grid", levels: 2 })];
-    expect(configs).toHaveLength(50);
-    expect(spaceSize(space, { levels: 2 }).base).toBe(20n);
+    // The grid has 20 configs of the multiqueue, 1 of fifo, 2 of strict-priority, 3 of shortest-job, 6 of shortest-remaining and 1 of earliest-deadline.
+    expect(configs).toHaveLength(63);
+    expect(spaceSize(space, { levels: 2 }).base).toBe(33n);
     const state = sample();
     expect(stateProblems(state)).toEqual([]);
     const overdue = new Set<boolean>();
@@ -150,5 +158,6 @@ describe("the policies as a strategy space", () => {
     }
     // The configs have the two values of the param that makes other params active.
     expect(overdue.size).toBe(2);
+    expect(new Set(configs.map((config) => policyOf(config).kind))).toEqual(new Set(KINDS));
   });
 });
