@@ -15,6 +15,7 @@ import {
   type Job,
   type SchedulerEvent,
 } from "./index.ts";
+import { coreOf, tickOrder } from "../test/support.ts";
 import { multiqueueOrder } from "./multiqueue/index.ts";
 
 // These tests hold the examples of the README. Change the README and this file together.
@@ -126,6 +127,10 @@ describe("the examples of the README", () => {
       { afterMs: DAY, maxPriority: 1 },
     ];
     expect(multiqueueOrder({ ...input, overdue: tiers }).map((pick) => pick.candidate.ref)).toEqual(["a/new", "b/new", "a/late"]);
+    // The params of the engine policy give the same tiers and the same picks.
+    const params = { overdue: true, overdueAfterMs: DAY, overdueMaxPriority: 1, urgent: true, urgentMaxPriority: 0 };
+    expect(coreOf({ ...input, overdue: tiers }).policy.params).toMatchObject(params);
+    expect(tickOrder({ ...input, overdue: tiers }).map((pick) => pick.candidate.ref)).toEqual(["a/new", "b/new", "a/late"]);
   });
 
   it("gives good policies from the strategy space", () => {

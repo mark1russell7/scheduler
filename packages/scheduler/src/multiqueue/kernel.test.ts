@@ -297,4 +297,17 @@ describe("the overdue tiers of one level", () => {
       { numRuns: 200, seed: seedOf("multiqueue overdue one tier") },
     );
   });
+
+  it("gives the picks of the flat entry from one tick of the engine, for an urgent tier and an overdue tier", () => {
+    fc.assert(
+      fc.property(wholeInputArb, fc.integer({ min: 0, max: 3 }), fc.constantFrom(1, 2, 5, Number.POSITIVE_INFINITY), (input, urgent, limit) => {
+        // The engine holds the urgent tier in the params `urgent` and `urgentMaxPriority`.
+        const tiers: OverdueRule[] = [{ afterMs: 0, maxPriority: urgent }];
+        if (input.overdue !== undefined) tiers.push(...("afterMs" in input.overdue ? [input.overdue] : input.overdue));
+        const tiered = { ...input, overdue: tiers };
+        expect(recordForm(tickOrder(tiered, limit))).toEqual(recordForm(multiqueueOrder(tiered, limit)));
+      }),
+      { numRuns: 150, seed: seedOf("multiqueue engine urgent tier") },
+    );
+  });
 });

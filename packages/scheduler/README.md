@@ -216,6 +216,7 @@ Each queue has a share of the workers. The queue that is furthest below its targ
 - In a queue, the order is the priority, then an overdue job, then a warm affinity key, then the oldest job.
 - An overdue job goes before the other jobs of its priority. It does not go before a job of a better priority.
 - Across the queues, an overdue first job gets the next pick, also over the shares. The best priority goes first, then the oldest job.
+- With the param `urgent`, each job of a priority up to `urgentMaxPriority` is overdue at once. Thus it goes before each job of a worse priority, also over the shares.
 
 | Param | Default | Content |
 | --- | --- | --- |
@@ -224,6 +225,8 @@ Each queue has a share of the workers. The queue that is furthest below its targ
 | `overdue` | `false` | With `true`, a job that waited too long goes before the other jobs of its priority, also over the shares. |
 | `overdueAfterMs` | 1 day | The wait after which a job is overdue. The value 0 makes the priorities of the rule urgent. |
 | `overdueMaxPriority` | 1 | The largest priority number of the overdue rule. |
+| `urgent` | `false` | With `true`, each job of a priority up to `urgentMaxPriority` is overdue at once. |
+| `urgentMaxPriority` | 0 | The largest priority number that is urgent. |
 
 Each pick has the facts of each level of the tree: the queue, its target, its load and its aging.
 
@@ -291,7 +294,7 @@ const tiers = [
 multiqueueOrder({ ...input, overdue: tiers }).map((pick) => pick.candidate.ref); // ["a/new", "b/new", "a/late"]
 ```
 
-The params of the engine policy hold one tier.
+The engine policy holds two tiers: the tier of the param `overdue`, and the urgent tier of the param `urgent`. The params `{ overdue: true, overdueAfterMs: DAY, overdueMaxPriority: 1, urgent: true, urgentMaxPriority: 0 }` give the tiers of this example.
 
 The entry has `multiqueueOrder`, `multiqueuePick`, `multiqueueTargets` and `multiqueueProblems`. One tick of the engine gives the picks of `multiqueueOrder` for the same facts. A test holds this for each case of the suite and for random inputs.
 
@@ -312,6 +315,8 @@ The entry has `multiqueueOrder`, `multiqueuePick`, `multiqueueTargets` and `mult
 - The picks of one queue keep the order of the priorities. An overdue entry does not go before a better priority.
 - With an urgent tier for the priority 0, each entry of the priority 0 gets a pick before each other entry.
 - One tier of the overdue rule and the list of that one tier give the same picks.
+- With the param `urgent`, no tick of the engine picks a job of a worse priority while an urgent job can start.
+- The urgent tier and the overdue tier of the engine policy give the picks of the flat entry for the same tiers.
 - A record of the picks of the multiqueue holds each pick of the policy. Only a breaking change of the order changes the record.
 - A record of the forward plan holds each pick, lane, start and end of the forward run. It has a recorded plan of a real queue of work, with 232 picks, and 120 seeded inputs.
 - In a forward run, a lane runs one job at a time, and a job starts after each of its dependencies ends.

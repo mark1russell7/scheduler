@@ -20,6 +20,8 @@ const YEAR_MS = 365 * DAY_MS;
  * - `overdue`: with `true`, a job that waited too long goes before the other jobs of its priority, also over the shares.
  * - `overdueAfterMs`: the wait after which a job is overdue. The value 0 makes the priorities of the rule urgent.
  * - `overdueMaxPriority`: the largest priority number of the overdue rule.
+ * - `urgent`: with `true`, each job of a priority up to `urgentMaxPriority` is overdue at once. It goes before each job of a worse priority, also over the shares.
+ * - `urgentMaxPriority`: the largest priority number that is urgent.
  */
 export const MULTIQUEUE_PARAMS: readonly SpaceParam[] = [
   { name: "agingMs", kind: "real", min: 0, max: YEAR_MS, default: DAY_MS },
@@ -27,6 +29,8 @@ export const MULTIQUEUE_PARAMS: readonly SpaceParam[] = [
   { name: "overdue", kind: "bool", default: false },
   { name: "overdueAfterMs", kind: "real", min: 0, max: YEAR_MS, default: DAY_MS, when: { param: "overdue", in: [true] } },
   { name: "overdueMaxPriority", kind: "int", min: 0, max: 100, default: 1, when: { param: "overdue", in: [true] } },
+  { name: "urgent", kind: "bool", default: false },
+  { name: "urgentMaxPriority", kind: "int", min: 0, max: 100, default: 0, when: { param: "urgent", in: [true] } },
 ];
 
 /** This function gives the count of the paths below each queue of one level. */
@@ -43,8 +47,10 @@ function countAt(paths: readonly (readonly string[])[], depth: number): Record<s
 function next(view: PolicyView, params: PolicyParams): PolicyChoice | null {
   const agingMs = numberParam(params, "agingMs");
   const windowMs = numberParam(params, "servedWindowMs");
-  const overdue: OverdueRule | undefined =
-    params["overdue"] === true ? { afterMs: numberParam(params, "overdueAfterMs"), maxPriority: numberParam(params, "overdueMaxPriority") } : undefined;
+  // The tiers of the overdue rule: the tier of the param `overdue`, and the urgent tier with the wait 0.
+  const overdue: OverdueRule[] = [];
+  if (params["overdue"] === true) overdue.push({ afterMs: numberParam(params, "overdueAfterMs"), maxPriority: numberParam(params, "overdueMaxPriority") });
+  if (params["urgent"] === true) overdue.push({ afterMs: 0, maxPriority: numberParam(params, "urgentMaxPriority") });
   const paths = queuePaths(view.tree);
   const pathOf = (queue: string): (readonly string[])[] => {
     const path = paths.get(queue);
@@ -85,5 +91,6 @@ function next(view: PolicyView, params: PolicyParams): PolicyChoice | null {
  * - In a tree, the policy applies the rule on each level, from the top level down to a queue that holds jobs.
  * - In a queue, the order is the priority, then an overdue job, then a warm affinity key, then the oldest job.
  * - Across the queues, an overdue first job gets the next pick, also over the shares. The best priority goes first.
+ * - With the param `urgent`, each job of a priority up to `urgentMaxPriority` is overdue at once.
  */
 export const MULTIQUEUE_POLICY: PolicyDefinition = { kind: "multiqueue", params: MULTIQUEUE_PARAMS, next };
