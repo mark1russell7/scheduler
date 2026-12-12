@@ -1,8 +1,9 @@
-import { random } from "@mark1russell7/rigor-generators";
+import { random, seedOf } from "@mark1russell7/rigor-generators";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { deepFreeze, initialArb, intentsArb, scenarioOf } from "../test/support.ts";
-import { emptyState, stateProblems, type Job, type QueueTree, type Resource, type SchedulerState } from "./model.ts";
+import { MULTIQUEUE_POLICY } from "./multiqueue/policy.ts";
+import { emptyState, queuePaths, stateProblems, type Job, type QueueTree, type Resource, type SchedulerState } from "./model.ts";
 import { POLICIES } from "./policies.ts";
 import { policyRegistry, type PolicyDefinition, type PolicySpec, type PolicyView } from "./policy.ts";
 import { readyJobs, tick } from "./tick.ts";
@@ -209,6 +210,30 @@ describe("the tick", () => {
     expect(tick(state(FLAT, SLOTS(1), { waiting: keys }), SHARES, T).picks.map((pick) => pick.job)).toEqual(["cold"]);
   });
 
+  it("gives the pick to an urgent job before an overdue first job of a worse priority of another queue, also over the shares", () => {
+    // The queue a has two running jobs, and the queue b has none. Thus the shares favour the queue b.
+    const running = [{ job: job("a/0"), start: T - HOUR }, { job: job("a/1"), start: T - HOUR }];
+    const waiting = [job("a/urgent", { priority: 0, since: T }), job("b/late", { queue: "b", priority: 1, since: T - 48 * HOUR })];
+    const before = state(FLAT, SLOTS(3), { waiting, running });
+    const picks = (params: Record<string, number | boolean>): string[] => tick(before, { kind: "multiqueue", params }, T).picks.map((pick) => pick.job);
+    const overdue = { agingMs: 0, overdue: true, overdueAfterMs: 24 * HOUR, overdueMaxPriority: 1 };
+    // Without the urgent tier, the overdue b/late gets the one free slot.
+    expect(picks(overdue)).toEqual(["b/late"]);
+    expect(picks({ agingMs: 0 })).toEqual(["b/late"]);
+    // With the priority 0 urgent, a/urgent gets the free slot before b/late, also over the shares.
+    expect(tick(before, { kind: "multiqueue", params: { ...overdue, urgent: true, urgentMaxPriority: 0 } }, T).picks).toMatchObject([
+      { job: "a/urgent", levels: [{ queue: "a", load: 2 }] },
+    ]);
+    expect(picks({ agingMs: 0, urgent: true, urgentMaxPriority: 0 })).toEqual(["a/urgent"]);
+    // With the priorities 0 and 1 urgent, the best priority goes first.
+    expect(picks({ ...overdue, urgent: true, urgentMaxPriority: 1 })).toEqual(["a/urgent"]);
+    // With two free slots, b/late gets the second slot.
+    expect(tick(state(FLAT, SLOTS(4), { waiting, running }), { kind: "multiqueue", params: { ...overdue, urgent: true } }, T).picks.map((pick) => pick.job)).toEqual([
+      "a/urgent",
+      "b/late",
+    ]);
+  });
+
   it("leaves a job of an unknown queue in the state, because the multiqueue policy does not see it", () => {
     const before = state(FLAT, SLOTS(3), { waiting: [job("lost", { queue: "nowhere" }), job("a/1")] });
     const { picks, state: after } = tick(before, SHARES, T);
@@ -280,6 +305,7 @@ describe("the laws of the tick", () => {
     { kind: "multiqueue" },
     { kind: "multiqueue", params: { agingMs: 0, servedWindowMs: 30 * MINUTE } },
     { kind: "multiqueue", params: { agingMs: 2 * HOUR, overdue: true, overdueAfterMs: 20 * HOUR, overdueMaxPriority: 1 } },
+    { kind: "multiqueue", params: { agingMs: 2 * HOUR, overdue: true, overdueAfterMs: 20 * HOUR, overdueMaxPriority: 2, urgent: true, urgentMaxPriority: 0 } },
     { kind: "draw" },
     // Each other policy of the registry of the package, with its defaults.
     ...[...POLICIES.keys()].filter((kind) => kind !== "multiqueue").map((kind): PolicySpec => ({ kind })),
@@ -343,9 +369,43 @@ describe("the laws of the tick", () => {
     );
   });
 
+  it("with an urgent tier, does not pick a job of a worse priority while an urgent job can start", () => {
+    const paramsArb = fc
+      .record({
+        agingMs: fc.constantFrom(0, 2 * HOUR, 24 * HOUR),
+        overdue: fc.option(fc.record({ overdueAfterMs: fc.constantFrom(0, 20 * HOUR, 48 * HOUR), overdueMaxPriority: fc.integer({ min: 0, max: 3 }) }), { nil: null }),
+        urgentMaxPriority: fc.integer({ min: 0, max: 3 }),
+      })
+      .map(({ agingMs, overdue, urgentMaxPriority }) => ({ agingMs, ...(overdue === null ? {} : { overdue: true, ...overdue }), urgent: true, urgentMaxPriority }));
+    // The count of the picks where an urgent job and a job of a worse priority can start, so that the test is not empty.
+    let contested = 0;
+    fc.assert(
+      fc.property(initialArb, paramsArb, intentsArb, (initial, params, intents) => {
+        const max = params.urgentMaxPriority;
+        // The multiqueue policy of the package, with a check of each of its picks.
+        const checked: PolicyDefinition = {
+          ...MULTIQUEUE_POLICY,
+          next: (view, resolved) => {
+            const choice = MULTIQUEUE_POLICY.next(view, resolved);
+            const paths = queuePaths(view.tree);
+            const known = view.ready.filter((item) => paths.has(item.queue));
+            if (known.some((item) => item.priority <= max)) {
+              if (known.some((item) => item.priority > max)) contested += 1;
+              expect(view.ready.find((item) => item.id === choice?.job)?.priority).toBeLessThanOrEqual(max);
+            }
+            return choice;
+          },
+        };
+        scenarioOf(initial, { kind: "multiqueue", params }, intents, policyRegistry([checked]));
+      }),
+      { numRuns: 150, seed: seedOf("tick urgent tier") },
+    );
+    expect(contested).toBeGreaterThan(50);
+  });
+
   it("keeps no slot idle: after a tick of the multiqueue policy, no job that can start still waits", () => {
     fc.assert(
-      fc.property(initialArb, fc.constantFrom(...policies.slice(0, 3)), intentsArb, (initial, policy, intents) => {
+      fc.property(initialArb, fc.constantFrom(...policies.slice(0, 4)), intentsArb, (initial, policy, intents) => {
         for (const step of scenarioOf(initial, policy, intents).steps) {
           if (step.event.type !== "tick") continue;
           expect(readyJobs(step.state).filter((item) => fits(step.state, item))).toEqual([]);

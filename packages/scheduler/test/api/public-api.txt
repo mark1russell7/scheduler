@@ -524,7 +524,7 @@ interface ShareInput<E extends ShareEntry> {
   readonly warm: readonly string[];
   readonly now: number;
   readonly agingMs: number;
-  readonly overdue?: OverdueRule | undefined;
+  readonly overdue?: OverdueRule | readonly OverdueRule[] | undefined;
 }
 
 ### build/kernel.chunk.d.ts#SharePick
@@ -563,7 +563,7 @@ export interface MultiqueueInput {
   readonly warm: readonly string[];
   readonly now: number;
   readonly agingMs: number;
-  readonly overdue?: OverdueRule | undefined;
+  readonly overdue?: OverdueRule | readonly OverdueRule[] | undefined;
 }
 
 ### build/multiqueue/index.d.ts#MultiqueuePick
