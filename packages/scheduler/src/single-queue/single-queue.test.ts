@@ -2,6 +2,7 @@ import { seedOf } from "@mark1russell7/rigor-generators";
 import { distinctness, type OutputHashes } from "@mark1russell7/strategy-space";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
+import { setArb } from "../../test/policy-sets.ts";
 import { emptyState, stateProblems, type EndedJob, type Job, type QueueTree, type SchedulerState } from "../model.ts";
 import { POLICIES } from "../policies.ts";
 import { POLICY_STAGE, policyProblems, type PolicySpec } from "../policy.ts";
@@ -16,7 +17,6 @@ const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
 const ONE: QueueTree = { queues: [{ id: "q", share: 1 }], spill: null };
-const TWO: QueueTree = { queues: [{ id: "a", share: 2 }, { id: "b", share: 1 }], spill: null };
 const job = (id: string, extra: Partial<Job> = {}): Job => ({ id, queue: "q", size: 1, needs: { slot: 1 }, deps: [], priority: 1, affinity: null, since: T, ...extra });
 const state = (waiting: readonly Job[], slots: number = waiting.length, extra: Partial<SchedulerState> = {}): SchedulerState => ({
   ...emptyState(ONE, [{ id: "slot", capacity: slots }]),
@@ -114,35 +114,6 @@ describe("the single-queue policies (R5)", () => {
   it("finds a deadline that is not a finite number", () => {
     expect(stateProblems(state([job("bad", { deadline: Number.NaN })]))).toEqual(["The job bad has a deadline that is not a finite number."]);
   });
-});
-
-/** The arbitrary of one job of the seeded set: a queue, a priority, a wait, a size, a deadline and an earlier run. */
-const itemArb = fc.record({
-  queue: fc.constantFrom("a", "b"),
-  priority: fc.integer({ min: 0, max: 3 }),
-  waitHours: fc.integer({ min: 0, max: 48 }),
-  size: fc.oneof(fc.integer({ min: 1, max: 20 }), fc.constant({ family: "recorded" as const, values: [1, 2, 40] })),
-  deadlineHours: fc.option(fc.integer({ min: 1, max: 48 }), { nil: undefined }),
-  ranMs: fc.option(fc.integer({ min: 1, max: 15 }), { nil: undefined }),
-  // Most jobs need one slot. A job that needs more slots can wait while a slot is free, so the backfill policy has a head.
-  slots: fc.constantFrom(1, 1, 1, 2, 3),
-});
-
-/** The arbitrary of the states of the seeded set: two queues with shares, from 1 to 4 slots and from 1 to 6 jobs. A job needs 1 to 3 slots. */
-const setArb: fc.Arbitrary<SchedulerState> = fc.record({ slots: fc.integer({ min: 1, max: 4 }), items: fc.array(itemArb, { minLength: 1, maxLength: 6 }) }).map(({ slots, items }) => {
-  const waiting = items.map((item, index): Job => ({
-    id: `j${index}`,
-    queue: item.queue,
-    size: item.size,
-    needs: { slot: Math.min(item.slots, slots) },
-    deps: [],
-    priority: item.priority,
-    affinity: null,
-    since: T - item.waitHours * HOUR,
-    ...(item.deadlineHours === undefined ? {} : { deadline: T + item.deadlineHours * HOUR }),
-  }));
-  const ended = items.flatMap((item, index): EndedJob[] => (item.ranMs === undefined ? [] : [{ id: `j${index}`, queue: item.queue, start: T - 100, end: T - 100 + item.ranMs, done: false }]));
-  return { ...emptyState(TWO, [{ id: "slot", capacity: slots }]), waiting, ended };
 });
 
 describe("the distinctness of the registered policies (R5)", () => {

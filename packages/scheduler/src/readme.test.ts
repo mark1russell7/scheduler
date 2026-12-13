@@ -5,12 +5,17 @@ import {
   emptyState,
   forwardProblems,
   forwardRun,
+  hybridPolicy,
   pickDifference,
   policyOf,
   policyProblems,
+  policyRegistry,
   policySpace,
+  policyTerm,
   replay,
   stateProblems,
+  termProblems,
+  tick,
   type ForwardInput,
   type Job,
   type SchedulerEvent,
@@ -110,5 +115,34 @@ describe("the examples of the README", () => {
     const policies = enumerateSpace(space, { mode: "sample", n: 30, seed: 7 }).map(policyOf);
     expect(policies).toHaveLength(30);
     for (const policy of policies) expect(policyProblems(policy, POLICIES)).toEqual([]);
+  });
+
+  it("gives the picks of the hybrid policy", () => {
+    const term = {
+      combinator: "sequence",
+      args: [policyTerm({ kind: "fair-share" }), policyTerm({ kind: "earliest-deadline" })],
+    };
+    expect(termProblems(term)).toEqual([]);
+    const registry = policyRegistry([...POLICIES.values(), hybridPolicy("deadline-in-share", term)]);
+
+    const tree = { queues: [{ id: "build", share: 2 }, { id: "docs", share: 1 }], spill: null };
+    const job = (id: string, queue: string, deadline: number): Job => ({
+      id,
+      queue,
+      size: 1,
+      needs: { workers: 1 },
+      deps: [],
+      priority: 1,
+      affinity: null,
+      since: 0,
+      deadline,
+    });
+    const waiting = [job("b1", "build", 9000), job("b2", "build", 5000), job("b3", "build", 7000), job("d1", "docs", 8000), job("d2", "docs", 1000)];
+    const state = { ...emptyState(tree, [{ id: "workers", capacity: 3 }]), waiting };
+    expect(tick(state, { kind: "deadline-in-share" }, 0, registry).picks.map((pick) => pick.job)).toEqual(["b2", "d2", "b3"]);
+    expect(tick(state, { kind: "fair-share" }, 0, registry).picks.map((pick) => pick.job)).toEqual(["b1", "d1", "b2"]);
+    expect(tick(state, { kind: "earliest-deadline" }, 0, registry).picks.map((pick) => pick.job)).toEqual(["d2", "b2", "b3"]);
+    const fifo = policyTerm({ kind: "fifo" });
+    expect(termProblems({ combinator: "fallback", args: [fifo, fifo] })).toEqual(["The term fallback at the root has the same argument two times."]);
   });
 });

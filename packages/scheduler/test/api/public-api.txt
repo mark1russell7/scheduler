@@ -7,7 +7,9 @@
 ## . (build/index.d.ts): names
 
 BACKFILL_POLICY: build/index.d.ts#BACKFILL_POLICY
+DISPATCH_MEASURES: build/index.d.ts#DISPATCH_MEASURES
 DRF_POLICY: build/index.d.ts#DRF_POLICY
+type DispatchMeasure: build/index.d.ts#DispatchMeasure
 EARLIEST_DEADLINE_POLICY: build/index.d.ts#EARLIEST_DEADLINE_POLICY
 type EndedJob: build/index.d.ts#EndedJob
 type ExplainOptions: build/index.d.ts#ExplainOptions
@@ -26,12 +28,15 @@ type JobPick: build/index.d.ts#JobPick
 type JobSize: build/index.d.ts#JobSize
 type JobWait: build/index.d.ts#JobWait
 LOTTERY_POLICY: build/index.d.ts#LOTTERY_POLICY
+MAX_TERM_DEPTH: build/index.d.ts#MAX_TERM_DEPTH
 MULTIQUEUE_PARAMS: build/index.d.ts#MULTIQUEUE_PARAMS
 MULTIQUEUE_POLICY: build/index.d.ts#MULTIQUEUE_POLICY
 type OverdueRule: build/kernel.chunk.d.ts#OverdueRule
 POLICIES: build/index.d.ts#POLICIES
+POLICY_COMBINATORS: build/index.d.ts#POLICY_COMBINATORS
 POLICY_SPACE: build/index.d.ts#POLICY_SPACE
 POLICY_STAGE: build/index.d.ts#POLICY_STAGE
+PORTFOLIO_PICKS: build/index.d.ts#PORTFOLIO_PICKS
 type PickDifference: build/index.d.ts#PickDifference
 type PickLevel: build/index.d.ts#PickLevel
 type PolicyChoice: build/index.d.ts#PolicyChoice
@@ -39,7 +44,9 @@ type PolicyDefinition: build/index.d.ts#PolicyDefinition
 type PolicyParams: build/index.d.ts#PolicyParams
 type PolicyRegistry: build/index.d.ts#PolicyRegistry
 type PolicySpec: build/index.d.ts#PolicySpec
+type PolicyTerm: build/index.d.ts#PolicyTerm
 type PolicyView: build/index.d.ts#PolicyView
+type PortfolioPick: build/index.d.ts#PortfolioPick
 type Queue: build/index.d.ts#Queue
 type QueueShare: build/kernel.chunk.d.ts#QueueShare
 type QueueTree: build/index.d.ts#QueueTree
@@ -67,6 +74,7 @@ emptyState: build/index.d.ts#emptyState
 explain: build/index.d.ts#explain
 forwardProblems: build/index.d.ts#forwardProblems
 forwardRun: build/index.d.ts#forwardRun
+hybridPolicy: build/index.d.ts#hybridPolicy
 numberParam: build/index.d.ts#numberParam
 pickDifference: build/index.d.ts#pickDifference
 policyConfig: build/index.d.ts#policyConfig
@@ -74,10 +82,12 @@ policyOf: build/index.d.ts#policyOf
 policyProblems: build/index.d.ts#policyProblems
 policyRegistry: build/index.d.ts#policyRegistry
 policySpace: build/index.d.ts#policySpace
+policyTerm: build/index.d.ts#policyTerm
 queuePaths: build/index.d.ts#queuePaths
 readyJobs: build/index.d.ts#readyJobs
 replay: build/index.d.ts#replay
 resolvePolicy: build/index.d.ts#resolvePolicy
+resolveTerm: build/index.d.ts#resolveTerm
 shareOrder: build/kernel.chunk.d.ts#shareOrder
 shareProblems: build/kernel.chunk.d.ts#shareProblems
 shareTargets: build/kernel.chunk.d.ts#shareTargets
@@ -85,7 +95,10 @@ sizeProblem: build/index.d.ts#sizeProblem
 sizeQuantile: build/index.d.ts#sizeQuantile
 sizeRemaining: build/index.d.ts#sizeRemaining
 stateProblems: build/index.d.ts#stateProblems
+termProblems: build/index.d.ts#termProblems
+termText: build/index.d.ts#termText
 tick: build/index.d.ts#tick
+viewMeasure: build/index.d.ts#viewMeasure
 
 ## ./multiqueue (build/multiqueue/index.d.ts): names
 
@@ -104,8 +117,14 @@ multiqueueTargets: build/multiqueue/index.d.ts#multiqueueTargets
 ### build/index.d.ts#BACKFILL_POLICY
 export declare const BACKFILL_POLICY: PolicyDefinition;
 
+### build/index.d.ts#DISPATCH_MEASURES
+export declare const DISPATCH_MEASURES: readonly DispatchMeasure[];
+
 ### build/index.d.ts#DRF_POLICY
 export declare const DRF_POLICY: PolicyDefinition;
+
+### build/index.d.ts#DispatchMeasure
+type DispatchMeasure = "ready" | "blocked" | "running" | "oldest-wait" | "utilization";
 
 ### build/index.d.ts#EARLIEST_DEADLINE_POLICY
 export declare const EARLIEST_DEADLINE_POLICY: PolicyDefinition;
@@ -258,6 +277,9 @@ interface JobWait {
 ### build/index.d.ts#LOTTERY_POLICY
 export declare const LOTTERY_POLICY: PolicyDefinition;
 
+### build/index.d.ts#MAX_TERM_DEPTH
+export declare const MAX_TERM_DEPTH: number;
+
 ### build/index.d.ts#MULTIQUEUE_PARAMS
 export declare const MULTIQUEUE_PARAMS: readonly SpaceParam[];
 
@@ -267,11 +289,17 @@ export declare const MULTIQUEUE_POLICY: PolicyDefinition;
 ### build/index.d.ts#POLICIES
 export declare const POLICIES: PolicyRegistry;
 
+### build/index.d.ts#POLICY_COMBINATORS
+export declare const POLICY_COMBINATORS: readonly Combinator[];
+
 ### build/index.d.ts#POLICY_SPACE
 export declare const POLICY_SPACE = "scheduler-policy";
 
 ### build/index.d.ts#POLICY_STAGE
 export declare const POLICY_STAGE = "policy";
+
+### build/index.d.ts#PORTFOLIO_PICKS
+export declare const PORTFOLIO_PICKS: readonly PortfolioPick[];
 
 ### build/index.d.ts#PickDifference
 interface PickDifference {
@@ -313,6 +341,9 @@ interface PolicySpec {
   readonly params?: PolicyParams | undefined;
 }
 
+### build/index.d.ts#PolicyTerm
+type PolicyTerm = StrategyTerm;
+
 ### build/index.d.ts#PolicyView
 interface PolicyView {
   readonly now: number;
@@ -327,6 +358,9 @@ interface PolicyView {
   readonly blocked?: readonly Job[] | undefined;
   readonly needed?: readonly string[] | undefined;
 }
+
+### build/index.d.ts#PortfolioPick
+type PortfolioPick = "vote" | "oldest" | "priority" | "deadline";
 
 ### build/index.d.ts#Queue
 interface Queue extends QueueShare {
@@ -468,6 +502,9 @@ export declare function forwardProblems(input: ForwardInput, registry?: PolicyRe
 ### build/index.d.ts#forwardRun
 export declare function forwardRun(input: ForwardInput, registry?: PolicyRegistry): ForwardRun;
 
+### build/index.d.ts#hybridPolicy
+export declare function hybridPolicy(kind: string, term: PolicyTerm, registry?: PolicyRegistry): PolicyDefinition;
+
 ### build/index.d.ts#numberParam
 export declare function numberParam(params: PolicyParams, name: string): number;
 
@@ -489,6 +526,9 @@ export declare function policyRegistry(definitions: readonly PolicyDefinition[])
 ### build/index.d.ts#policySpace
 export declare function policySpace(registry: PolicyRegistry): StrategySpace;
 
+### build/index.d.ts#policyTerm
+export declare function policyTerm(policy: PolicySpec): PolicyTerm;
+
 ### build/index.d.ts#queuePaths
 export declare function queuePaths(tree: QueueTree): Map<string, readonly string[]>;
 
@@ -500,6 +540,9 @@ export declare function replay(initial: SchedulerState, policy: PolicySpec, even
 
 ### build/index.d.ts#resolvePolicy
 export declare function resolvePolicy(policy: PolicySpec, registry: PolicyRegistry): ResolvedPolicy;
+
+### build/index.d.ts#resolveTerm
+export declare function resolveTerm(term: PolicyTerm, registry?: PolicyRegistry): ResolvedPolicy;
 
 ### build/index.d.ts#sizeProblem
 export declare function sizeProblem(size: JobSize): string | undefined;
@@ -513,8 +556,17 @@ export declare function sizeRemaining(size: JobSize, done: number, p: number, se
 ### build/index.d.ts#stateProblems
 export declare function stateProblems(state: SchedulerState): string[];
 
+### build/index.d.ts#termProblems
+export declare function termProblems(term: unknown, registry?: PolicyRegistry): string[];
+
+### build/index.d.ts#termText
+export declare function termText(term: PolicyTerm): string;
+
 ### build/index.d.ts#tick
 export declare function tick(state: SchedulerState, policy: PolicySpec, now: number, registry?: PolicyRegistry): TickResult;
+
+### build/index.d.ts#viewMeasure
+export declare function viewMeasure(view: PolicyView, measure: DispatchMeasure): number;
 
 ### build/kernel.chunk.d.ts#OverdueRule
 interface OverdueRule {
