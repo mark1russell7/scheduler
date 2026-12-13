@@ -1,5 +1,5 @@
 ---
-"@mark1russell7/scheduler": patch
+"@mark1russell7/scheduler": minor
 ---
 
 The conservative backfill policy and the gang start of a group of jobs.
@@ -10,3 +10,5 @@ The conservative backfill policy and the gang start of a group of jobs.
 - The reservation of a job of a group holds the sum of the claims of the group. The two backfill policies use the sum of the claims of a group too.
 - The explain query has the new reason `group` and the new edge kind `group`. A job of a group that waits only for another job of its group gets this reason.
 - The forward run with lanes refuses a job of a group, because each lane picks one job.
+
+The types `WaitReason` and `WaitEdgeKind` get the member `group`. A caller with an exhaustive switch over them needs a new case. Before 1.0.0, a breaking change raises MINOR, so this change is a MINOR change.
