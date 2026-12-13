@@ -1,10 +1,12 @@
 import { seedOf } from "@mark1russell7/rigor-generators";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
+import { termArb } from "../test/policy-sets.ts";
 import { explain } from "./explain.ts";
+import { policyTerm, resolveTerm } from "./hybrid.ts";
 import { emptyState, stateProblems, type Job, type QueueTree, type SchedulerState } from "./model.ts";
 import { POLICIES } from "./policies.ts";
-import { resolvePolicy, type ResolvedPolicy } from "./policy.ts";
+import { policyRegistry, resolvePolicy, type PolicyDefinition, type ResolvedPolicy } from "./policy.ts";
 import { applyEvent } from "./replay.ts";
 import { capacityOf, roomOf, safeOrder } from "./room.ts";
 import { tickWith, type TickRules } from "./tick.ts";
@@ -266,6 +268,64 @@ describe("the safe order and the liveness of each registered policy (R5, R15)", 
   it("finds the running trees with no safe order without the safe-order rule", () => {
     const result = run(TWO_TREES, FIRST, { safeOrder: false });
     expect(result.problems).toContain("tick 0: no safe order reaches the running trees t0, t1.");
+  });
+});
+
+describe("the safe order and the liveness of the hybrid policies (R5, R15)", () => {
+  // The terms come from a seeded sample over the policies of the registry and a sample of their params, to the depth 2.
+  it("keeps a safe order at each start and ends each job of each load, under each generated hybrid", () => {
+    fc.assert(
+      fc.property(loadArb, termArb(2), (load, term) => {
+        const result = run(load, resolveTerm(term), undefined, { mixed: true });
+        expect(result.problems).toEqual([]);
+        expect(result.ended).toBe(result.total);
+      }),
+      { numRuns: 300, seed: seedOf("hybrid liveness") },
+    );
+  });
+
+  it("ends each job under a backfill inside a sequence, because the view of the second part keeps the jobs that a running tree waits for", () => {
+    // The tree t3 of the queue b starts at the tick 0, and its nested job t3.0 waits. The head t1 of the queue a needs the room of t3.
+    // At the tick 1, the first-in-first-out policy chooses the long job t2 of the queue a, and the backfill policy holds t2 for the head.
+    // Without the nested job t3.0 in the view of the backfill policy, no job starts again.
+    const load: Load = {
+      mem: 4,
+      cpu: 2,
+      reserveAfter: null,
+      arrivals: [
+        { work: { mem: 2, cpu: 0, ticks: 1, serial: false, inside: [] }, at: 0, queue: "a", dep: null },
+        { work: { mem: 4, cpu: 0, ticks: 1, serial: false, inside: [] }, at: 0, queue: "a", dep: null },
+        { work: { mem: 3, cpu: 0, ticks: 5, serial: false, inside: [] }, at: 0, queue: "a", dep: null },
+        { work: { mem: 1, cpu: 0, ticks: 1, serial: false, inside: [{ mem: 1, cpu: 0, ticks: 1, serial: false, inside: [] }] }, at: 0, queue: "b", dep: null },
+      ],
+    };
+    const term = { combinator: "sequence", args: [policyTerm({ kind: "fifo" }), policyTerm({ kind: "backfill" })] };
+    const result = run(load, resolveTerm(term), undefined, { explain: true });
+    expect(result.problems).toEqual([]);
+    expect(result.ended).toBe(result.total);
+    fc.assert(
+      fc.property(loadArb, (each) => {
+        const seeded = run(each, resolveTerm(term), undefined, { mixed: true });
+        expect(seeded.problems).toEqual([]);
+        expect(seeded.ended).toBe(seeded.total);
+      }),
+      { numRuns: 200, seed: seedOf("hybrid backfill liveness") },
+    );
+  });
+
+  it("fails for a hybrid that starves a queue: the gate finds a load that does not end", () => {
+    // The part hold refuses each job of the queue b. In a sequence after fifo, it holds the queue b each time fifo chooses it.
+    const hold: PolicyDefinition = { kind: "hold", params: [], next: (view) => {
+      const job = view.ready.find((each) => each.queue !== "b");
+      return job === undefined ? null : { job: job.id };
+    } };
+    const registry = policyRegistry([...POLICIES.values(), hold]);
+    const term = { combinator: "sequence", args: [policyTerm({ kind: "fifo" }), policyTerm({ kind: "hold" })] };
+    const outcome = fc.check(
+      fc.property(loadArb, (load) => run(load, resolveTerm(term, registry)).ended === countAll(load)),
+      { numRuns: 300, seed: seedOf("hybrid liveness") },
+    );
+    expect(outcome.failed).toBe(true);
   });
 });
 

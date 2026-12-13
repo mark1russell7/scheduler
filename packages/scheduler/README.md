@@ -21,6 +21,7 @@ The package is not on npm at this time. In this repository, use it with `workspa
 - **The single-queue policies.** First in first out, strict priority with aging, the shortest job first, the shortest remaining time and the earliest deadline first.
 - **The share policies.** Fair share with decayed usage, stride, lottery and dominant resource fairness. Each one reads the tree of queues and the shares.
 - **The backfill policy.** EASY backfill: the first job that cannot start gets a reservation, and a later job starts only before it.
+- **Hybrid policies.** A term of the combinators `sequence`, `fallback`, `portfolio` and `dispatch` joins policies into one policy. A term is JSON data.
 
 Each value is plain JSON. A host can store a state, a policy, the events and the picks, and read them again.
 
@@ -271,6 +272,86 @@ The estimate of a job is the median or a quantile of the law of the rest of its 
 
 The tick gives the policy the jobs that cannot start in `view.blocked`, and the jobs that a running job waits for in `view.needed`. A policy of a host can read them too.
 
+## Hybrid policies
+
+A hybrid policy is a term of the combinators of `@mark1russell7/strategy-space`. A term is JSON data: a config of the policy space, or a combinator with its arguments.
+
+- `policyTerm(policy)` gives the term of one policy.
+- `termProblems(term, registry)` gives the problems of a value. An empty list tells that the term is good.
+- `resolveTerm(term, registry)` gives the policy of a term. Each config resolves through the registry.
+- `hybridPolicy(kind, term, registry)` gives a definition with its own kind. Then `tick`, `replay`, `explain` and `forwardRun` take the policy `{ kind }`.
+
+```ts
+import { POLICIES, emptyState, hybridPolicy, policyRegistry, policyTerm, termProblems, tick, type Job } from "@mark1russell7/scheduler";
+
+const term = {
+  combinator: "sequence",
+  args: [policyTerm({ kind: "fair-share" }), policyTerm({ kind: "earliest-deadline" })],
+};
+termProblems(term); // []
+const registry = policyRegistry([...POLICIES.values(), hybridPolicy("deadline-in-share", term)]);
+
+const tree = { queues: [{ id: "build", share: 2 }, { id: "docs", share: 1 }], spill: null };
+const job = (id: string, queue: string, deadline: number): Job => ({
+  id,
+  queue,
+  size: 1,
+  needs: { workers: 1 },
+  deps: [],
+  priority: 1,
+  affinity: null,
+  since: 0,
+  deadline,
+});
+const waiting = [job("b1", "build", 9000), job("b2", "build", 5000), job("b3", "build", 7000), job("d1", "docs", 8000), job("d2", "docs", 1000)];
+const state = { ...emptyState(tree, [{ id: "workers", capacity: 3 }]), waiting };
+tick(state, { kind: "deadline-in-share" }, 0, registry).picks.map((pick) => pick.job); // ["b2", "d2", "b3"]
+```
+
+The shares choose the queues `build`, `docs` and `build`. In each queue, the earliest deadline starts first. `fair-share` alone gives `b1`, `d1` and `b2`. `earliest-deadline` alone gives `d2`, `b2` and `b3`.
+
+Each combinator has one meaning in a pick:
+
+| Combinator | Arguments | Spec | The pick |
+| --- | --- | --- | --- |
+| `sequence` | 2, in order | None. | The first argument chooses a queue with its pick. The second argument picks from the jobs of that queue. |
+| `fallback` | 2, in order, not equal | None. | The pick of the first argument. When it gives no job, the pick of the second argument. |
+| `portfolio` | 2 to 16, in any order, not equal | `{ pick }` | Each argument proposes one job. The pick rule chooses one of the proposals. |
+| `dispatch` | 2 to 16, in order | `{ measure, limits }` | A measure of the view chooses the argument that picks. |
+
+- **`sequence`.** The view of the second argument has the ready jobs and the blocked jobs of the queue of the first pick. It also keeps each job that a running job waits for. Thus a second argument that holds jobs back, for example `backfill`, does not hold a running tree. When one argument gives no job, the sequence gives no job. The facts of the levels come from the first pick.
+- **`fallback`.** The first argument picks. The second argument picks only when the first gives no job, for example when `backfill` holds the jobs for its head.
+- **`portfolio`.** An argument that gives no job makes no proposal. The pick rules are in the table below. A tie goes to the first argument in the canonical order of `canonicalTerm`, which sorts the arguments by their canonical JSON. Thus the order of the arguments in the term does not change a pick.
+- **`dispatch`.** The `limits` increase, and a `dispatch` of `n` arguments has `n - 1` limits. A value at or below the limit `i` goes to the argument `i`. A value above the last limit goes to the last argument. The measure is read again at each pick.
+
+| Pick rule | The proposal that the `portfolio` gives |
+| --- | --- |
+| `vote` | The job with the most proposals. A vote needs 3 or more arguments. |
+| `oldest` | The proposed job that waits longest. |
+| `priority` | The proposed job with the lowest priority number. |
+| `deadline` | The proposed job with the earliest deadline. A job with no deadline comes after each job with a deadline. |
+
+| Measure | The value of the view |
+| --- | --- |
+| `ready` | The count of the jobs that can start. |
+| `blocked` | The count of the jobs that cannot start, with each dependency complete and the parent running. |
+| `running` | The count of the running jobs, with the earlier picks of the tick. |
+| `oldest-wait` | The longest wait of a job that can start, in milliseconds. |
+| `utilization` | The largest part of the capacity of one resource that the running jobs hold, from 0 to 1. |
+
+Each argument gets the view and the seed of the pick with no change. Thus a part gives the same pick in a hybrid as alone on that view. A replay with the same seed gives the same picks, also for a hybrid that draws. The tick gates each pick of a hybrid as it gates each other pick, so a hybrid keeps the safe order.
+
+The `product` of the strategy space joins two spaces into one space. It is not a term over the configs of one space, so a term with a `product` has a problem.
+
+`termProblems` finds these problems. Each problem names its place: `the root`, or the indexes of the arguments, for example `1.0`. `resolveTerm` throws a `RangeError` with the problems.
+
+- A value that is not a term, a term with a config and a combinator, an unknown key, and arguments that are not a list.
+- An unknown combinator, an unknown kind of policy and a bad param.
+- A bad count of arguments, the same argument two times in a `fallback` or a `portfolio`, and a bad spec.
+- A time budget in a spec, because a budget makes a term that is not deterministic.
+- An unknown pick rule, a vote of 2 arguments and an unknown measure.
+- A term that is deeper than `MAX_TERM_DEPTH`, which is 8.
+
 ## The flat entry
 
 The entry `@mark1russell7/scheduler/multiqueue` gives the same rule with no state. Use it when the caller keeps its own state. Its input is one list of queues, the candidates and the counts.
@@ -305,6 +386,13 @@ The entry has `multiqueueOrder`, `multiqueuePick`, `multiqueueTargets` and `mult
 - With true claims, the explain query finds no stuck job after each tick.
 - Each policy of the registry keeps a safe order at each start, and each job of each load starts and ends. A policy that holds back the jobs of one queue fails this test.
 - No two policies of the registry give the same picks on each state of a seeded set.
+- Each hybrid of a seeded sample of terms keeps a safe order at each start, and each job of each load starts and ends. A hybrid that holds back the jobs of one queue fails this test.
+- A `backfill` inside a `sequence` ends each job of a load with a running tree in another queue. Without the jobs that a running tree waits for in the view of the second argument, that load deadlocks.
+- Each hybrid of a set of 10 gives other picks than each of its parts on a seeded set of states. The test finds a `fallback` whose first part always picks.
+- Each combinator gives the pick of its meaning on each view of the seeded set.
+- A term gives the same picks after a round trip through a JSON text. A recorded history of a hybrid that draws replays pick for pick.
+- The order of the arguments of a `portfolio` does not change a pick.
+- A value of any shape gives problems or a policy. `resolveTerm` throws only a `RangeError`, and only for a value with problems.
 - With the shares 3 and 1, the share policies give the picks of a forward run near the ratio 3:1. The lottery gives each queue its part of 4000 seeded picks.
 - The decayed usage of two runs one after the other is the sum of their usages. One half-life halves the usage of an ended run.
 - A pick of the backfill policy after the head does not move the shadow time of the head later. When each job needs one slot, backfill gives the picks of first in first out.
@@ -327,5 +415,5 @@ The entry has `multiqueueOrder`, `multiqueuePick`, `multiqueueTargets` and `mult
 - The single-queue policies do not read the shares of the tree. No policy stops a running job, because the tick has no preemption.
 - An ended record has no needs. So `fair-share` and `stride` count the ended jobs of a queue, and `drf` reads only the running trees.
 - A gang start needs a group of jobs that start together or not at all. The model has no group of jobs, so a gang start is a next step.
-- Combinations of policies as terms of the strategy space are a next step.
+- A hybrid keeps no state between picks. A combinator with a memory across ticks, for example a rotation of its arguments, is not in the package.
 - The forward run is the base of a simulator, which is a next step. The roadmap of the repository has the next steps.
