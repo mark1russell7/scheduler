@@ -15,8 +15,9 @@
  * - No policy stops a running job. The tick has no preemption.
  */
 import type { SpaceParam } from "@mark1russell7/strategy-space";
-import type { EndedJob, Job } from "../model.ts";
+import type { EndedJob } from "../model.ts";
 import { numberParam, type PolicyChoice, type PolicyDefinition, type PolicyParams, type PolicyView } from "../policy.ts";
+import { lowest } from "../rank.ts";
 import { sizeQuantile, sizeRemaining } from "../size.ts";
 
 /** One day, in milliseconds. */
@@ -24,32 +25,6 @@ const DAY_MS = 86_400_000;
 
 /** The largest time of a param: 365 days, in milliseconds. */
 const YEAR_MS = 365 * DAY_MS;
-
-/** The rank of a job: a list of numbers. The policy compares two ranks number by number, and the lower rank comes first. */
-type Rank = readonly number[];
-
-/** This function tells if the rank `a` of the job `aId` comes before the rank `b` of the job `bId`. Equal ranks go to the lower id. */
-function before(a: Rank, aId: string, b: Rank, bId: string): boolean {
-  for (let index = 0; index < a.length; index += 1) {
-    const left = a[index] ?? 0;
-    const right = b[index] ?? 0;
-    if (left !== right) return left < right;
-  }
-  return aId < bId;
-}
-
-/**
- * This function gives the ready job with the lowest rank, or `null` when no job is ready.
- * The `since` of the job is the last number of each rank, and the id of the job decides a full tie.
- */
-function lowest(ready: readonly Job[], rank: (job: Job) => Rank): PolicyChoice | null {
-  let best: { readonly job: Job; readonly rank: Rank } | undefined;
-  for (const job of ready) {
-    const value = [...rank(job), job.since];
-    if (best === undefined || before(value, job.id, best.rank, best.job.id)) best = { job, rank: value };
-  }
-  return best === undefined ? null : { job: best.job.id };
-}
 
 /**
  * The first-in-first-out policy. The job that waits longest starts first. The wait starts at `since`.
@@ -83,13 +58,13 @@ export const STRICT_PRIORITY_POLICY: PolicyDefinition = { kind: "strict-priority
  * - `estimate`: `median` reads the median of the law of the size. `quantile` reads the quantile `p`.
  * - `p`: the probability of the quantile, from 0.01 to 0.99. A high value prefers the jobs with a short tail.
  */
-const ESTIMATE_PARAMS: readonly SpaceParam[] = [
+export const ESTIMATE_PARAMS: readonly SpaceParam[] = [
   { name: "estimate", kind: "enum", values: ["median", "quantile"], default: "median" },
   { name: "p", kind: "real", min: 0.01, max: 0.99, default: 0.9, when: { param: "estimate", in: ["quantile"] } },
 ];
 
 /** This function gives the probability of the estimate of a size. The median has the probability 0.5. */
-function probabilityOf(params: PolicyParams): number {
+export function probabilityOf(params: PolicyParams): number {
   return params["estimate"] === "quantile" ? numberParam(params, "p") : 0.5;
 }
 
@@ -105,15 +80,14 @@ function shortestJob(view: PolicyView, params: PolicyParams): PolicyChoice | nul
 /** The shortest-job-first policy. The job with the smallest estimate of its size starts first. The estimate is a quantile of the law of the size. */
 export const SHORTEST_JOB_POLICY: PolicyDefinition = { kind: "shortest-job", params: ESTIMATE_PARAMS, next: shortestJob };
 
-/**
- * The params of the shortest remaining time policy: the params of the estimate, and the unit of the sizes.
- *
- * - `unitMs`: the milliseconds of one unit of size. The default is 1: a size is in milliseconds.
- */
-const SHORTEST_REMAINING_PARAMS: readonly SpaceParam[] = [...ESTIMATE_PARAMS, { name: "unitMs", kind: "real", min: 0.001, max: DAY_MS, default: 1, scale: "log" }];
+/** The param `unitMs`: the milliseconds of one unit of size. The default is 1: a size is in milliseconds. */
+export const UNIT_PARAM: SpaceParam = { name: "unitMs", kind: "real", min: 0.001, max: DAY_MS, default: 1, scale: "log" };
+
+/** The params of the shortest remaining time policy: the params of the estimate, and the unit of the sizes (`unitMs`). */
+const SHORTEST_REMAINING_PARAMS: readonly SpaceParam[] = [...ESTIMATE_PARAMS, UNIT_PARAM];
 
 /** This function gives the time of the earlier starts that stopped, by the id of the job. Such a job went back to its queue. */
-function doneTimes(ended: readonly EndedJob[]): Map<string, number> {
+export function doneTimes(ended: readonly EndedJob[]): Map<string, number> {
   const done = new Map<string, number>();
   for (const record of ended) if (!record.done) done.set(record.id, (done.get(record.id) ?? 0) + Math.max(0, record.end - record.start));
   return done;

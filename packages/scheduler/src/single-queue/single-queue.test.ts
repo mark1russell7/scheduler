@@ -124,15 +124,17 @@ const itemArb = fc.record({
   size: fc.oneof(fc.integer({ min: 1, max: 20 }), fc.constant({ family: "recorded" as const, values: [1, 2, 40] })),
   deadlineHours: fc.option(fc.integer({ min: 1, max: 48 }), { nil: undefined }),
   ranMs: fc.option(fc.integer({ min: 1, max: 15 }), { nil: undefined }),
+  // Most jobs need one slot. A job that needs more slots can wait while a slot is free, so the backfill policy has a head.
+  slots: fc.constantFrom(1, 1, 1, 2, 3),
 });
 
-/** The arbitrary of the states of the seeded set: two queues with shares, from 1 to 4 slots and from 1 to 6 jobs. */
+/** The arbitrary of the states of the seeded set: two queues with shares, from 1 to 4 slots and from 1 to 6 jobs. A job needs 1 to 3 slots. */
 const setArb: fc.Arbitrary<SchedulerState> = fc.record({ slots: fc.integer({ min: 1, max: 4 }), items: fc.array(itemArb, { minLength: 1, maxLength: 6 }) }).map(({ slots, items }) => {
   const waiting = items.map((item, index): Job => ({
     id: `j${index}`,
     queue: item.queue,
     size: item.size,
-    needs: { slot: 1 },
+    needs: { slot: Math.min(item.slots, slots) },
     deps: [],
     priority: item.priority,
     affinity: null,

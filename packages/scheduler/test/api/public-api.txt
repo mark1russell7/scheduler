@@ -6,10 +6,13 @@
 
 ## . (build/index.d.ts): names
 
+BACKFILL_POLICY: build/index.d.ts#BACKFILL_POLICY
+DRF_POLICY: build/index.d.ts#DRF_POLICY
 EARLIEST_DEADLINE_POLICY: build/index.d.ts#EARLIEST_DEADLINE_POLICY
 type EndedJob: build/index.d.ts#EndedJob
 type ExplainOptions: build/index.d.ts#ExplainOptions
 type Explanation: build/index.d.ts#Explanation
+FAIR_SHARE_POLICY: build/index.d.ts#FAIR_SHARE_POLICY
 FIFO_POLICY: build/index.d.ts#FIFO_POLICY
 type FactEvent: build/index.d.ts#FactEvent
 type ForwardDurations: build/index.d.ts#ForwardDurations
@@ -22,6 +25,7 @@ type Job: build/index.d.ts#Job
 type JobPick: build/index.d.ts#JobPick
 type JobSize: build/index.d.ts#JobSize
 type JobWait: build/index.d.ts#JobWait
+LOTTERY_POLICY: build/index.d.ts#LOTTERY_POLICY
 MULTIQUEUE_PARAMS: build/index.d.ts#MULTIQUEUE_PARAMS
 MULTIQUEUE_POLICY: build/index.d.ts#MULTIQUEUE_POLICY
 type OverdueRule: build/kernel.chunk.d.ts#OverdueRule
@@ -46,6 +50,7 @@ type RunningJob: build/index.d.ts#RunningJob
 SHORTEST_JOB_POLICY: build/index.d.ts#SHORTEST_JOB_POLICY
 SHORTEST_REMAINING_POLICY: build/index.d.ts#SHORTEST_REMAINING_POLICY
 STRICT_PRIORITY_POLICY: build/index.d.ts#STRICT_PRIORITY_POLICY
+STRIDE_POLICY: build/index.d.ts#STRIDE_POLICY
 type SchedulerEvent: build/index.d.ts#SchedulerEvent
 type SchedulerState: build/index.d.ts#SchedulerState
 type ShareEntry: build/kernel.chunk.d.ts#ShareEntry
@@ -96,6 +101,12 @@ multiqueueTargets: build/multiqueue/index.d.ts#multiqueueTargets
 
 ## Declarations
 
+### build/index.d.ts#BACKFILL_POLICY
+export declare const BACKFILL_POLICY: PolicyDefinition;
+
+### build/index.d.ts#DRF_POLICY
+export declare const DRF_POLICY: PolicyDefinition;
+
 ### build/index.d.ts#EARLIEST_DEADLINE_POLICY
 export declare const EARLIEST_DEADLINE_POLICY: PolicyDefinition;
 
@@ -126,6 +137,9 @@ interface Explanation {
   readonly cycles: readonly (readonly string[])[];
   readonly stuck: readonly string[];
 }
+
+### build/index.d.ts#FAIR_SHARE_POLICY
+export declare const FAIR_SHARE_POLICY: PolicyDefinition;
 
 ### build/index.d.ts#FIFO_POLICY
 export declare const FIFO_POLICY: PolicyDefinition;
@@ -241,6 +255,9 @@ interface JobWait {
   readonly reasons: readonly WaitReason[];
 }
 
+### build/index.d.ts#LOTTERY_POLICY
+export declare const LOTTERY_POLICY: PolicyDefinition;
+
 ### build/index.d.ts#MULTIQUEUE_PARAMS
 export declare const MULTIQUEUE_PARAMS: readonly SpaceParam[];
 
@@ -307,6 +324,8 @@ interface PolicyView {
   readonly free: Readonly<Record<string, number>>;
   readonly warm: readonly string[];
   readonly seed: number;
+  readonly blocked?: readonly Job[] | undefined;
+  readonly needed?: readonly string[] | undefined;
 }
 
 ### build/index.d.ts#Queue
@@ -352,6 +371,9 @@ export declare const SHORTEST_REMAINING_POLICY: PolicyDefinition;
 
 ### build/index.d.ts#STRICT_PRIORITY_POLICY
 export declare const STRICT_PRIORITY_POLICY: PolicyDefinition;
+
+### build/index.d.ts#STRIDE_POLICY
+export declare const STRIDE_POLICY: PolicyDefinition;
 
 ### build/index.d.ts#SchedulerEvent
 type SchedulerEvent = FactEvent | {

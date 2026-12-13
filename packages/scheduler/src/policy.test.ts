@@ -23,7 +23,7 @@ const T = Date.parse("2099-01-05T12:00:00Z");
 const DAY = 86_400_000;
 
 /** The kinds of the registry of the package, in its order. */
-const KINDS = ["multiqueue", "fifo", "strict-priority", "shortest-job", "shortest-remaining", "earliest-deadline"];
+const KINDS = ["multiqueue", "fifo", "strict-priority", "shortest-job", "shortest-remaining", "earliest-deadline", "fair-share", "stride", "lottery", "drf", "backfill"];
 
 /** A policy for tests: it takes the first job that can start. */
 const FIRST: PolicyDefinition = { kind: "first", params: [], next: (view) => (view.ready[0] === undefined ? null : { job: view.ready[0].id }) };
@@ -124,7 +124,7 @@ describe("the policies as a strategy space", () => {
     const value = fc.oneof(fc.double({ min: -10, max: 400 * DAY }), fc.integer({ min: -2, max: 120 }), fc.boolean(), fc.constant("text"));
     const estimate = fc.oneof(value, fc.constantFrom("median", "quantile", "mean"));
     const params = fc.record(
-      { agingMs: value, servedWindowMs: value, overdue: value, overdueAfterMs: value, overdueMaxPriority: value, estimate, p: value, unitMs: value, nope: value },
+      { agingMs: value, servedWindowMs: value, overdue: value, overdueAfterMs: value, overdueMaxPriority: value, estimate, p: value, unitMs: value, halfLifeMs: value, windowMs: value, nope: value },
       { requiredKeys: [] },
     );
     const policyArb = fc.record({ kind: fc.constantFrom(...KINDS, "multiqueue", "multiqueue", "other"), params: fc.option(params, { nil: undefined }) });
@@ -143,8 +143,9 @@ describe("the policies as a strategy space", () => {
   it("gives samples and a grid of the space, and each one is a good policy that the tick accepts", () => {
     const configs = [...enumerateSpace(space, { mode: "sample", n: 30, seed: 7 }), ...enumerateSpace(space, { mode: "grid", levels: 2 })];
     // The grid has 20 configs of the multiqueue, 1 of fifo, 2 of strict-priority, 3 of shortest-job, 6 of shortest-remaining and 1 of earliest-deadline.
-    expect(configs).toHaveLength(63);
-    expect(spaceSize(space, { levels: 2 }).base).toBe(33n);
+    // The share policies add 2 of fair-share, 2 of stride, 1 of lottery and 1 of drf. The backfill adds 6.
+    expect(configs).toHaveLength(75);
+    expect(spaceSize(space, { levels: 2 }).base).toBe(45n);
     const state = sample();
     expect(stateProblems(state)).toEqual([]);
     const overdue = new Set<boolean>();

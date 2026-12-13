@@ -19,6 +19,8 @@ The package is not on npm at this time. In this repository, use it with `workspa
 - **The forward run.** `forwardRun(input)` runs a policy forward on a clock to a horizon, on worker lanes, with the sizes as laws.
 - **The multiqueue policy.** It is the first policy: each queue gets its share of the workers.
 - **The single-queue policies.** First in first out, strict priority with aging, the shortest job first, the shortest remaining time and the earliest deadline first.
+- **The share policies.** Fair share with decayed usage, stride, lottery and dominant resource fairness. Each one reads the tree of queues and the shares.
+- **The backfill policy.** EASY backfill: the first job that cannot start gets a reservation, and a later job starts only before it.
 
 Each value is plain JSON. A host can store a state, a policy, the events and the picks, and read them again.
 
@@ -239,6 +241,36 @@ Each of these policies reads the jobs that can start as one queue. It does not r
 
 No policy stops a running job. A policy that reads a law of sizes fixes each range parameter of the law from the seed of the pick.
 
+## The share policies
+
+Each of these policies reads the tree of queues and the share of each queue. On each level of the tree, the policy chooses one queue with a job that can start. In a queue that holds jobs, the lowest priority number starts first. A tie goes to the earlier `since`, and then to the lower id.
+
+The policies keep no state between ticks. Each pick reads the counts again from the running jobs and the ended records of the view. A queue with a share of 0 gets a pick only when no other queue of its level has a job that can start.
+
+| Kind | The queue that gets the next pick | Params |
+| --- | --- | --- |
+| `fair-share` | The lowest load over the share. The load is the count of running jobs plus the decayed usage of the queue. | `halfLifeMs`: 1 day. |
+| `stride` | The lowest count of starts over the share, after the start. The count is the running jobs and the jobs that ended in the window. | `windowMs`: 1 day. |
+| `lottery` | A draw with a weight of the share of each queue, from the seed of the pick. | None. |
+| `drf` | The lowest dominant share over the share of the queue. The dominant share is the largest part of the capacity of one resource that the trees of the queue hold. | None. |
+
+The decayed usage of a run is the time of the run, with a weight that halves each `halfLifeMs`, over `halfLifeMs / ln 2`. Thus one job with no end gives the usage 1. Two runs one after the other give the usage of one run over the two times.
+
+The draws of `lottery` come from `random(seed).weighted(weights)` of `@mark1russell7/rigor-generators`. Each pick has its own seed, so a replay gives the same picks.
+
+## The backfill policy
+
+The kind `backfill` is EASY backfill. The base order is first in first out.
+
+- The first job of the top level that cannot start is the head. Its claim must fit the capacity.
+- The head gets a reservation at its shadow time. The shadow time is the estimated end of the running trees that free the room of its claim.
+- A later job starts only when its estimated end is not after the shadow time. A job whose claim fits in the extra room also starts. The extra room is the free room at the shadow time less the claim of the head.
+- A nested job of a running job, and a job that a running job waits for, start also before the shadow time. Thus each running tree can end.
+
+The estimate of a job is the median or a quantile of the law of the rest of its size, as in `shortest-remaining`. The params are `estimate`, `p` and `unitMs`, the time of one unit of size.
+
+The tick gives the policy the jobs that cannot start in `view.blocked`, and the jobs that a running job waits for in `view.needed`. A policy of a host can read them too.
+
 ## The flat entry
 
 The entry `@mark1russell7/scheduler/multiqueue` gives the same rule with no state. Use it when the caller keeps its own state. Its input is one list of queues, the candidates and the counts.
@@ -273,6 +305,9 @@ The entry has `multiqueueOrder`, `multiqueuePick`, `multiqueueTargets` and `mult
 - With true claims, the explain query finds no stuck job after each tick.
 - Each policy of the registry keeps a safe order at each start, and each job of each load starts and ends. A policy that holds back the jobs of one queue fails this test.
 - No two policies of the registry give the same picks on each state of a seeded set.
+- With the shares 3 and 1, the share policies give the picks of a forward run near the ratio 3:1. The lottery gives each queue its part of 4000 seeded picks.
+- The decayed usage of two runs one after the other is the sum of their usages. One half-life halves the usage of an ended run.
+- A pick of the backfill policy after the head does not move the shadow time of the head later. When each job needs one slot, backfill gives the picks of first in first out.
 - With aging, a stream of new jobs of a high priority does not hold back a job of a low priority without end.
 - A recorded history replays pick for pick, also from stored JSON text.
 - A replay of two lists in sequence gives the result of a replay of the two lists as one list.
@@ -290,4 +325,7 @@ The entry has `multiqueueOrder`, `multiqueuePick`, `multiqueueTargets` and `mult
 - The state keeps each ended record. A prune of the old records is a next step.
 - The forward run does not take nested jobs.
 - The single-queue policies do not read the shares of the tree. No policy stops a running job, because the tick has no preemption.
+- An ended record has no needs. So `fair-share` and `stride` count the ended jobs of a queue, and `drf` reads only the running trees.
+- A gang start needs a group of jobs that start together or not at all. The model has no group of jobs, so a gang start is a next step.
+- Combinations of policies as terms of the strategy space are a next step.
 - The forward run is the base of a simulator, which is a next step. The roadmap of the repository has the next steps.

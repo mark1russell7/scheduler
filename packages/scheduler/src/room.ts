@@ -86,7 +86,7 @@ function larger(left: Amounts, right: Amounts): Record<string, number> {
 }
 
 /** This function adds the amounts of a record to a sum. */
-function addTo(sum: Record<string, number>, amounts: Amounts): void {
+export function addTo(sum: Record<string, number>, amounts: Amounts): void {
   for (const [key, value] of Object.entries(amounts)) sum[key] = (sum[key] ?? 0) + value;
 }
 
@@ -179,7 +179,7 @@ export function freeOf(room: Room, resource: string): number {
 }
 
 /** This function gives the id of the top job of a job that starts at this time: the first ancestor whose parent does not run. */
-function rootOf(room: Room, job: Job): string {
+export function rootOf(room: Room, job: Job): string {
   const running = new Map(room.running.map((each) => [each.id, each]));
   const seen = new Set<string>([job.id]);
   let root = job.id;

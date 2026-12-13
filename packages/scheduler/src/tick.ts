@@ -92,6 +92,8 @@ export interface TickOptions {
 export interface StartGate {
   /** The jobs that can start at this time, in the order of the state. */
   readonly ready: readonly Job[];
+  /** The jobs whose dependencies are complete and whose parent runs, but that cannot start at this time, in the order of the state. */
+  readonly blocked: readonly Job[];
   /** The job that has the reservation, or `null`. */
   readonly reservation: Job | null;
   /** The facts of the start of each job whose dependencies are complete and whose parent runs. */
@@ -169,7 +171,8 @@ export function startGate(state: SchedulerState, open: readonly Job[], running: 
       if (takes) held.add(job.id);
     }
   }
-  return { ready: candidates.filter((job) => can(job) && !held.has(job.id)), reservation, facts, held, needed };
+  const starts = (job: Job): boolean => can(job) && !held.has(job.id);
+  return { ready: candidates.filter(starts), blocked: candidates.filter((job) => !starts(job)), reservation, facts, held, needed };
 }
 
 /** This function does one tick with a resolved policy. */
@@ -182,7 +185,7 @@ export function tickWith(state: SchedulerState, policy: ResolvedPolicy, now: num
   const seed = deriveSeed(state.seed, `tick ${state.ticks}`);
   const picks: JobPick[] = [];
   while (picks.length < limit) {
-    const { ready } = startGate(state, open, running, now, rules);
+    const { ready, blocked, needed } = startGate(state, open, running, now, rules);
     if (ready.length === 0) break;
     const room = roomOf(capacityOf(state.resources), running.map((run) => run.job));
     const view: PolicyView = {
@@ -195,6 +198,8 @@ export function tickWith(state: SchedulerState, policy: ResolvedPolicy, now: num
       free: Object.fromEntries(state.resources.map((resource) => [resource.id, Math.max(0, freeOf(room, resource.id))])),
       warm: state.warm,
       seed: deriveSeed(seed, `pick ${picks.length}`),
+      blocked,
+      needed: [...needed],
     };
     const choice = policy.definition.next(view, policy.params);
     if (choice === null) break;
