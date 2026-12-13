@@ -20,5 +20,7 @@ export { explain } from "./explain.ts";
 export type { ExplainOptions, Explanation, JobWait, WaitEdge, WaitEdgeKind, WaitReason } from "./explain.ts";
 export { MULTIQUEUE_PARAMS, MULTIQUEUE_POLICY } from "./multiqueue/policy.ts";
 export { EARLIEST_DEADLINE_POLICY, FIFO_POLICY, SHORTEST_JOB_POLICY, SHORTEST_REMAINING_POLICY, STRICT_PRIORITY_POLICY } from "./single-queue/policy.ts";
+export { DRF_POLICY, FAIR_SHARE_POLICY, LOTTERY_POLICY, STRIDE_POLICY } from "./share/policy.ts";
+export { BACKFILL_POLICY } from "./backfill/policy.ts";
 export { shareOrder, shareProblems, shareTargets } from "./multiqueue/kernel.ts";
 export type { OverdueRule, QueueShare, ShareEntry, ShareInput, SharePick } from "./multiqueue/kernel.ts";

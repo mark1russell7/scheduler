@@ -54,6 +54,17 @@ export interface PolicyView {
   readonly warm: readonly string[];
   /** The seed of this pick. A policy that draws makes its generator from this value, so a replay gives the same draws. */
   readonly seed: number;
+  /**
+   * The jobs that cannot start at the time of the tick, in the order of the state. Each dependency of such a job is complete,
+   * and its parent runs. But a resource is short, the start breaks the safe order, or the reservation holds the job back.
+   * A backfill policy reads them. The tick gives this list. A view from another source can leave it out.
+   */
+  readonly blocked?: readonly Job[] | undefined;
+  /**
+   * The ids of the waiting jobs that a running job waits for. They are the nested jobs of the running trees, and each job
+   * that they wait for. A policy that holds jobs back does not hold these jobs, so each running tree can end.
+   */
+  readonly needed?: readonly string[] | undefined;
 }
 
 /** The choice of a policy: one job of the list `ready`. */
