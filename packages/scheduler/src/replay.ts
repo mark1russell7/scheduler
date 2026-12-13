@@ -2,7 +2,7 @@
  * Events and the replay. A list of events with the first state and the policy gives the pick history again, pick for pick.
  */
 import { canonicalJson } from "@mark1russell7/rigor-generators";
-import { jobContext, jobProblems, type Job, type SchedulerState } from "./model.ts";
+import { groupJoinProblems, jobContext, jobProblems, type Job, type SchedulerState } from "./model.ts";
 import { POLICIES } from "./policies.ts";
 import { resolvePolicy, type PolicyRegistry, type PolicySpec } from "./policy.ts";
 import { tickWith, type JobPick, type TickResult } from "./tick.ts";
@@ -48,6 +48,7 @@ export function applyEvent(state: SchedulerState, event: FactEvent): SchedulerSt
       const context = jobContext(state);
       const problems = jobProblems(event.job, context);
       if (context.jobs.has(event.job.id)) problems.push(`The state has the job ${event.job.id} already.`);
+      if (problems.length === 0) problems.push(...groupJoinProblems(state, event.job));
       if (problems.length > 0) throw new RangeError(problems.join(" "));
       return { ...state, waiting: [...state.waiting, event.job] };
     }

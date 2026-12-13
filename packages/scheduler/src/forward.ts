@@ -158,6 +158,7 @@ function laneProblems(input: ForwardInput): string[] {
  * It examines the times, the rule of the durations, the policy, the state, the lanes, the planned ends and the jobs
  * outside the state. A dependency on a job that is not in the state is not a problem: the job does not start.
  * A nested job is a problem, because the run does not plan the ends of nested jobs (roadmap R19).
+ * In a run with lanes, a job of a group is a problem, because each lane picks one job.
  *
  * @param input - The input of the run.
  * @param registry - The definitions of the policies. The default has the policies of the package.
@@ -182,6 +183,9 @@ export function forwardProblems(input: ForwardInput, registry: PolicyRegistry = 
   const checked = { ...state, ended: [...state.ended, ...absent.map((id) => ({ id, queue: "", start: 0, end: 0, done: true }))] };
   problems.push(...stateProblems(checked));
   for (const job of live) if (job.parent !== undefined) problems.push(`The job ${job.id} runs inside the job ${job.parent}. The forward run does not take nested jobs.`);
+  if (input.lanes !== undefined) {
+    for (const job of live) if (job.group !== undefined) problems.push(`The job ${job.id} is in the group ${job.group}. A run with lanes picks one job for each lane, so it does not take groups.`);
+  }
   problems.push(...laneProblems(input));
   const running = new Map(state.running.map((run) => [run.job.id, run]));
   for (const [id, end] of Object.entries(input.ends ?? {})) {

@@ -109,6 +109,54 @@ interface RunOptions {
   readonly explain?: boolean;
   /** With `true`, the jobs get priorities and deadlines from their work, so the policies that read them make other picks. */
   readonly mixed?: boolean;
+  /** With `true`, some jobs get a group by the rule of `gangOf` and `topGroups`. The run checks that each group starts together. */
+  readonly gangs?: boolean;
+}
+
+/** This function tells if a job of the world gets a group: the rule reads the work only, so a seed gives the same groups. */
+function gangOf(work: Work): boolean {
+  return (work.mem + work.ticks) % 2 === 0;
+}
+
+/** The group of one job of the top level in a run with groups, and the queue of the group. */
+interface TopGroup {
+  readonly group: string;
+  readonly queue: "a" | "b";
+}
+
+/**
+ * This function gives the group of each job of the top level in a run with groups, by the index of the arrival.
+ * The jobs of one group arrive at the same tick, and the sum of their true claims fits the capacity.
+ * Each job of the group goes to the queue of the first job of the group.
+ * A job of such a group has no dependency in the run, so the group does not wait for itself. Other jobs can depend on it.
+ */
+function topGroups(load: Load): Map<number, TopGroup> {
+  const sets = new Map<string, { indexes: number[]; queue: "a" | "b"; mem: number; cpu: number }>();
+  load.arrivals.forEach((arrival, index) => {
+    if (!gangOf(arrival.work)) return;
+    const key = `g${arrival.at}`;
+    const set = sets.get(key) ?? { indexes: [], queue: arrival.queue, mem: 0, cpu: 0 };
+    const claim = claimOf(arrival.work);
+    if (set.mem + claim.mem > load.mem || set.cpu + claim.cpu > load.cpu) return;
+    sets.set(key, { ...set, indexes: [...set.indexes, index], mem: set.mem + claim.mem, cpu: set.cpu + claim.cpu });
+  });
+  const groups = new Map<number, TopGroup>();
+  for (const [group, set] of sets) if (set.indexes.length > 1) for (const index of set.indexes) groups.set(index, { group, queue: set.queue });
+  return groups;
+}
+
+/** This function gives the problems of the starts of one tick: a group whose waiting jobs did not all start, when one of them started. */
+function partStarts(before: SchedulerState, picks: readonly { readonly job: string }[], tick: number): string[] {
+  const running = new Set(before.running.map((each) => each.job.id));
+  const started = new Set(picks.map((pick) => pick.job));
+  const groups = new Map<string, string[]>();
+  for (const job of before.waiting) if (job.group !== undefined && !running.has(job.id)) groups.set(job.group, [...(groups.get(job.group) ?? []), job.id]);
+  const problems: string[] = [];
+  for (const [group, members] of groups) {
+    const count = members.filter((id) => started.has(id)).length;
+    if (count > 0 && count < members.length) problems.push(`tick ${tick}: ${count} of the ${members.length} jobs of the group ${group} started.`);
+  }
+  return problems;
 }
 
 /** This function gives the priority and the deadline of a job of a mixed run. The values come from the work, so a seed gives the same values. */
@@ -129,6 +177,7 @@ function run(load: Load, policy: ResolvedPolicy, rules: TickRules = { safeOrder:
   const next = new Map<string, number>();
   const total = load.arrivals.reduce((sum, arrival) => sum + countOf(arrival.work), 0);
   const problems: string[] = [];
+  const groups = options.gangs === true ? topGroups(load) : new Map<number, TopGroup>();
   let ended = 0;
   const jobOf = (id: string, work: Work, queue: string, at: number, extra: Partial<Job>): Job => {
     works.set(id, work);
@@ -140,7 +189,9 @@ function run(load: Load, policy: ResolvedPolicy, rules: TickRules = { safeOrder:
     const work = works.get(parent.id);
     const inside = work?.inside[index];
     if (work === undefined || inside === undefined) return;
-    state = applyEvent(state, { type: "submit", at, job: jobOf(`${parent.id}.${index}`, inside, parent.queue, at, { parent: parent.id }) });
+    // In a run with groups, the parallel nested jobs of some jobs are one group. The true claim of the parent covers their sum.
+    const group = options.gangs === true && !work.serial && work.inside.length > 1 && gangOf(work) ? { group: `${parent.id}/g` } : {};
+    state = applyEvent(state, { type: "submit", at, job: jobOf(`${parent.id}.${index}`, inside, parent.queue, at, { parent: parent.id, ...group }) });
     next.set(parent.id, index + 1);
   };
   // Each job runs for its ticks, and a job of each tick ends in the world. The bound is far above the serial time of the load.
@@ -149,10 +200,13 @@ function run(load: Load, policy: ResolvedPolicy, rules: TickRules = { safeOrder:
     const at = tick * TICK_MS;
     load.arrivals.forEach((arrival, index) => {
       if (arrival.at !== tick) return;
-      const deps = arrival.dep === null ? [] : [`t${arrival.dep}`];
-      state = applyEvent(state, { type: "submit", at, job: jobOf(`t${index}`, arrival.work, arrival.queue, at, { deps }) });
+      const top = groups.get(index);
+      const deps = arrival.dep === null || top !== undefined ? [] : [`t${arrival.dep}`];
+      const job = top === undefined ? jobOf(`t${index}`, arrival.work, arrival.queue, at, { deps }) : jobOf(`t${index}`, arrival.work, top.queue, at, { deps, group: top.group });
+      state = applyEvent(state, { type: "submit", at, job });
     });
     const result = tickWith(state, policy, at, rules);
+    if (options.gangs === true) problems.push(...partStarts(state, result.picks, tick));
     state = result.state;
     // Each start keeps a safe order (R15). A subset of trees with a safe order has one too, so one check after the tick covers each start.
     const room = roomOf(capacityOf(state.resources), state.running.map((each) => each.job));
@@ -324,6 +378,67 @@ describe("the safe order and the liveness of the hybrid policies (R5, R15)", () 
     const outcome = fc.check(
       fc.property(loadArb, (load) => run(load, resolveTerm(term, registry)).ended === countAll(load)),
       { numRuns: 300, seed: seedOf("hybrid liveness") },
+    );
+    expect(outcome.failed).toBe(true);
+  });
+});
+
+describe("the liveness of the groups (R5)", () => {
+  // The rule of the groups reads the generated loads, so the arbitrary of the loads does not change.
+  it("makes nested groups and groups of the top level in the seeded loads", () => {
+    let nested = 0;
+    let top = 0;
+    const visit = (work: Work): void => {
+      if (!work.serial && work.inside.length > 1 && gangOf(work)) nested += 1;
+      work.inside.forEach(visit);
+    };
+    for (const load of fc.sample(loadArb, { numRuns: 200, seed: seedOf("group loads") })) {
+      load.arrivals.forEach((arrival) => visit(arrival.work));
+      top += new Set([...topGroups(load).values()].map((each) => each.group)).size;
+    }
+    // The seed gives 80 nested groups and 22 groups of the top level in 200 loads.
+    expect(nested).toBeGreaterThan(40);
+    expect(top).toBeGreaterThan(10);
+  });
+
+  it.each([...POLICIES.keys()])("starts each group together and ends each job of each load with groups, under the policy %s", (kind) => {
+    const policy = resolvePolicy({ kind }, POLICIES);
+    fc.assert(
+      fc.property(loadArb, (load) => {
+        const result = run(load, policy, undefined, { mixed: true, gangs: true });
+        expect(result.problems).toEqual([]);
+        expect(result.ended).toBe(result.total);
+      }),
+      { numRuns: 60, seed: seedOf(`registered policy ${kind} with groups`) },
+    );
+  });
+
+  it("starts each group together and finds no stuck job in the explain query, under the first, the last and the multiqueue policy", () => {
+    fc.assert(
+      fc.property(loadArb, fc.constantFrom(MULTIQUEUE, FIRST, LAST), (load, policy) => {
+        const result = run(load, policy, undefined, { gangs: true, explain: true });
+        expect(result.problems).toEqual([]);
+        expect(result.ended).toBe(result.total);
+      }),
+      { numRuns: 150, seed: seedOf("group liveness explain") },
+    );
+  });
+
+  it("starts each group together under each generated hybrid", () => {
+    fc.assert(
+      fc.property(loadArb, termArb(2), (load, term) => {
+        const result = run(load, resolveTerm(term), undefined, { mixed: true, gangs: true });
+        expect(result.problems).toEqual([]);
+        expect(result.ended).toBe(result.total);
+      }),
+      { numRuns: 150, seed: seedOf("group hybrid liveness") },
+    );
+  });
+
+  it("fails without the group rule: the gate finds a tick that starts a strict part of a group", () => {
+    const outcome = fc.check(
+      fc.property(loadArb, (load) => run(load, FIRST, { safeOrder: true, groups: false }, { gangs: true }).problems.length === 0),
+      { numRuns: 200, seed: seedOf("group liveness explain") },
     );
     expect(outcome.failed).toBe(true);
   });

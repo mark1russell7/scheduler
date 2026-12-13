@@ -12,6 +12,7 @@ The package is not on npm at this time. In this repository, use it with `workspa
 - **A tree of queues with shares.** A queue holds jobs, or it holds child queues. Each queue has a share of its level.
 - **Jobs.** Each job has a size, needs, dependencies, a priority, an affinity key and an optional deadline. A job can run inside a running job.
 - **No deadlock.** Each start keeps a safe order of the running jobs, from the claim of each job.
+- **Groups of jobs.** The waiting jobs of a group start in the same tick, or no job of the group starts.
 - **Policies as data.** A policy is a record with a kind and params. A registry gives the pure function of each kind.
 - **One pure tick.** `tick(state, policy, now)` gives the picks and the next state.
 - **A replay.** `replay(state, policy, events)` gives the pick history of a list of events.
@@ -20,7 +21,7 @@ The package is not on npm at this time. In this repository, use it with `workspa
 - **The multiqueue policy.** It is the first policy: each queue gets its share of the workers.
 - **The single-queue policies.** First in first out, strict priority with aging, the shortest job first, the shortest remaining time and the earliest deadline first.
 - **The share policies.** Fair share with decayed usage, stride, lottery and dominant resource fairness. Each one reads the tree of queues and the shares.
-- **The backfill policy.** EASY backfill: the first job that cannot start gets a reservation, and a later job starts only before it.
+- **The backfill policies.** EASY backfill gives a reservation to the first job that cannot start. Conservative backfill gives a reservation to each waiting job.
 - **Hybrid policies.** A term of the combinators `sequence`, `fallback`, `portfolio` and `dispatch` joins policies into one policy. A term is JSON data.
 
 Each value is plain JSON. A host can store a state, a policy, the events and the picks, and read them again.
@@ -78,7 +79,7 @@ A `SchedulerState` has these parts:
 | `seed`, `ticks` | The seed of the state and the count of the ticks. A policy that draws gets its seed from them. |
 | `reservation` | Optional. The rule of the reservation for a large job: `{ afterMs }`. |
 
-`stateProblems(state)` gives the problems of a state as a list of sentences. An empty list tells that the state is good. A cycle of dependencies is a problem. A cycle of waits through the parents of nested jobs is a problem too.
+`stateProblems(state)` gives the problems of a state as a list of sentences. An empty list tells that the state is good. A cycle of dependencies is a problem. A cycle of waits through the parents of nested jobs is a problem too. A group with jobs in two queues or with two parents is a problem, and so is a group that waits for itself.
 
 The size of a job is one number or a law of sizes. A law is a `DistributionSpec` of `@mark1russell7/rigor-generators`, for example the measured sizes of earlier jobs. `sizeQuantile(size, p)` gives a quantile of a size. `sizeRemaining(size, done, p)` gives a quantile of the rest of a size after a done part. The tick does not read the size: it is data for a policy or for a simulator.
 
@@ -92,6 +93,7 @@ The field `deadline` of a job is optional. It is the time at which the job is du
 - The draw of the job fits in the free amount of each resource.
 - A safe order of the running jobs remains after the start.
 - The reservation of a large job does not hold the room.
+- Each other waiting job of the group of the job can start too.
 
 A job that cannot start stays in its queue, and the tick continues with the jobs that can start.
 
@@ -115,17 +117,32 @@ With the rule `reservation: { afterMs }`, a job of the top level that waited `af
 
 Thus the reservation keeps a safe order. A job whose claim is above the capacity gets no reservation.
 
+## Groups of jobs
+
+The field `group` of a job is the id of its group. A job with no group starts alone, as before. The waiting jobs of one group are one start, a gang start:
+
+- All the waiting jobs of the group start in the same tick, or no job of the group starts. The rule is in the tick, not in a policy.
+- A policy picks a group by any one of its jobs. The tick starts the chosen job first, and then the other jobs of the group in the order of the state.
+- Each started job of the group is one pick, with the levels of the choice. So a replay gives the same picks.
+- The group starts when each of its waiting jobs has its dependencies complete and its parent running.
+- The draw of the group is the sum of the draws of its jobs. A safe order must remain after the start of the whole group.
+- The sum of the claims of the group must fit the capacity. Else the group does not start, and the explain query gives the reason `capacity`.
+- The jobs of a group are in one queue. They have one parent, or each job is of the top level.
+- A group can have running jobs and waiting jobs, for example after a requeue. The waiting jobs then start together.
+
+A group that waits for the end of one of its own jobs cannot start, so `stateProblems` reports it. A submit event that makes such a cycle is refused too. The reservation of a job of a group holds the room of the claims of the whole group. The other jobs of the group do not wait for it. When a running job waits for one job of a group, each job of the group is free of the hold.
+
 ## The explain query
 
 `explain(state, now, { policy })` gives these parts:
 
 | Part | Content |
 | --- | --- |
-| `waits` | The reasons of each waiting job: `dependency`, `parent`, `capacity`, `room`, `safe-order`, `reservation` or `policy`. |
+| `waits` | The reasons of each waiting job: `dependency`, `parent`, `capacity`, `room`, `safe-order`, `reservation`, `group` or `policy`. The reason `group` names the jobs of the group that cannot start. |
 | `starts` | With a policy, the jobs that a tick at `now` starts. |
 | `reservation` | The job with the reservation, or `null`. |
 | `order`, `unsafe` | The running trees in a safe order, and the trees that no safe order reaches. |
-| `edges`, `cycles` | The graph of the waits, and each set of jobs that wait for each other. |
+| `edges`, `cycles` | The graph of the waits, and each set of jobs that wait for each other. An edge of the kind `group` goes from a job of a group to a job of the group that cannot start. |
 | `stuck` | The jobs that do not start or end in a projection where no new job comes. |
 
 ## The forward run
@@ -259,7 +276,7 @@ The decayed usage of a run is the time of the run, with a weight that halves eac
 
 The draws of `lottery` come from `random(seed).weighted(weights)` of `@mark1russell7/rigor-generators`. Each pick has its own seed, so a replay gives the same picks.
 
-## The backfill policy
+## The backfill policies
 
 The kind `backfill` is EASY backfill. The base order is first in first out.
 
@@ -268,7 +285,18 @@ The kind `backfill` is EASY backfill. The base order is first in first out.
 - A later job starts only when its estimated end is not after the shadow time. A job whose claim fits in the extra room also starts. The extra room is the free room at the shadow time less the claim of the head.
 - A nested job of a running job, and a job that a running job waits for, start also before the shadow time. Thus each running tree can end.
 
-The estimate of a job is the median or a quantile of the law of the rest of its size, as in `shortest-remaining`. The params are `estimate`, `p` and `unitMs`, the time of one unit of size.
+The kind `conservative-backfill` is conservative backfill. The base order is first in first out, and each waiting job gets a reservation:
+
+- The plan of the room has the claim of each running tree until its estimated end.
+- Each job of the top level gets a reservation in the base order. It is the earliest time at which the claim of the job fits in the plan for its estimated size. The claim then goes into the plan.
+- A ready job starts only when its reservation is at the time of the tick. So a later job starts out of order only when it delays no reservation.
+- A nested job, and a job that a running job waits for, start at once, as in EASY backfill.
+
+EASY backfill protects only the head. A later job can then delay a job after the head. Conservative backfill protects each job, but it starts fewer jobs out of order. Conservative backfill is a new kind, not a param of `backfill`. So the terms and the grid of `backfill` keep their meaning, and the gates of the registry hold the new kind.
+
+The two kinds take the same estimate. It is the median or a quantile of the law of the rest of the size of a job, as in `shortest-remaining`. The params are `estimate`, `p` and `unitMs`, the time of one unit of size.
+
+For a group, the two kinds use the sum of the claims of the group. EASY backfill starts a later group when its last estimated end is not after the shadow time. It also starts the group when the sum fits in the extra room. Conservative backfill gives one time to the jobs of a group, and each job keeps its claim until its own estimated end.
 
 The tick gives the policy the jobs that cannot start in `view.blocked`, and the jobs that a running job waits for in `view.needed`. A policy of a host can read them too.
 
@@ -396,6 +424,9 @@ The entry has `multiqueueOrder`, `multiqueuePick`, `multiqueueTargets` and `mult
 - With the shares 3 and 1, the share policies give the picks of a forward run near the ratio 3:1. The lottery gives each queue its part of 4000 seeded picks.
 - The decayed usage of two runs one after the other is the sum of their usages. One half-life halves the usage of an ended run.
 - A pick of the backfill policy after the head does not move the shadow time of the head later. When each job needs one slot, backfill gives the picks of first in first out.
+- A pick of the conservative backfill policy does not move the reservation of a waiting job later, also with groups. When each job needs one slot, it gives the picks of first in first out.
+- Conservative backfill and EASY backfill give other picks on a seeded set of states.
+- In no tick does a part of a group start while the rest of the group waits. Each policy of the registry and a seeded sample of hybrids keep a safe order and end each job of each load with groups. Without the group rule this test fails.
 - With aging, a stream of new jobs of a high priority does not hold back a job of a low priority without end.
 - A recorded history replays pick for pick, also from stored JSON text.
 - A replay of two lists in sequence gives the result of a replay of the two lists as one list.
@@ -414,6 +445,8 @@ The entry has `multiqueueOrder`, `multiqueuePick`, `multiqueueTargets` and `mult
 - The forward run does not take nested jobs.
 - The single-queue policies do not read the shares of the tree. No policy stops a running job, because the tick has no preemption.
 - An ended record has no needs. So `fair-share` and `stride` count the ended jobs of a queue, and `drf` reads only the running trees.
-- A gang start needs a group of jobs that start together or not at all. The model has no group of jobs, so a gang start is a next step.
+- The forward run with lanes does not take a group, because each lane picks one job. A run with no lanes takes groups.
+- A tick with a limit of picks does not start a group with more jobs than the rest of the limit.
+- Conservative backfill plans with the estimates of the sizes. A run that is longer than its estimate can delay a reservation, as in EASY backfill.
 - A hybrid keeps no state between picks. A combinator with a memory across ticks, for example a rotation of its arguments, is not in the package.
 - The forward run is the base of a simulator, which is a next step. The roadmap of the repository has the next steps.
