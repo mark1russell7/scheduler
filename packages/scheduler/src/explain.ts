@@ -19,6 +19,9 @@ import { openJobs, startGate, tickWith } from "./tick.ts";
  * - `room`: the draw of the job is above the free amount of a resource.
  * - `safe-order`: the draw fits, but no safe order of the running trees remains after the start.
  * - `reservation`: the reservation of the job `job` holds the room.
+ * - `group`: the job is in the group `group`, and the jobs `jobs` of the group cannot start. A job of a group starts only
+ *   with each waiting job of the group. Only a job with no reason of its own of the kinds `dependency`, `parent` and
+ *   `reservation` gets this reason.
  * - `policy`: the job can start, but the policy does not start it in this tick.
  */
 export type WaitReason =
@@ -28,6 +31,7 @@ export type WaitReason =
   | { readonly kind: "room"; readonly resource: string; readonly amount: number; readonly free: number }
   | { readonly kind: "safe-order" }
   | { readonly kind: "reservation"; readonly job: string }
+  | { readonly kind: "group"; readonly group: string; readonly jobs: readonly string[] }
   | { readonly kind: "policy" };
 
 /** The reasons of one waiting job. An empty list tells that the job can start at this time. */
@@ -44,8 +48,9 @@ export interface JobWait {
  * - `nested`: a running job waits for the end of a nested job.
  * - `room`: a job waits for the room that the tree of another top job holds.
  * - `reservation`: a job waits for the start of the job with the reservation.
+ * - `group`: a job of a group waits for another job of the group that cannot start.
  */
-export type WaitEdgeKind = "dependency" | "parent" | "nested" | "room" | "reservation";
+export type WaitEdgeKind = "dependency" | "parent" | "nested" | "room" | "reservation" | "group";
 
 /** One edge of the graph of the waits: the job `from` waits for the job `to`. */
 export interface WaitEdge {
@@ -169,6 +174,16 @@ export function explain(state: SchedulerState, now: number, options: ExplainOpti
     }
     return { job: job.id, reasons };
   });
+  // A job of a group waits for each job of the group that has a reason of its own to wait.
+  const own = new Set(waits.filter((wait) => wait.reasons.some((reason) => reason.kind === "dependency" || reason.kind === "parent" || reason.kind === "reservation")).map((wait) => wait.job));
+  const grouped = state.waiting.map((job, index): JobWait => {
+    const wait = waits[index] as JobWait;
+    if (typeof job.group !== "string" || own.has(job.id) || ready.has(job.id)) return wait;
+    const jobs = state.waiting.filter((member) => member.group === job.group && member.id !== job.id && own.has(member.id)).map((member) => member.id);
+    if (jobs.length === 0) return wait;
+    for (const to of jobs) edges.push({ from: job.id, to, kind: "group" });
+    return { job: job.id, reasons: [...wait.reasons, { kind: "group", group: job.group, jobs }] };
+  });
   for (const job of [...state.waiting, ...running.values()]) {
     if (job.parent !== undefined && running.has(job.parent)) edges.push({ from: job.parent, to: job.id, kind: "nested" });
   }
@@ -180,5 +195,5 @@ export function explain(state: SchedulerState, now: number, options: ExplainOpti
     .map((component) => [...component].sort())
     .sort((left, right) => (left.join(" ") < right.join(" ") ? -1 : 1));
   const { order, rest } = safeOrder(room.trees, room.capacity);
-  return { now, waits, starts, reservation: gate.reservation?.id ?? null, order, unsafe: rest, edges, cycles, stuck: stuckJobs(state, now) };
+  return { now, waits: grouped, starts, reservation: gate.reservation?.id ?? null, order, unsafe: rest, edges, cycles, stuck: stuckJobs(state, now) };
 }

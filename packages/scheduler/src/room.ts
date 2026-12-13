@@ -220,6 +220,41 @@ export function startFacts(room: Room, job: Job): StartFacts {
 }
 
 /**
+ * This function gives the facts of the start of the jobs of one group together, as one start. The root is the root of the first job.
+ *
+ * - The draw is the sum of the draws: the holds of the trees after the start less their holds before it.
+ * - The claim is the sum of the claims of the trees that the start makes or changes. The jobs of a group run at the same
+ *   time, so their peaks can come together.
+ * - A resource is over when this sum is above its capacity. The tick does not start such a group.
+ * - The start is safe when a safe order keeps each tree that it reached before the start, and it reaches each new tree.
+ *   This result is the same as the result of the starts of the jobs one after another.
+ */
+export function groupStartFacts(room: Room, jobs: readonly Job[]): StartFacts {
+  const after = roomOf(room.capacity, [...room.running, ...jobs]);
+  const roots = new Set(jobs.map((job) => rootOf(after, job)));
+  const claim: Record<string, number> = {};
+  for (const tree of after.trees) if (roots.has(tree.root)) addTo(claim, tree.claim);
+  const draw: Record<string, number> = {};
+  for (const [key, value] of Object.entries(after.used)) {
+    const more = value - (room.used[key] ?? 0);
+    if (more > 0) draw[key] = more;
+  }
+  const short = Object.entries(draw).flatMap(([resource, amount]) => {
+    const free = freeOf(room, resource);
+    return amount <= free ? [] : [{ resource, amount, free }];
+  });
+  const over = Object.entries(claim).flatMap(([resource, amount]) => {
+    const capacity = room.capacity[resource] ?? 0;
+    return amount <= capacity ? [] : [{ resource, claim: amount, capacity }];
+  });
+  const before = new Set(room.trees.map((tree) => tree.root));
+  const reached = after.finishable;
+  const safe = [...room.finishable].every((id) => reached.has(id)) && [...roots].every((root) => before.has(root) || reached.has(root));
+  const first = jobs[0];
+  return { root: first === undefined ? "" : rootOf(room, first), draw, claim, short, over, safe };
+}
+
+/**
  * This function tells if a safe order keeps each tree that it reached before a start, and if it reaches a new tree.
  * A tree whose claim is its holds needs no more room: it can end first, so it keeps the safe order of the others.
  */

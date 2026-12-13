@@ -7,6 +7,7 @@
 ## . (build/index.d.ts): names
 
 BACKFILL_POLICY: build/index.d.ts#BACKFILL_POLICY
+CONSERVATIVE_BACKFILL_POLICY: build/index.d.ts#CONSERVATIVE_BACKFILL_POLICY
 DISPATCH_MEASURES: build/index.d.ts#DISPATCH_MEASURES
 DRF_POLICY: build/index.d.ts#DRF_POLICY
 type DispatchMeasure: build/index.d.ts#DispatchMeasure
@@ -116,6 +117,9 @@ multiqueueTargets: build/multiqueue/index.d.ts#multiqueueTargets
 
 ### build/index.d.ts#BACKFILL_POLICY
 export declare const BACKFILL_POLICY: PolicyDefinition;
+
+### build/index.d.ts#CONSERVATIVE_BACKFILL_POLICY
+export declare const CONSERVATIVE_BACKFILL_POLICY: PolicyDefinition;
 
 ### build/index.d.ts#DISPATCH_MEASURES
 export declare const DISPATCH_MEASURES: readonly DispatchMeasure[];
@@ -254,6 +258,7 @@ interface Job {
   readonly deadline?: number | undefined;
   readonly parent?: string | undefined;
   readonly claim?: Readonly<Record<string, number>> | undefined;
+  readonly group?: string | undefined;
 }
 
 ### build/index.d.ts#JobPick
@@ -459,7 +464,7 @@ interface WaitEdge {
 }
 
 ### build/index.d.ts#WaitEdgeKind
-type WaitEdgeKind = "dependency" | "parent" | "nested" | "room" | "reservation";
+type WaitEdgeKind = "dependency" | "parent" | "nested" | "room" | "reservation" | "group";
 
 ### build/index.d.ts#WaitReason
 type WaitReason = {
@@ -483,6 +488,10 @@ type WaitReason = {
 } | {
   readonly kind: "reservation";
   readonly job: string;
+} | {
+  readonly kind: "group";
+  readonly group: string;
+  readonly jobs: readonly string[];
 } | {
   readonly kind: "policy";
 };

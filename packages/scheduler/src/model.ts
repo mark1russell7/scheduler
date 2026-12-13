@@ -62,6 +62,11 @@ export interface Job {
    * the needs of the job. The tick starts a job only when a safe order of the running jobs remains with these claims.
    */
   readonly claim?: Readonly<Record<string, number>> | undefined;
+  /**
+   * The id of the group of the job, or no value for a job alone. The waiting jobs of one group start in the same tick,
+   * or none of them starts. The jobs of a group are in one queue. They have one parent, or each job is of the top level.
+   */
+  readonly group?: string | undefined;
 }
 
 /** One job that runs, with the time of its start. */
@@ -213,8 +218,8 @@ export function jobContext(state: SchedulerState): JobContext {
 
 /**
  * This function gives the problems of one job against the facts of a state. An empty list tells that the job is good.
- * It examines the id, the queue, the size, the needs, the claim and the parent. It also examines the priority, the wait
- * start, the deadline and the names of the dependencies.
+ * It examines the id, the queue, the size, the needs, the claim, the parent and the group. It also examines the priority,
+ * the wait start, the deadline and the names of the dependencies.
  */
 export function jobProblems(job: Job, context: JobContext): string[] {
   if (typeof job.id !== "string" || job.id.trim() === "") return ["A job needs an id."];
@@ -242,6 +247,7 @@ export function jobProblems(job: Job, context: JobContext): string[] {
     else if (job.parent === job.id) problems.push(`The job ${job.id} runs inside itself.`);
     else if (!context.live.has(job.parent)) problems.push(`The job ${job.id} runs inside the job ${job.parent}, which does not run or wait.`);
   }
+  if (job.group !== undefined && (typeof job.group !== "string" || job.group.trim() === "")) problems.push(`The job ${job.id} has a group that is not an id.`);
   if (typeof job.priority !== "number" || !Number.isFinite(job.priority)) problems.push(`The job ${job.id} has a priority that is not a finite number.`);
   if (typeof job.since !== "number" || !Number.isFinite(job.since)) problems.push(`The job ${job.id} has a wait start that is not a finite number.`);
   if (job.deadline !== undefined && (typeof job.deadline !== "number" || !Number.isFinite(job.deadline))) problems.push(`The job ${job.id} has a deadline that is not a finite number.`);
@@ -260,6 +266,13 @@ export function jobProblems(job: Job, context: JobContext): string[] {
  * It examines the resources, the tree of the queues, each job and the dependencies. A cycle of dependencies is a
  * problem, because its jobs cannot start. A cycle of waits through the parents of nested jobs is a problem too.
  * A need or a claim above the capacity of a resource is not a problem: the capacity can change.
+ *
+ * The rules of the groups:
+ *
+ * - The jobs of a group are in one queue, because a policy picks a group by one of its jobs.
+ * - The jobs of a group have one parent, or each job is of the top level. So each job of the group can start at the same time.
+ * - A group whose start waits for the end of one of its own jobs is a problem, because the group cannot start.
+ * - A group can have running jobs and waiting jobs, for example after a requeue. The waiting jobs start together.
  */
 export function stateProblems(state: SchedulerState): string[] {
   const lists = (["resources", "waiting", "running", "ended", "warm"] as const).filter((key) => !Array.isArray(state[key]));
@@ -304,6 +317,7 @@ export function stateProblems(state: SchedulerState): string[] {
     if (component.length > 1) problems.push(`The jobs ${component.join(", ")} depend on each other.`);
     if (component.length > 1) depCycles.add([...component].sort().join(" "));
   }
+  problems.push(...groupProblems(live));
   problems.push(...nestingProblems(state, complete, depCycles));
   for (const run of state.running) {
     if (typeof run.start !== "number" || !Number.isFinite(run.start)) problems.push(`The job ${run.job.id} has a start that is not a finite number.`);
@@ -320,13 +334,45 @@ export function stateProblems(state: SchedulerState): string[] {
 }
 
 /**
- * This function gives the problems of the nested jobs of a state. A problem is a running job whose parent does not run.
- * A loop of parents and a cycle of waits through the parents are problems too. A cycle of the dependencies alone has its own problem already.
+ * This function gives the problems of the groups after a new job waits in a state. They are the problems of the queue and
+ * the parents of the group of the job, and each cycle of waits through a group.
+ * A new job with no group can make such a cycle too, for example a nested job that depends on a job of a group.
+ * A state with no waiting group has no such problem.
+ */
+export function groupJoinProblems(state: SchedulerState, job: Job): string[] {
+  const next: SchedulerState = { ...state, waiting: [...state.waiting, job] };
+  if (!next.waiting.some((each) => typeof each.group === "string")) return [];
+  const members = typeof job.group === "string" ? [...next.waiting, ...next.running.map((run) => run.job)].filter((each) => each.group === job.group) : [];
+  const complete = new Set(state.ended.filter((record) => record.done).map((record) => record.id));
+  return [...groupProblems(members), ...nestingProblems(next, complete, new Set(), true)];
+}
+
+/** This function gives the problems of the queues and the parents of the groups of a list of jobs. */
+function groupProblems(live: readonly Job[]): string[] {
+  const groups = new Map<string, Job[]>();
+  for (const job of live) if (typeof job.group === "string" && job.group.trim() !== "") groups.set(job.group, [...(groups.get(job.group) ?? []), job]);
+  const problems: string[] = [];
+  for (const [group, jobs] of groups) {
+    const queues = [...new Set(jobs.map((job) => job.queue))];
+    if (queues.length > 1) problems.push(`The group ${group} has jobs in the queues ${queues.join(", ")}. The jobs of a group are in one queue.`);
+    const parents = new Set(jobs.map((job) => job.parent ?? null));
+    if (parents.size > 1) problems.push(`The group ${group} has jobs with different parents. The jobs of a group have one parent, or each job is of the top level.`);
+  }
+  return problems;
+}
+
+/**
+ * This function gives the problems of the nested jobs and of the groups of a state. A problem is a running job whose parent does not run.
+ * A loop of parents and a cycle of waits through the parents or the groups are problems too. A cycle of the dependencies alone has its own problem already.
  *
  * The graph has a start and an end for each job that waits or runs. A start waits for the end of each open dependency
  * and for the start of the parent. An end waits for the start of the job and for the end of each nested job.
+ *
+ * A group with waiting jobs has a start too. The start of each waiting job of the group is the start of the group.
+ * The start of the group waits for each open dependency and each parent of its waiting jobs.
+ * With `groupsOnly`, the function gives only the cycles through a group, and no other problem.
  */
-function nestingProblems(state: SchedulerState, complete: ReadonlySet<string>, depCycles: ReadonlySet<string>): string[] {
+function nestingProblems(state: SchedulerState, complete: ReadonlySet<string>, depCycles: ReadonlySet<string>, groupsOnly: boolean = false): string[] {
   const problems: string[] = [];
   const running = new Set(state.running.map((run) => run.job.id));
   const live = new Map<string, Job>();
@@ -335,7 +381,7 @@ function nestingProblems(state: SchedulerState, complete: ReadonlySet<string>, d
   for (const job of live.values()) {
     if (typeof job.parent !== "string" || job.parent === job.id || !live.has(job.parent)) continue;
     children.set(job.parent, [...(children.get(job.parent) ?? []), job.id]);
-    if (running.has(job.id) && !running.has(job.parent)) problems.push(`The job ${job.id} runs, but its parent ${job.parent} does not run.`);
+    if (running.has(job.id) && !running.has(job.parent) && !groupsOnly) problems.push(`The job ${job.id} runs, but its parent ${job.parent} does not run.`);
   }
   const looped = new Set<string>();
   for (const job of live.values()) {
@@ -343,28 +389,39 @@ function nestingProblems(state: SchedulerState, complete: ReadonlySet<string>, d
     const seen = new Set<string>([job.id]);
     for (let parent = job.parent; typeof parent === "string" && live.has(parent); parent = live.get(parent)?.parent) {
       if (seen.has(parent)) {
-        if (!looped.has(parent)) problems.push(`The parents of the job ${job.id} make a loop.`);
+        if (!looped.has(parent) && !groupsOnly) problems.push(`The parents of the job ${job.id} make a loop.`);
         for (const id of seen) looped.add(id);
         break;
       }
       seen.add(parent);
     }
   }
+  const groups = new Map<string, string[]>();
+  for (const job of live.values()) if (!running.has(job.id) && typeof job.group === "string") groups.set(job.group, [...(groups.get(job.group) ?? []), job.id]);
+  // The waits of the start of one waiting job: the end of each open dependency and the start of the parent.
+  const startWaits = (id: string): string[] => {
+    const job = live.get(id);
+    if (job === undefined) return [];
+    const deps = (Array.isArray(job.deps) ? job.deps : []).filter((dep) => dep !== id && live.has(dep) && !complete.has(dep)).map((dep) => `e:${dep}`);
+    return typeof job.parent === "string" && live.has(job.parent) ? [...deps, `s:${job.parent}`] : deps;
+  };
   const edges = (node: string): string[] => {
+    if (node.startsWith("g:")) return (groups.get(node.slice(2)) ?? []).flatMap(startWaits);
     const id = node.slice(2);
     const job = live.get(id);
     if (job === undefined) return [];
     if (node.startsWith("e:")) return [`s:${id}`, ...(children.get(id) ?? []).map((child) => `e:${child}`)];
     if (running.has(id)) return [];
-    const deps = (Array.isArray(job.deps) ? job.deps : []).filter((dep) => dep !== id && live.has(dep) && !complete.has(dep)).map((dep) => `e:${dep}`);
-    return typeof job.parent === "string" && live.has(job.parent) ? [...deps, `s:${job.parent}`] : deps;
+    return typeof job.group === "string" && groups.has(job.group) ? [`g:${job.group}`] : startWaits(id);
   };
-  const nodes = [...live.keys()].flatMap((id) => [`s:${id}`, `e:${id}`]);
+  const nodes = [...[...live.keys()].flatMap((id) => [`s:${id}`, `e:${id}`]), ...[...groups.keys()].map((group) => `g:${group}`)];
   for (const component of stronglyConnectedComponents(nodes, edges)) {
-    if (component.length < 2) continue;
-    const ids = [...new Set(component.map((node) => node.slice(2)))].sort();
+    if (component.length < 2 || (groupsOnly && !component.some((node) => node.startsWith("g:")))) continue;
+    const ids = [...new Set(component.filter((node) => !node.startsWith("g:")).map((node) => node.slice(2)))].sort();
     if (depCycles.has(ids.join(" ")) || ids.every((id) => looped.has(id))) continue;
-    problems.push(`The jobs ${ids.join(", ")} wait for each other through their parents.`);
+    const cycleGroups = component.filter((node) => node.startsWith("g:")).map((node) => node.slice(2)).sort();
+    if (cycleGroups.length === 0) problems.push(`The jobs ${ids.join(", ")} wait for each other through their parents.`);
+    else problems.push(`${cycleGroups.length === 1 ? "The group" : "The groups"} ${cycleGroups.join(", ")} and ${ids.length === 1 ? "the job" : "the jobs"} ${ids.join(", ")} wait for each other.`);
   }
   return problems;
 }

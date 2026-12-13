@@ -3,7 +3,7 @@
  */
 import { deriveSeed } from "@mark1russell7/rigor-generators";
 import type { Job, RunningJob, SchedulerState } from "./model.ts";
-import { capacityOf, freeOf, roomOf, startFacts, type StartFacts } from "./room.ts";
+import { capacityOf, freeOf, groupStartFacts, rootOf, roomOf, startFacts, type StartFacts } from "./room.ts";
 import { POLICIES } from "./policies.ts";
 import { resolvePolicy, type PickLevel, type PolicyRegistry, type PolicySpec, type PolicyView, type ResolvedPolicy } from "./policy.ts";
 
@@ -75,6 +75,8 @@ export function readyJobs(state: SchedulerState, now: number = Number.POSITIVE_I
 export interface TickRules {
   /** With `false`, a job starts when its needs fit, also when no safe order remains. */
   readonly safeOrder: boolean;
+  /** With `false`, each job of a group starts alone, as a job with no group. The default is `true`. */
+  readonly groups?: boolean | undefined;
 }
 
 /** The rules of each tick of the package. */
@@ -105,10 +107,21 @@ export interface StartGate {
 }
 
 /**
- * This function gives the waiting jobs that a running job waits for. These are the nested jobs of the running trees.
- * Each job that such a job waits for through its dependencies and its parent is in the set too.
+ * This function gives the waiting jobs of each group, in the order of the state. A job of a group that runs is not in the list.
+ * With the rule `groups` off, the result is empty.
  */
-function neededJobs(waiting: readonly Job[], running: ReadonlySet<string>): Set<string> {
+function waitingGroups(waiting: readonly Job[], running: ReadonlySet<string>, rules: TickRules): Map<string, Job[]> {
+  const groups = new Map<string, Job[]>();
+  if (rules.groups === false) return groups;
+  for (const job of waiting) if (typeof job.group === "string" && !running.has(job.id)) groups.set(job.group, [...(groups.get(job.group) ?? []), job]);
+  return groups;
+}
+
+/**
+ * This function gives the waiting jobs that a running job waits for. These are the nested jobs of the running trees.
+ * Each job that such a job waits for through its dependencies, its parent and its group is in the set too.
+ */
+function neededJobs(waiting: readonly Job[], running: ReadonlySet<string>, groups: ReadonlyMap<string, readonly Job[]>): Set<string> {
   const byId = new Map(waiting.map((job) => [job.id, job]));
   const parentOf = (id: string): string | undefined => byId.get(id)?.parent;
   const insideRunning = (job: Job): boolean => {
@@ -129,6 +142,7 @@ function neededJobs(waiting: readonly Job[], running: ReadonlySet<string>): Set<
     if (job === undefined) continue;
     for (const dep of job.deps) if (byId.has(dep)) stack.push(dep);
     if (typeof job.parent === "string" && byId.has(job.parent)) stack.push(job.parent);
+    if (typeof job.group === "string") for (const member of groups.get(job.group) ?? []) stack.push(member.id);
   }
   return needed;
 }
@@ -141,15 +155,42 @@ function neededJobs(waiting: readonly Job[], running: ReadonlySet<string>): Set<
  * - The reservation goes to the job of the top level that waited longest past `afterMs` and cannot start. Its claim
  *   is not above the capacity. No other job of the top level takes the room of its claim. A nested job and a job
  *   that a running job waits for are free of the hold, so the hold keeps a safe order.
+ * - The waiting jobs of a group are one start. A job of a group is a candidate only when each waiting job of the group
+ *   is open and its parent runs. The facts of each job of the group are the facts of the start of the group.
+ *   The sum of the claims of the group must not be above the capacity. Each job of the group starts, or no job starts.
  */
 export function startGate(state: SchedulerState, open: readonly Job[], running: readonly RunningJob[], now: number, rules: TickRules = TICK_RULES): StartGate {
   const room = roomOf(capacityOf(state.resources), running.map((run) => run.job));
   const runningIds = new Set(running.map((run) => run.job.id));
-  const candidates = open.filter((job) => job.parent === undefined || runningIds.has(job.parent));
-  const facts = new Map(candidates.map((job) => [job.id, startFacts(room, job)]));
+  const groups = waitingGroups(state.waiting, runningIds, rules);
+  const openById = new Map(open.map((job) => [job.id, job]));
+  const parentRuns = (job: Job): boolean => job.parent === undefined || runningIds.has(job.parent);
+  // The waiting jobs of the group of a job, as open jobs. The result is undefined for a job alone and for a group that cannot start yet.
+  const membersOf = (job: Job): Job[] | undefined => {
+    const members = typeof job.group === "string" ? groups.get(job.group) : undefined;
+    if (members === undefined || members.length < 2) return undefined;
+    const opened = members.flatMap((member) => {
+      const item = openById.get(member.id);
+      return item === undefined ? [] : [item];
+    });
+    return opened.length === members.length && opened.every(parentRuns) ? opened : undefined;
+  };
+  const grouped = (job: Job): boolean => typeof job.group === "string" && (groups.get(job.group)?.length ?? 0) > 1;
+  const candidates = open.filter((job) => parentRuns(job) && (!grouped(job) || membersOf(job) !== undefined));
+  const facts = new Map<string, StartFacts>();
+  for (const job of candidates) {
+    if (facts.has(job.id)) continue;
+    const members = membersOf(job);
+    if (members === undefined) {
+      facts.set(job.id, startFacts(room, job));
+      continue;
+    }
+    const together = groupStartFacts(room, members);
+    for (const member of members) facts.set(member.id, { ...together, root: rootOf(room, member) });
+  }
   const can = (job: Job): boolean => {
     const fact = facts.get(job.id);
-    return fact !== undefined && fact.short.length === 0 && (fact.safe || !rules.safeOrder);
+    return fact !== undefined && fact.short.length === 0 && (fact.safe || !rules.safeOrder) && (!grouped(job) || fact.over.length === 0);
   };
   const top = (job: Job): boolean => facts.get(job.id)?.root === job.id;
   const rule = state.reservation;
@@ -160,18 +201,21 @@ export function startGate(state: SchedulerState, open: readonly Job[], running: 
       if (reservation === null || job.since < reservation.since) reservation = job;
     }
   }
-  const needed = neededJobs(state.waiting, runningIds);
+  const needed = neededJobs(state.waiting, runningIds, groups);
   const held = new Set<string>();
   const hold = reservation === null ? undefined : facts.get(reservation.id)?.claim;
   if (reservation !== null && hold !== undefined) {
+    const own = grouped(reservation) ? reservation.group : undefined;
     for (const job of candidates) {
-      if (job.id === reservation.id || !top(job) || needed.has(job.id)) continue;
+      if (job.id === reservation.id || (own !== undefined && job.group === own) || !top(job) || needed.has(job.id)) continue;
       const claim = facts.get(job.id)?.claim ?? {};
       const takes = Object.entries(claim).some(([key, amount]) => amount > 0 && (hold[key] ?? 0) > 0 && freeOf(room, key) - amount < (hold[key] ?? 0));
       if (takes) held.add(job.id);
     }
   }
-  const starts = (job: Job): boolean => can(job) && !held.has(job.id);
+  const alone = (job: Job): boolean => can(job) && !held.has(job.id);
+  // A job of a group starts only when each waiting job of the group can start.
+  const starts = (job: Job): boolean => (membersOf(job) ?? [job]).every(alone);
   return { ready: candidates.filter(starts), blocked: candidates.filter((job) => !starts(job)), reservation, facts, held, needed };
 }
 
@@ -207,9 +251,14 @@ export function tickWith(state: SchedulerState, policy: ResolvedPolicy, now: num
     if (job === undefined || !ready.some((item) => item.id === choice.job)) {
       throw new RangeError(`The policy ${policy.definition.kind} chose the job ${String(choice.job)}, which cannot start now.`);
     }
-    running = [...running, { job, start: now }];
-    open = open.filter((item) => item.id !== job.id);
-    picks.push({ tick: state.ticks, at: now, job: job.id, queue: job.queue, levels: choice.levels ?? [] });
+    // The choice of one job of a group starts each ready job of the group: the chosen job first, then the others in the order of the state.
+    const group = rules.groups === false ? undefined : job.group;
+    const members = group === undefined ? [job] : [job, ...ready.filter((item) => item.group === group && item.id !== job.id).map((item) => originals.get(item.id) ?? item)];
+    if (picks.length + members.length > limit) break;
+    running = [...running, ...members.map((member) => ({ job: member, start: now }))];
+    const ids = new Set(members.map((member) => member.id));
+    open = open.filter((item) => !ids.has(item.id));
+    for (const member of members) picks.push({ tick: state.ticks, at: now, job: member.id, queue: member.queue, levels: choice.levels ?? [] });
   }
   const started = new Set(picks.map((pick) => pick.job));
   return { picks, state: { ...state, waiting: state.waiting.filter((job) => !started.has(job.id)), running, ticks: state.ticks + 1 } };
@@ -224,6 +273,8 @@ export function tickWith(state: SchedulerState, policy: ResolvedPolicy, now: num
  * - A safe order of the running trees must remain after the start (the rule of the banker). Thus the jobs do not deadlock.
  * - With a reservation rule, a large job that waited too long holds the room of its claim from the other jobs of the top level.
  * - Thus a job does not start when it takes a resource above its capacity.
+ * - The waiting jobs of a group start in the same tick, or none of them starts. The policy picks a group by one of its jobs.
+ *   Each started job of the group is one pick with the levels of the choice.
  * - The function is pure: it reads no clock, it does no I/O and it does not change its inputs.
  * - The same state, policy and time give the same picks. A policy that draws gets its seed from the state.
  * - The function does not check the state. Check a new state with `stateProblems`.
