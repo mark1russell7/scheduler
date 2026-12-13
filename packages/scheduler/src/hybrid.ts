@@ -185,7 +185,7 @@ function paramsText(params: Readonly<Record<string, unknown>> | undefined): stri
 
 /**
  * This function gives a short text of a term, for example `sequence(fair-share, earliest-deadline)`.
- * A config gives its kind and the params that it sets. The resolved policy of a term has this text as its kind.
+ * A config gives its kind and the params that it sets. The resolved policy of a term has the text of its canonical form as its kind.
  */
 export function termText(term: PolicyTerm): string {
   if ("config" in term) {
@@ -237,9 +237,12 @@ function sequenceOf(outer: Pick, inner: Pick): Pick {
     if (queue === undefined) return first;
     const needed = new Set(view.needed ?? []);
     const inside = (job: Job): boolean => job.queue === queue || needed.has(job.id);
-    const second = inner({ ...view, ready: view.ready.filter(inside), blocked: view.blocked?.filter(inside) });
+    const ready = view.ready.filter(inside);
+    const second = inner({ ...view, ready, blocked: view.blocked?.filter(inside) });
     if (second === null) return null;
-    return { job: second.job, levels: first.levels ?? second.levels };
+    // The levels of the first pick lead to its queue. A needed job of another queue keeps the levels of the second pick.
+    const same = ready.find((job) => job.id === second.job)?.queue === queue;
+    return { job: second.job, levels: same ? (first.levels ?? second.levels) : second.levels };
   };
 }
 
@@ -319,7 +322,7 @@ export function resolveTerm(term: PolicyTerm, registry: PolicyRegistry = POLICIE
   const form = canonicalTerm(term, POLICY_COMBINATORS, policySpace(registry));
   if ("config" in form) return resolvePolicy(policyOf(form.config), registry);
   const pick = compile(form, registry);
-  return { definition: { kind: termText(term), params: [], next: (view) => pick(view) }, params: {} };
+  return { definition: { kind: termText(form), params: [], next: (view) => pick(view) }, params: {} };
 }
 
 /**

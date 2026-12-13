@@ -127,7 +127,7 @@ describe("the terms of the hybrid policies (R5)", () => {
     expect(termText(sequence(leaf("fair-share"), EDF))).toBe("sequence(fair-share, earliest-deadline)");
     expect(termText(portfolio("oldest", SJF, EDF))).toBe("portfolio[oldest](shortest-job, earliest-deadline)");
     expect(termText(dispatch("ready", [2], FIFO, leaf("multiqueue", { agingMs: 0 })))).toBe("dispatch[ready: 2](fifo, multiqueue{agingMs=0})");
-    expect(resolveTerm(fallback(leaf("backfill"), SJF)).definition.kind).toBe("fallback(backfill, shortest-job)");
+    expect(resolveTerm(fallback(leaf("backfill"), SJF)).definition.kind).toBe("fallback(backfill{estimate=median, unitMs=1}, shortest-job{estimate=median})");
   });
 });
 
@@ -224,6 +224,26 @@ describe("the meaning of each combinator in a pick (R5)", () => {
       expect(jobOf(choose(hybrid, view))).toBe(jobOf(choose(inner, { ...view, ready, blocked })));
     }
     expect(narrowed).toBeGreaterThan(0);
+  });
+
+  it("keeps the levels of the first pick of a sequence only for a job of its queue", () => {
+    const base = views.find((view) => view.ready.length > 0);
+    const model = base?.ready[0];
+    if (base === undefined || model === undefined) throw new Error("The seeded set has no view with a ready job.");
+    const a1: Job = { ...model, id: "a1", queue: "a", deps: [], parent: undefined };
+    const b1: Job = { ...model, id: "b1", queue: "b", deps: [], parent: undefined };
+    const top = { queue: "a", target: 1, load: 0, aging: 0 };
+    const outer: PolicyDefinition = { kind: "outer", params: [], next: () => ({ job: "a1", levels: [top] }) };
+    const inner: PolicyDefinition = { kind: "inner", params: [], next: (view) => ({ job: (view.ready.find((job) => job.id === "b1") ?? view.ready[0] ?? a1).id }) };
+    const hybrid = resolveTerm(sequence(leaf("outer"), leaf("inner")), policyRegistry([...POLICIES.values(), outer, inner]));
+    expect(choose(hybrid, { ...base, ready: [a1, b1], blocked: [], needed: ["b1"] })).toEqual({ job: "b1", levels: undefined });
+    expect(choose(hybrid, { ...base, ready: [a1, b1], blocked: [], needed: [] })).toEqual({ job: "a1", levels: [top] });
+  });
+
+  it("gives the text of the canonical form as the kind, so the order of the arguments of a portfolio does not change it", () => {
+    const one = resolveTerm(portfolio("oldest", FIFO, SJF, EDF)).definition.kind;
+    expect(resolveTerm(portfolio("oldest", EDF, FIFO, SJF)).definition.kind).toBe(one);
+    expect(resolveTerm(portfolio("oldest", SJF, EDF, FIFO)).definition.kind).toBe(one);
   });
 
   it("gives the proposal of the oldest job in a portfolio by the oldest wait, and the first proposal on a tie", () => {
