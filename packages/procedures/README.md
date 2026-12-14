@@ -1,0 +1,69 @@
+# @procedures/scheduler
+
+The engine of [`@mark1russell7/scheduler`](https://github.com/mark1russell7/scheduler/tree/main/packages/scheduler) as procedures of `@procedures/client`. One typed call operates in process, over HTTP, over WebSocket, from a CLI and as an MCP tool.
+
+Each procedure uses the plain function of the engine, and the engine stays pure. Thus the same input gives the same output. The procedures declare no effect.
+
+The package is not on npm at this time. In this repository, use it with `workspace:*`.
+
+## The procedures
+
+| Procedure | Input | Output |
+| --- | --- | --- |
+| `scheduler.tick` | `state`, `policy`, `now` | The picks of one tick and the next state: the value of `tick`. |
+| `scheduler.replay` | `state`, `policy`, `events` | The pick history of the events and the last state: the value of `replay`. |
+| `scheduler.explain` | `state`, `now` and an optional `policy` | The reason of each wait, the graph of the waits and its cycles: the value of `explain`. |
+| `scheduler.forward` | `state`, `policy`, `start`, `horizonMs` and the options of `ForwardInput` | The planned start and end of each job: the value of `forwardRun`. |
+
+Each time is in milliseconds and comes from the input, because the engine has no clock.
+
+## Example
+
+```ts
+import { emptyState, type SchedulerState, type TickResult } from "@mark1russell7/scheduler";
+import { Client, createRegistry, LocalTransport } from "@procedures/client";
+import { schedulerModule } from "@procedures/scheduler";
+
+const tree = { queues: [{ id: "build", share: 2 }, { id: "docs", share: 1 }], spill: null };
+const job = { queue: "build", size: 1, needs: { workers: 1 }, deps: [], priority: 1, affinity: null, since: 0 };
+const state: SchedulerState = { ...emptyState(tree, [{ id: "workers", capacity: 1 }]), waiting: [{ ...job, id: "b1" }, { ...job, id: "b2" }] };
+
+const client = new Client({ transport: new LocalTransport({ registry: createRegistry(schedulerModule) }) });
+const result = await client.call<unknown, TickResult>({ service: "scheduler", operation: "tick" }, { state, policy: { kind: "multiqueue" }, now: 0 });
+// result.picks has one pick: the job b1
+```
+
+The import of the package registers nothing. The import of `@procedures/scheduler/register` adds the procedures to the global registry.
+
+## Errors
+
+A bad input gives an `InvocationError` with the code `VALIDATION_ERROR`:
+
+- The schema refuses an input with a bad shape before the engine runs. Such a call has no signal of this package.
+- The engine refuses a bad value, for example a policy that it does not know. The error has the message of the engine.
+
+## Telemetry
+
+Each call that reaches the engine gives these signals. The scope of each one is `@procedures/scheduler`:
+
+| Signal | Name | Content |
+| --- | --- | --- |
+| Span | `scheduler.tick engine` | It is a child of the span of the call. It has the counts of the jobs, the events and the picks. |
+| Counter | `scheduler.calls` | The rate of the calls. A failed call has the attribute `error.type`, so the counter also gives the errors. |
+| Histogram | `scheduler.call.duration` | The time of the engine, in seconds. |
+| Log record | `scheduler.tick is complete` | The level is INFO, or ERROR with the error record for a failed call. |
+
+The metrics have two attributes: `scheduler.procedure` and `error.type`. A good call writes no text of its input. The signals of a failed call have the message of the engine, and that message can name a job or a queue.
+
+The package registers no provider. A host starts OpenTelemetry, for example with `@mark1russell7/otel-ts/node`. With no provider, the signals do nothing.
+
+## What the tests prove
+
+- Each procedure gives the value of the plain function, on examples and on 100 seeded states with 8 policies and 6 laws of sizes.
+- Each call gives one span, one point of each metric and one log record, in the trace of the caller. Without the span, the test fails.
+- The propagation gate passes for a call of each procedure over a message port. The copy of the gate that loses the context fails.
+
+## Limits
+
+- A call takes the policies of the package. A policy of a host, for example a hybrid policy, needs a registry of functions, and JSON cannot hold a function.
+- A call does not use `stateProblems`, because `explain` also answers for a state with a cycle of waits. A host checks a state from a source that it does not trust.
