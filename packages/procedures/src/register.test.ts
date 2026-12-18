@@ -12,5 +12,5 @@ it("registers the procedures only with the import of register", async () => {
   await import("./index.ts");
   expect(registered()).toEqual([]);
   await import("./register.ts");
-  expect(registered()).toEqual(["scheduler.explain", "scheduler.forward", "scheduler.replay", "scheduler.tick"]);
+  expect(registered()).toEqual(["scheduler.compare", "scheduler.explain", "scheduler.forward", "scheduler.picks", "scheduler.plan", "scheduler.replay", "scheduler.tick"]);
 });

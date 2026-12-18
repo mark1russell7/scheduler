@@ -6,6 +6,7 @@
 
 ## . (build/index.d.ts): names
 
+type CompareInput: build/index.d.ts#CompareInput
 type ExplainInput: build/index.d.ts#ExplainInput
 PROCEDURE_ATTRIBUTE: build/index.d.ts#PROCEDURE_ATTRIBUTE
 type ReplayInput: build/index.d.ts#ReplayInput
@@ -13,9 +14,12 @@ SCHEDULER_METRICS: build/index.d.ts#SCHEDULER_METRICS
 SCHEDULER_SCOPE: build/index.d.ts#SCHEDULER_SCOPE
 type TickInput: build/index.d.ts#TickInput
 registerSchedulerProcedures: build/module.d.ts#registerSchedulerProcedures
+schedulerCompare: build/index.d.ts#schedulerCompare
 schedulerExplain: build/index.d.ts#schedulerExplain
 schedulerForward: build/index.d.ts#schedulerForward
 schedulerModule: build/module.d.ts#schedulerModule
+schedulerPicks: build/index.d.ts#schedulerPicks
+schedulerPlan: build/index.d.ts#schedulerPlan
 schedulerProcedures: build/index.d.ts#schedulerProcedures
 schedulerReplay: build/index.d.ts#schedulerReplay
 schedulerTick: build/index.d.ts#schedulerTick
@@ -32,6 +36,12 @@ registerSchedulerProcedures: build/module.d.ts#registerSchedulerProcedures
 schedulerModule: build/module.d.ts#schedulerModule
 
 ## Declarations
+
+### build/index.d.ts#CompareInput
+interface CompareInput {
+  readonly base: Plan;
+  readonly other: Plan;
+}
 
 ### build/index.d.ts#ExplainInput
 interface ExplainInput {
@@ -66,11 +76,20 @@ interface TickInput {
   readonly now: number;
 }
 
+### build/index.d.ts#schedulerCompare
+export declare const schedulerCompare: AnyProcedure;
+
 ### build/index.d.ts#schedulerExplain
 export declare const schedulerExplain: AnyProcedure;
 
 ### build/index.d.ts#schedulerForward
 export declare const schedulerForward: AnyProcedure;
+
+### build/index.d.ts#schedulerPicks
+export declare const schedulerPicks: AnyProcedure;
+
+### build/index.d.ts#schedulerPlan
+export declare const schedulerPlan: AnyProcedure;
 
 ### build/index.d.ts#schedulerProcedures
 export declare const schedulerProcedures: readonly AnyProcedure[];

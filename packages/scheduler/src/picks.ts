@@ -250,11 +250,24 @@ function changeKind(base: PlanSlot | null, other: PlanSlot | null): PlanChangeKi
   return other.end === base.end ? "same" : "end";
 }
 
+/** This function refuses a plan that has a job two times, because the comparison gives one change for each job. */
+function checkJobs(plan: Plan, name: string): void {
+  const seen = new Set<string>();
+  for (const pick of plan.picks) {
+    if (seen.has(pick.job)) throw new RangeError(`The ${name} plan has the job ${pick.job} two times.`);
+    seen.add(pick.job);
+  }
+}
+
 /**
  * This function compares two plans job by job, for a what-if view: the base plan and a plan with another policy or state.
  * It is pure, and it does not read the records of the passed jobs.
+ *
+ * @throws RangeError when a plan has a job two times
  */
 export function comparePlans(base: Plan, other: Plan): PlanComparison {
+  checkJobs(base, "base");
+  checkJobs(other, "other");
   const otherSlots = new Map(other.picks.map((pick) => [pick.job, slotOf(pick)]));
   const baseJobs = new Set(base.picks.map((pick) => pick.job));
   const change = (job: string, from: PlanSlot | null, to: PlanSlot | null): PlanChange => ({

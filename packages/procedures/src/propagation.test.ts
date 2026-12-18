@@ -75,7 +75,7 @@ describe("the propagation of the context", () => {
       readValue: (key) => contextValue(key),
     });
     expect(report.ok, formatPropagationReport(report)).toBe(true);
-    expect(report.lines.map((line) => line.verdict)).toEqual(["pass", "pass", "pass", "pass", "pass"]);
+    expect(report.lines.map((line) => line.verdict)).toEqual(Array.from({ length: CASES.length + 1 }, () => "pass"));
   });
 
   it.each(CASES)("takes the id and the trace of the client into the signals of the engine: scheduler.$name", async ({ name, input }) => {

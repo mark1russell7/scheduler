@@ -10,12 +10,20 @@ import type {
   ForwardRun,
   Job,
   JobPick,
+  PassReason,
   PickLevel,
+  PickRecord,
+  Plan,
+  PlanComparison,
+  PlanInput,
+  PlannedPick,
+  PlanSlot,
   PolicySpec,
   Queue,
   ReservationRule,
   SchedulerEvent,
   SchedulerState,
+  RecordedTick,
   TickResult,
 } from "@mark1russell7/scheduler";
 import * as z from "zod";
@@ -37,6 +45,14 @@ export interface ReplayInput {
   readonly events: readonly SchedulerEvent[];
 }
 
+/** The input of `scheduler.compare`. */
+export interface CompareInput {
+  /** The base plan. */
+  readonly base: Plan;
+  /** The plan to compare with the base plan, for example the plan of another policy. */
+  readonly other: Plan;
+}
+
 /** The input of `scheduler.explain`. */
 export interface ExplainInput {
   readonly state: SchedulerState;
@@ -48,6 +64,7 @@ export interface ExplainInput {
 
 const amounts = z.record(z.string(), z.number());
 const param = z.union([z.number(), z.tuple([z.number(), z.number()])]);
+const policyParams = z.record(z.string(), z.union([z.number(), z.string(), z.boolean()]));
 
 const law: z.ZodType<Exclude<Job["size"], number>> = z.lazy(() =>
   z.discriminatedUnion("family", [
@@ -102,7 +119,7 @@ export const stateSchema: z.ZodType<SchedulerState> = z.looseObject({
 /** The schema of a policy: its kind and the values of its params. */
 export const policySchema: z.ZodType<PolicySpec> = z.looseObject({
   kind: z.string().describe("The kind of the policy, for example multiqueue"),
-  params: z.record(z.string(), z.union([z.number(), z.string(), z.boolean()])).optional(),
+  params: policyParams.optional(),
 });
 
 /** The schema of one event of a replay. */
@@ -136,8 +153,8 @@ export const explainInputSchema: z.ZodType<ExplainInput> = z.strictObject({
   policy: policySchema.optional().describe("With a policy, the query gives the starts of a tick"),
 });
 
-/** The schema of the input of `scheduler.forward`. */
-export const forwardInputSchema: z.ZodType<ForwardInput> = z.strictObject({
+/** The fields of the input of a forward run. */
+const forwardShape = {
   state: stateSchema,
   policy: policySchema,
   start: z.number().describe("The time of the first tick, in milliseconds"),
@@ -150,6 +167,15 @@ export const forwardInputSchema: z.ZodType<ForwardInput> = z.strictObject({
   lanes: z.looseObject({ resource: z.string(), lanes: z.array(z.looseObject({ id: z.string(), warm: z.string().nullable().optional() })) }).optional(),
   ends: amounts.optional().describe("The planned end of each job that runs at the start"),
   outside: amounts.optional().describe("The planned end of each dependency outside the state"),
+};
+
+/** The schema of the input of `scheduler.forward`. */
+export const forwardInputSchema: z.ZodType<ForwardInput> = z.strictObject(forwardShape);
+
+/** The schema of the input of `scheduler.plan`: the input of a forward run, with an optional horizon. */
+export const planInputSchema: z.ZodType<PlanInput> = z.strictObject({
+  ...forwardShape,
+  horizonMs: z.number().optional().describe("The length of the plan, in milliseconds. The default is one hour"),
 });
 
 const level: z.ZodType<PickLevel> = z.looseObject({ queue: z.string(), target: z.number(), load: z.number(), aging: z.number() });
@@ -159,16 +185,23 @@ const pick: z.ZodType<JobPick> = z.looseObject({ tick: z.number(), at: z.number(
 /** The schema of the output of `scheduler.tick` and `scheduler.replay`. */
 export const tickOutputSchema: z.ZodType<TickResult> = z.looseObject({ picks: z.array(pick), state: stateSchema });
 
-const reason: z.ZodType<Explanation["waits"][number]["reasons"][number]> = z.discriminatedUnion("kind", [
-  z.looseObject({ kind: z.literal("dependency"), job: z.string() }),
-  z.looseObject({ kind: z.literal("parent"), job: z.string() }),
+/** The reasons that a pick can pass a job. They are also reasons of the explain query. */
+const passReasons = [
   z.looseObject({ kind: z.literal("capacity"), resource: z.string(), claim: z.number(), capacity: z.number() }),
   z.looseObject({ kind: z.literal("room"), resource: z.string(), amount: z.number(), free: z.number() }),
   z.looseObject({ kind: z.literal("safe-order") }),
   z.looseObject({ kind: z.literal("reservation"), job: z.string() }),
   z.looseObject({ kind: z.literal("group"), group: z.string(), jobs: z.array(z.string()) }),
   z.looseObject({ kind: z.literal("policy") }),
+] as const;
+
+const reason: z.ZodType<Explanation["waits"][number]["reasons"][number]> = z.discriminatedUnion("kind", [
+  z.looseObject({ kind: z.literal("dependency"), job: z.string() }),
+  z.looseObject({ kind: z.literal("parent"), job: z.string() }),
+  ...passReasons,
 ]);
+
+const passReason: z.ZodType<PassReason> = z.discriminatedUnion("kind", [...passReasons]);
 
 /** The schema of the output of `scheduler.explain`. */
 export const explainOutputSchema: z.ZodType<Explanation> = z.looseObject({
@@ -183,22 +216,57 @@ export const explainOutputSchema: z.ZodType<Explanation> = z.looseObject({
   stuck: z.array(z.string()),
 });
 
+const unplanned = z.looseObject({
+  job: z.string(),
+  reason: z.discriminatedUnion("kind", [
+    z.looseObject({ kind: z.literal("outside"), jobs: z.array(z.string()) }),
+    z.looseObject({ kind: z.literal("late"), jobs: z.array(z.string()) }),
+    z.looseObject({ kind: z.literal("horizon") }),
+  ]),
+});
+
 /** The schema of the output of `scheduler.forward`. */
 export const forwardOutputSchema: z.ZodType<ForwardRun> = z.looseObject({
   picks: z.array(
     z.looseObject({ rank: z.number(), job: z.string(), queue: z.string(), lane: z.string().nullable(), start: z.number(), end: z.number(), levels: z.array(level) }),
   ),
   ends: amounts,
-  unplanned: z.array(
-    z.looseObject({
-      job: z.string(),
-      reason: z.discriminatedUnion("kind", [
-        z.looseObject({ kind: z.literal("outside"), jobs: z.array(z.string()) }),
-        z.looseObject({ kind: z.literal("late"), jobs: z.array(z.string()) }),
-        z.looseObject({ kind: z.literal("horizon") }),
-      ]),
-    }),
-  ),
+  unplanned: z.array(unplanned),
   horizonEnd: z.number(),
   state: stateSchema,
+});
+
+const recordFields = {
+  tick: z.number(),
+  at: z.number(),
+  job: z.string(),
+  queue: z.string(),
+  worker: z.string().nullable(),
+  rule: z.looseObject({ policy: z.string(), params: policyParams, levels: z.array(level), chosen: z.string(), choices: z.number() }),
+  passed: z.array(z.looseObject({ job: z.string(), queue: z.string(), since: z.number(), reasons: z.array(passReason) })),
+};
+
+const pickRecord: z.ZodType<PickRecord> = z.looseObject(recordFields);
+
+/** The schema of the output of `scheduler.picks`: the output of `scheduler.tick` with the record of each pick. */
+export const picksOutputSchema: z.ZodType<RecordedTick> = z.looseObject({ picks: z.array(pick), state: stateSchema, records: z.array(pickRecord) });
+
+const plannedPick: z.ZodType<PlannedPick> = z.looseObject({ ...recordFields, rank: z.number(), end: z.number() });
+
+/** The schema of a plan: the output of `scheduler.plan`, and each plan of the input of `scheduler.compare`. */
+export const planSchema: z.ZodType<Plan> = z.looseObject({ start: z.number(), horizonEnd: z.number(), picks: z.array(plannedPick), unplanned: z.array(unplanned) });
+
+/** The schema of the input of `scheduler.compare`. */
+export const compareInputSchema: z.ZodType<CompareInput> = z.strictObject({
+  base: planSchema.describe("The base plan"),
+  other: planSchema.describe("The plan to compare with the base plan"),
+});
+
+const slot: z.ZodType<PlanSlot> = z.looseObject({ rank: z.number(), worker: z.string().nullable(), start: z.number(), end: z.number() });
+const changeKind = z.enum(["same", "earlier", "later", "worker", "end", "added", "dropped"]);
+
+/** The schema of the output of `scheduler.compare`. */
+export const compareOutputSchema: z.ZodType<PlanComparison> = z.looseObject({
+  changes: z.array(z.looseObject({ job: z.string(), kind: changeKind, base: slot.nullable(), other: slot.nullable(), shiftMs: z.number().nullable() })),
+  counts: z.record(changeKind, z.number()),
 });

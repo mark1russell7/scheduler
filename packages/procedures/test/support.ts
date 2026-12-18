@@ -1,6 +1,21 @@
 /** The shared data of the tests: one small scheduler with a wait, and one call for each procedure. The data are synthetic. */
-import { emptyState, explain, forwardRun, replay, tick, type ForwardInput, type Job, type PolicySpec, type SchedulerEvent, type SchedulerState } from "@mark1russell7/scheduler";
-import type { ExplainInput, ReplayInput, TickInput } from "../src/index.ts";
+import {
+  comparePlans,
+  emptyState,
+  explain,
+  forwardRun,
+  planPicks,
+  recordTick,
+  replay,
+  tick,
+  type ForwardInput,
+  type Job,
+  type PlanInput,
+  type PolicySpec,
+  type SchedulerEvent,
+  type SchedulerState,
+} from "@mark1russell7/scheduler";
+import type { CompareInput, ExplainInput, ReplayInput, TickInput } from "../src/index.ts";
 
 /** A text of the input. The signals of a good call do not hold it. */
 export const PRIVATE_TEXT = "synthetic-private-text";
@@ -37,10 +52,14 @@ const tickInput: TickInput = { state, policy, now: 0 };
 const replayInput: ReplayInput = { state: empty, policy, events };
 const explainInput: ExplainInput = { state, policy, now: 0 };
 const forwardInput: ForwardInput = { state, policy, start: 0, horizonMs: 100, unitMs: 10, lanes: { resource: "workers", lanes: [{ id: "w1" }, { id: "w2" }] } };
+const planInput: PlanInput = { ...forwardInput, horizonMs: undefined };
+const fifoPlan = planPicks({ ...planInput, policy: { kind: "fifo" } });
+const plan = planPicks(planInput);
+const compareInput: CompareInput = { base: plan, other: fifoPlan };
 
 /** One procedure with a good input, the value of the plain function, an input that the engine refuses, and the counts of the good call. */
 export interface Case {
-  readonly name: "tick" | "replay" | "explain" | "forward";
+  readonly name: "tick" | "replay" | "explain" | "forward" | "picks" | "plan" | "compare";
   readonly input: object;
   readonly expected: () => unknown;
   readonly refused: object;
@@ -78,5 +97,26 @@ export const CASES: readonly Case[] = [
     expected: () => forwardRun(forwardInput),
     refused: { ...forwardInput, horizonMs: -1 },
     counts: { "scheduler.jobs.waiting": 4, "scheduler.jobs.running": 0, "scheduler.picks": 4, "scheduler.jobs.unplanned": 0 },
+  },
+  {
+    name: "picks",
+    input: tickInput,
+    expected: () => recordTick(state, policy, 0),
+    refused: { ...tickInput, policy: unknownPolicy },
+    counts: { "scheduler.jobs.waiting": 4, "scheduler.jobs.running": 0, "scheduler.picks": 2, "scheduler.jobs.passed": 1 },
+  },
+  {
+    name: "plan",
+    input: planInput,
+    expected: () => planPicks(planInput),
+    refused: { ...planInput, horizonMs: -1 },
+    counts: { "scheduler.jobs.waiting": 4, "scheduler.jobs.running": 0, "scheduler.picks": 4, "scheduler.jobs.passed": 1, "scheduler.jobs.unplanned": 0 },
+  },
+  {
+    name: "compare",
+    input: compareInput,
+    expected: () => comparePlans(plan, fifoPlan),
+    refused: { base: { ...plan, picks: [...plan.picks, ...plan.picks] }, other: fifoPlan },
+    counts: { "scheduler.picks.base": 4, "scheduler.picks.other": 4, "scheduler.changes": 3 },
   },
 ];

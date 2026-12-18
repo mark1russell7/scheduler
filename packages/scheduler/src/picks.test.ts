@@ -181,6 +181,12 @@ describe("comparePlans", () => {
     expect(result.changes[1]?.other).toEqual({ rank: 2, worker: "L2", start: T + 5, end: T + 15 });
   });
 
+  it("refuses a plan that has a job two times", () => {
+    const twice = plan([planned("x", 1, "L1", T, T + 5), planned("x", 2, "L2", T + 5, T + 9)]);
+    expect(() => comparePlans(twice, plan([]))).toThrow(new RangeError("The base plan has the job x two times."));
+    expect(() => comparePlans(plan([]), twice)).toThrow(new RangeError("The other plan has the job x two times."));
+  });
+
   it("gives no change for one plan, and the opposite change when the plans swap, on seeded plans of two policies", () => {
     fc.assert(
       fc.property(fc.integer({ min: 0, max: 119 }), fc.constantFrom<PolicySpec>({ kind: "fifo" }, { kind: "strict-priority" }, { kind: "lottery" }), (index, policy) => {

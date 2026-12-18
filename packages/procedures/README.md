@@ -14,6 +14,9 @@ The package is not on npm at this time. In this repository, use it with `workspa
 | `scheduler.replay` | `state`, `policy`, `events` | The pick history of the events and the last state: the value of `replay`. |
 | `scheduler.explain` | `state`, `now` and an optional `policy` | The reason of each wait, the graph of the waits and its cycles: the value of `explain`. |
 | `scheduler.forward` | `state`, `policy`, `start`, `horizonMs` and the options of `ForwardInput` | The planned start and end of each job: the value of `forwardRun`. |
+| `scheduler.picks` | `state`, `policy`, `now` | The picks and the state of a tick, and the record of each pick: the value of `recordTick`. |
+| `scheduler.plan` | The input of `scheduler.forward`, with an optional `horizonMs` | The plan of the next hour as pick records: the value of `planPicks`. |
+| `scheduler.compare` | `base`, `other`: two plans | The change of each job between the two plans: the value of `comparePlans`. |
 
 Each time is in milliseconds and comes from the input, because the engine has no clock.
 
@@ -48,12 +51,12 @@ Each call that reaches the engine gives these signals. The scope of each one is 
 
 | Signal | Name | Content |
 | --- | --- | --- |
-| Span | `scheduler.tick engine` | It is a child of the span of the call. It has the counts of the jobs, the events and the picks. |
+| Span | `scheduler.tick engine` | It is a child of the span of the call. It has the counts of the jobs, the events, the picks, the passed jobs and the changes. |
 | Counter | `scheduler.calls` | The rate of the calls. A failed call has the attribute `error.type`, so the counter also gives the errors. |
 | Histogram | `scheduler.call.duration` | The time of the engine, in seconds. |
 | Log record | `scheduler.tick is complete` | The level is INFO, or ERROR with the error record for a failed call. |
 
-The metrics have two attributes: `scheduler.procedure` and `error.type`. A good call writes no text of its input. The signals of a failed call have the message of the engine, and that message can name a job or a queue.
+The metrics have two attributes: `scheduler.procedure` and `error.type`. A good call writes no text of its input. The counts of a pick record and a plan are numbers only. The signals of a failed call have the message of the engine, and that message can name a job or a queue.
 
 The package registers no provider. A host starts OpenTelemetry, for example with `@mark1russell7/otel-ts/node`. With no provider, the signals do nothing.
 

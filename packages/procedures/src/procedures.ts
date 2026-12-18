@@ -1,19 +1,43 @@
 /**
- * The procedures of the scheduler engine: `scheduler.tick`, `scheduler.replay`, `scheduler.explain` and `scheduler.forward`.
+ * The procedures of the scheduler engine: `scheduler.tick`, `scheduler.replay`, `scheduler.explain`, `scheduler.forward`,
+ * `scheduler.picks`, `scheduler.plan` and `scheduler.compare`.
  *
  * Each procedure uses the plain function of `@mark1russell7/scheduler` with the policies of that package. The engine stays pure:
  * a procedure has no effect, and the time comes from the input. The telemetry is in the wrapper only.
  */
-import { explain, forwardRun, replay, tick, type Explanation, type ForwardInput, type ForwardRun, type SchedulerState, type TickResult } from "@mark1russell7/scheduler";
+import {
+  comparePlans,
+  explain,
+  forwardRun,
+  planPicks,
+  recordTick,
+  replay,
+  tick,
+  type Explanation,
+  type ForwardInput,
+  type ForwardRun,
+  type Plan,
+  type PlanComparison,
+  type PlanInput,
+  type RecordedTick,
+  type SchedulerState,
+  type TickResult,
+} from "@mark1russell7/scheduler";
 import { createProcedure, PURE_EFFECTS, type AnyProcedure } from "@procedures/client/browser";
 import {
+  compareInputSchema,
+  compareOutputSchema,
   explainInputSchema,
   explainOutputSchema,
   forwardInputSchema,
   forwardOutputSchema,
+  picksOutputSchema,
+  planInputSchema,
+  planSchema,
   replayInputSchema,
   tickInputSchema,
   tickOutputSchema,
+  type CompareInput,
   type ExplainInput,
   type ReplayInput,
   type TickInput,
@@ -97,5 +121,79 @@ export const schedulerForward: AnyProcedure = createProcedure()
   )
   .build();
 
+/** This function gives the count of the passed jobs of all records. */
+function passedCount(records: RecordedTick["records"]): number {
+  return records.reduce((sum, record) => sum + record.passed.length, 0);
+}
+
+/** The procedure `scheduler.picks`: the picks of one tick, the next state and the record of each pick. */
+export const schedulerPicks: AnyProcedure = createProcedure()
+  .path(["scheduler", "picks"])
+  .input(tickInputSchema)
+  .output(picksOutputSchema)
+  .meta({ description: "Give the picks of one tick, and for each pick the rule that chose it and the jobs that it passed", output: "json", effects: PURE_EFFECTS })
+  .handler(
+    async (input: TickInput): Promise<RecordedTick> =>
+      observed(
+        {
+          path: ["scheduler", "picks"],
+          input: stateCounts(input.state),
+          output: (result: RecordedTick) => ({ "scheduler.picks": result.picks.length, "scheduler.jobs.passed": passedCount(result.records) }),
+        },
+        () => recordTick(input.state, input.policy, input.now),
+      ),
+  )
+  .build();
+
+/** The procedure `scheduler.plan`: the plan of a policy to a horizon as pick records. */
+export const schedulerPlan: AnyProcedure = createProcedure()
+  .path(["scheduler", "plan"])
+  .input(planInputSchema)
+  .output(planSchema)
+  .meta({ description: "Give the plan of the next hour as pick records, with the worker, the start and the end of each pick", output: "json", effects: PURE_EFFECTS })
+  .handler(
+    async (input: PlanInput): Promise<Plan> =>
+      observed(
+        {
+          path: ["scheduler", "plan"],
+          input: stateCounts(input.state),
+          output: (result: Plan) => ({
+            "scheduler.picks": result.picks.length,
+            "scheduler.jobs.passed": passedCount(result.picks),
+            "scheduler.jobs.unplanned": result.unplanned.length,
+          }),
+        },
+        () => planPicks(input),
+      ),
+  )
+  .build();
+
+/** The procedure `scheduler.compare`: the change of each job between two plans. */
+export const schedulerCompare: AnyProcedure = createProcedure()
+  .path(["scheduler", "compare"])
+  .input(compareInputSchema)
+  .output(compareOutputSchema)
+  .meta({ description: "Compare two plans, and give the change of each job: earlier, later, on another worker, added or dropped", output: "json", effects: PURE_EFFECTS })
+  .handler(
+    async (input: CompareInput): Promise<PlanComparison> =>
+      observed(
+        {
+          path: ["scheduler", "compare"],
+          input: { "scheduler.picks.base": input.base.picks.length, "scheduler.picks.other": input.other.picks.length },
+          output: (result: PlanComparison) => ({ "scheduler.changes": result.changes.length - result.counts.same }),
+        },
+        () => comparePlans(input.base, input.other),
+      ),
+  )
+  .build();
+
 /** The procedures of the package. */
-export const schedulerProcedures: readonly AnyProcedure[] = [schedulerTick, schedulerReplay, schedulerExplain, schedulerForward];
+export const schedulerProcedures: readonly AnyProcedure[] = [
+  schedulerTick,
+  schedulerReplay,
+  schedulerExplain,
+  schedulerForward,
+  schedulerPicks,
+  schedulerPlan,
+  schedulerCompare,
+];
