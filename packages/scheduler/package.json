@@ -31,6 +31,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./multiqueue": "./src/multiqueue/index.ts",
+    "./simulate": "./src/simulate/index.ts",
     "./package.json": "./package.json"
   },
   "files": [
@@ -54,6 +55,10 @@
         "types": "./build/multiqueue/index.d.ts",
         "default": "./build/multiqueue/index.js"
       },
+      "./simulate": {
+        "types": "./build/simulate/index.d.ts",
+        "default": "./build/simulate/index.js"
+      },
       "./package.json": "./package.json"
     }
   },
@@ -67,6 +72,7 @@
     "@mark1russell7/collections": "^0.12.6",
     "@mark1russell7/optional": "^1.6.0",
     "@mark1russell7/rigor-generators": "^0.2.10",
+    "@mark1russell7/rigor-statistics": "^0.2.43",
     "@mark1russell7/strategy-space": "^0.1.2"
   },
   "devDependencies": {
