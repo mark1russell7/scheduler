@@ -1,0 +1,82 @@
+/** The shared data of the tests: one small scheduler with a wait, and one call for each procedure. The data are synthetic. */
+import { emptyState, explain, forwardRun, replay, tick, type ForwardInput, type Job, type PolicySpec, type SchedulerEvent, type SchedulerState } from "@mark1russell7/scheduler";
+import type { ExplainInput, ReplayInput, TickInput } from "../src/index.ts";
+
+/** A text of the input. The signals of a good call do not hold it. */
+export const PRIVATE_TEXT = "synthetic-private-text";
+
+const job = (id: string, queue: string, rest: Partial<Job> = {}): Job => ({
+  id: `${PRIVATE_TEXT}/${id}`,
+  queue,
+  size: 1,
+  needs: { workers: 1 },
+  deps: [],
+  priority: 1,
+  affinity: null,
+  since: 0,
+  ...rest,
+});
+
+const policy: PolicySpec = { kind: "multiqueue" };
+const empty = emptyState({ queues: [{ id: "build", share: 2 }, { id: "docs", share: 1 }], spill: null }, [{ id: "workers", capacity: 2 }]);
+const jobs = [
+  job("b1", "build", { affinity: PRIVATE_TEXT }),
+  job("b2", "build", { size: { family: "recorded", values: [1, 2, 4] } }),
+  job("d1", "docs"),
+  job("d2", "docs", { deps: [`${PRIVATE_TEXT}/b1`] }),
+];
+const state: SchedulerState = { ...empty, waiting: jobs };
+const events: SchedulerEvent[] = [
+  ...jobs.map((each): SchedulerEvent => ({ type: "submit", at: 0, job: each })),
+  { type: "tick", at: 0 },
+  { type: "end", at: 10, job: `${PRIVATE_TEXT}/b1` },
+  { type: "tick", at: 10 },
+];
+
+const tickInput: TickInput = { state, policy, now: 0 };
+const replayInput: ReplayInput = { state: empty, policy, events };
+const explainInput: ExplainInput = { state, policy, now: 0 };
+const forwardInput: ForwardInput = { state, policy, start: 0, horizonMs: 100, unitMs: 10, lanes: { resource: "workers", lanes: [{ id: "w1" }, { id: "w2" }] } };
+
+/** One procedure with a good input, the value of the plain function, an input that the engine refuses, and the counts of the good call. */
+export interface Case {
+  readonly name: "tick" | "replay" | "explain" | "forward";
+  readonly input: object;
+  readonly expected: () => unknown;
+  readonly refused: object;
+  readonly counts: Readonly<Record<string, number>>;
+}
+
+const unknownPolicy: PolicySpec = { kind: "no-such-policy" };
+
+/** One case for each procedure. */
+export const CASES: readonly Case[] = [
+  {
+    name: "tick",
+    input: tickInput,
+    expected: () => tick(state, policy, 0),
+    refused: { ...tickInput, policy: unknownPolicy },
+    counts: { "scheduler.jobs.waiting": 4, "scheduler.jobs.running": 0, "scheduler.picks": 2 },
+  },
+  {
+    name: "replay",
+    input: replayInput,
+    expected: () => replay(empty, policy, events),
+    refused: { ...replayInput, events: [{ type: "end", at: 0, job: "no-such-job" }] },
+    counts: { "scheduler.jobs.waiting": 0, "scheduler.jobs.running": 0, "scheduler.events": 7, "scheduler.picks": 3 },
+  },
+  {
+    name: "explain",
+    input: explainInput,
+    expected: () => explain(state, 0, { policy }),
+    refused: { ...explainInput, policy: unknownPolicy },
+    counts: { "scheduler.jobs.waiting": 4, "scheduler.jobs.running": 0, "scheduler.cycles": 0, "scheduler.jobs.stuck": 0 },
+  },
+  {
+    name: "forward",
+    input: forwardInput,
+    expected: () => forwardRun(forwardInput),
+    refused: { ...forwardInput, horizonMs: -1 },
+    counts: { "scheduler.jobs.waiting": 4, "scheduler.jobs.running": 0, "scheduler.picks": 4, "scheduler.jobs.unplanned": 0 },
+  },
+];

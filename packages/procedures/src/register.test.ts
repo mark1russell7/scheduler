@@ -1,0 +1,16 @@
+/** The test of the registration: the import of the package registers nothing, and the import of `register` registers each procedure. */
+import { PROCEDURE_REGISTRY } from "@procedures/client";
+import { expect, it } from "vitest";
+
+const registered = (): string[] =>
+  PROCEDURE_REGISTRY.getAll()
+    .map((procedure) => procedure.path.join("."))
+    .filter((path) => path.startsWith("scheduler."))
+    .sort();
+
+it("registers the procedures only with the import of register", async () => {
+  await import("./index.ts");
+  expect(registered()).toEqual([]);
+  await import("./register.ts");
+  expect(registered()).toEqual(["scheduler.explain", "scheduler.forward", "scheduler.replay", "scheduler.tick"]);
+});
