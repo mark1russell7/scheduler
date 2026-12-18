@@ -44,6 +44,7 @@ type PolicyChoice: build/index.d.ts#PolicyChoice
 type PolicyDefinition: build/index.d.ts#PolicyDefinition
 type PolicyParams: build/index.d.ts#PolicyParams
 type PolicyRegistry: build/index.d.ts#PolicyRegistry
+type PolicyRow: build/index.d.ts#PolicyRow
 type PolicySpec: build/index.d.ts#PolicySpec
 type PolicyTerm: build/index.d.ts#PolicyTerm
 type PolicyView: build/index.d.ts#PolicyView
@@ -70,6 +71,7 @@ type UnplannedReason: build/index.d.ts#UnplannedReason
 type WaitEdge: build/index.d.ts#WaitEdge
 type WaitEdgeKind: build/index.d.ts#WaitEdgeKind
 type WaitReason: build/index.d.ts#WaitReason
+type WaitSummary: build/index.d.ts#WaitSummary
 applyEvent: build/index.d.ts#applyEvent
 emptyState: build/index.d.ts#emptyState
 explain: build/index.d.ts#explain
@@ -83,6 +85,7 @@ policyOf: build/index.d.ts#policyOf
 policyProblems: build/index.d.ts#policyProblems
 policyRegistry: build/index.d.ts#policyRegistry
 policySpace: build/index.d.ts#policySpace
+policyTable: build/index.d.ts#policyTable
 policyTerm: build/index.d.ts#policyTerm
 queuePaths: build/index.d.ts#queuePaths
 readyJobs: build/index.d.ts#readyJobs
@@ -340,6 +343,16 @@ type PolicyParams = Readonly<Record<string, ParamValue>>;
 ### build/index.d.ts#PolicyRegistry
 type PolicyRegistry = ReadonlyMap<string, PolicyDefinition>;
 
+### build/index.d.ts#PolicyRow
+interface PolicyRow {
+  readonly policy: PolicySpec;
+  readonly started: number;
+  readonly unplanned: number;
+  readonly waits: WaitSummary | null;
+  readonly spanMs: number;
+  readonly use: Readonly<Record<string, number>>;
+}
+
 ### build/index.d.ts#PolicySpec
 interface PolicySpec {
   readonly kind: string;
@@ -496,6 +509,15 @@ type WaitReason = {
   readonly kind: "policy";
 };
 
+### build/index.d.ts#WaitSummary
+interface WaitSummary {
+  readonly count: number;
+  readonly mean: number;
+  readonly p50: number;
+  readonly p95: number;
+  readonly max: number;
+}
+
 ### build/index.d.ts#applyEvent
 export declare function applyEvent(state: SchedulerState, event: FactEvent): SchedulerState;
 
@@ -534,6 +556,9 @@ export declare function policyRegistry(definitions: readonly PolicyDefinition[])
 
 ### build/index.d.ts#policySpace
 export declare function policySpace(registry: PolicyRegistry): StrategySpace;
+
+### build/index.d.ts#policyTable
+export declare function policyTable(input: Omit<ForwardInput, "policy">, policies: readonly PolicySpec[], registry?: PolicyRegistry): PolicyRow[];
 
 ### build/index.d.ts#policyTerm
 export declare function policyTerm(policy: PolicySpec): PolicyTerm;

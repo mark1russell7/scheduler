@@ -248,6 +248,9 @@ importers:
       '@mark1russell7/rigor-generators':
         specifier: ^0.2.10
         version: 0.2.10
+      '@mark1russell7/rigor-statistics':
+        specifier: ^0.2.43
+        version: 0.2.43
       '@mark1russell7/strategy-space':
         specifier: ^0.1.2
         version: 0.1.2

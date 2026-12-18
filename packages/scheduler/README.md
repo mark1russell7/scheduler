@@ -18,6 +18,7 @@ The package is not on npm at this time. In this repository, use it with `workspa
 - **A replay.** `replay(state, policy, events)` gives the pick history of a list of events.
 - **The explain query.** `explain(state, now)` gives the reason of each wait, the graph of the waits and its cycles.
 - **The forward run.** `forwardRun(input)` runs a policy forward on a clock to a horizon, on worker lanes, with the sizes as laws.
+- **The replay table.** `policyTable(input, policies)` gives the waits and the use of each resource for each policy on one input.
 - **The multiqueue policy.** It is the first policy: each queue gets its share of the workers.
 - **The single-queue policies.** First in first out, strict priority with aging, the shortest job first, the shortest remaining time and the earliest deadline first.
 - **The share policies.** Fair share with decayed usage, stride, lottery and dominant resource fairness. Each one reads the tree of queues and the shares.
@@ -193,6 +194,30 @@ picks.map((pick) => `${pick.lane}: ${pick.job} at ${pick.start / HOUR} h`); // [
 ```
 
 The job `d2` starts when `b1` ends. `forwardProblems(input)` gives the problems of an input. Each job that does not start before the horizon has a reason: `outside`, `late` or `horizon`.
+
+## The replay table
+
+`policyTable(input, policies)` runs each policy on the same input with `forwardRun`. It gives one row for each policy:
+
+- `started` and `unplanned`: the count of the jobs that start, and of the jobs that do not start.
+- `waits`: the count, the mean, the quantiles `p50` and `p95` and the longest wait, in milliseconds.
+- `spanMs`: the time to the last planned end of a job.
+- `use`: the part of the capacity of each resource that the jobs hold, as a mean over the span.
+
+The wait of a job starts at its `since`, or at the end of its last dependency. A job that can start but gets no pick waits to the end of the horizon. Thus a policy that holds a job back does not hide its wait.
+
+With the `input` of the example of the forward run:
+
+```ts
+import { policyTable } from "@mark1russell7/scheduler";
+
+const rows = policyTable(input, [{ kind: "multiqueue" }, { kind: "shortest-job" }]);
+rows.map((row) => `${row.policy.kind}: ${row.spanMs / HOUR} h, use ${row.use["workers"]?.toFixed(3)}`); // ["multiqueue: 3 h, use 0.833", "shortest-job: 4 h, use 0.625"]
+```
+
+In a recorded queue, each job came at its own time. To replay it, give each request an end in `outside`, and let the job depend on the request. For a hybrid policy, add its definition to a registry, and give the registry as the last argument.
+
+The file [`docs/REPLAY-TABLE.md`](https://github.com/mark1russell7/scheduler/blob/main/docs/REPLAY-TABLE.md) has the table of two recorded inputs. One is an hour of memory leases, and one is a plan of a queue of work.
 
 ## Events and the replay
 
@@ -435,6 +460,7 @@ The entry has `multiqueueOrder`, `multiqueuePick`, `multiqueueTargets` and `mult
 - A record of the picks of the first implementation of the multiqueue holds each pick of the policy.
 - A record of the first implementation of the forward plan holds each pick, lane, start and end of the forward run. It has a recorded plan of a real queue of work, with 232 picks, and 120 seeded inputs.
 - In a forward run, a lane runs one job at a time, and a job starts after each of its dependencies ends.
+- A recorded table holds the waits and the use of each policy on two recorded inputs. On seeded inputs, the use of each row is the busy time of the lanes.
 - A move of each time of the input moves each pick of a forward run by the same time.
 
 ## Limits
