@@ -1,7 +1,7 @@
 /**
- * The simulator: a seeded Monte Carlo of the forward run over the dependency graph. It gives the value curve with bands,
- * its velocity and acceleration, the finish dates of the groups, the critical index and the worth of each job, and a
- * record of the runs. A compare runs the same seeds for each policy.
+ * The simulator: a seeded Monte Carlo of a policy over the dependency graph. It gives the value curve with bands.
+ * It also gives the velocity, the acceleration, the finish dates of the groups, the critical index and the worth of each job.
+ * A record holds the runs. A compare runs the same seeds for each policy.
  */
 import { canonicalHash, deriveSeed, seedOf } from "@mark1russell7/rigor-generators";
 import { bootstrap, mean, quantileSorted, sorted } from "@mark1russell7/rigor-statistics";
@@ -32,6 +32,8 @@ export interface MeanInterval {
   readonly high: number;
   /** The level of the interval, 0.95. */
   readonly level: number;
+  /** The count of the runs of the mean. */
+  readonly n: number;
 }
 
 /**
@@ -98,8 +100,8 @@ export interface Simulation {
   /** The finish of each group of the jobs of the start, in the order of the first job of each group. */
   readonly groups: readonly GroupFinish[];
   /**
-   * The critical index of each job of the start: the share of the finished runs of its group in which it is on the
-   * longest chain to the finish of the group. A job with no group has the chain to the last ship of all jobs of the start.
+   * The critical index of each job of the start. It is the share of the finished runs of its group with the job on the
+   * longest chain to the finish. A job with no group has the chain to the last ship of all jobs of the start.
    */
   readonly critical: Readonly<Record<string, number>>;
   /** The worth of each job of `worthOf`, in the order of the list. */
@@ -123,8 +125,8 @@ function band(values: readonly number[]): Band {
 
 /** This function gives the bootstrap interval of the mean of values, with a seed from a label. */
 function meanInterval(values: readonly number[], seed: number, label: string): MeanInterval {
-  const interval = bootstrap(values, mean, { runs: INTERVAL_RUNS, seed: deriveSeed(seed, label) });
-  return { estimate: interval.estimate, low: interval.low, high: interval.high, level: interval.level };
+  const { estimate, low, high, level } = bootstrap(values, mean, { runs: INTERVAL_RUNS, seed: deriveSeed(seed, label) });
+  return { estimate, low, high, level, n: values.length };
 }
 
 /** This function gives the value of a job in a run. A job that is inert in the run has no value. */
@@ -171,7 +173,7 @@ function bands(series: readonly (readonly number[])[]): Band[] {
   return Array.from({ length }, (_, day) => band(series.map((each) => each[day] ?? 0)));
 }
 
-/** This function gives the finish day of a set of jobs in a run and its last job, or `null` when a job does not ship. */
+/** This function gives the finish day and the last job of a set of jobs in a run. It gives `null` when a job does not ship. */
 function finishOf(outcome: RunOutcome, ids: readonly string[]): { readonly day: number; readonly last: string } | null {
   let last: string | null = null;
   let end = Number.NEGATIVE_INFINITY;
@@ -259,8 +261,8 @@ function prepare(input: SimulationInput, registry: PolicyRegistry): { readonly p
 }
 
 /**
- * This function gives the worth of one job: for each seed, the value volume of the run with the job first, less the
- * volume of the run with the job first and inert. An inert job still takes its work time, but it gives no value,
+ * This function gives the worth of one job. For each seed, it takes the value volume of the run with the job first.
+ * Then it subtracts the volume of the run with the job first and inert. An inert job still takes its work time, but it gives no value,
  * it opens no dependent job and it starts no speedup. Thus the worth is the gain of the job, and its cost stays in its size.
  */
 function worthOf(job: string, plan: RunPlan, policy: ResolvedPolicy, seeds: readonly number[], worthDays: number, seed: number): JobWorth {
@@ -279,8 +281,9 @@ function worthOf(job: string, plan: RunPlan, policy: ResolvedPolicy, seeds: read
  *   The draws of a job come from the seed of the run and the id of the job. Thus each policy and each change of one job gets paired draws.
  * - A free worker takes the job that the policy picks from the ready jobs. A job is ready when each dependency shipped.
  * - A speedup edge divides each later work time of its target by its factor, from the ship time of its job.
- * - The result has the value curve with p10, p50 and p90 bands, its velocity and acceleration, the value volume,
- *   the finish of each group at p50 and p80, the critical index and the worth of each job, and a record of the runs.
+ * - The result has the value curve with p10, p50 and p90 bands, its velocity, its acceleration and the value volume.
+ * - The result also has the finish of each group at p50 and p80, the critical index and the worth of each job.
+ * - A record holds the content hash of the input and the seed of each run.
  * - The function is pure: the same input gives the same result.
  *
  * @param input - The input. Check it first with `simulationProblems`.
@@ -328,8 +331,8 @@ export interface ComparisonRow {
   readonly label: string;
   readonly simulation: Simulation;
   /**
-   * The paired difference of the value volume from the first row: for each seed, the volume of this policy less the
-   * volume of the first policy. The first row has the difference 0.
+   * The paired difference of the value volume from the first row. For each seed, it is the volume of this policy less
+   * the volume of the first policy. The first row has the difference 0.
    */
   readonly difference: MeanInterval;
 }
@@ -364,8 +367,8 @@ export function compareSimulations(input: SimulationInput, policies: readonly Co
 }
 
 /**
- * This function gives an input with the priority of each job from a score: the job with the highest score gets the
- * priority 0, the next one 1, and so on. A tie goes to the earlier job of the list. A job with no score comes last.
+ * This function gives an input with the priority of each job from a score. The job with the highest score gets the
+ * priority 0, and the next one gets 1. A tie goes to the earlier job of the list. A job with no score comes last.
  * With the policy `strict-priority`, the input then runs the rank of the score.
  *
  * @param input - The input.
@@ -398,7 +401,7 @@ export function costOfDelayScores(input: SimulationInput): Record<string, number
   }));
 }
 
-/** This function gives the worth of each job of a simulation over the median of its work time: the rank by the worth for each unit of work. */
+/** This function gives the worth of each job over the median of its work time. Thus it gives the rank by the worth for each unit of work. */
 export function worthScores(input: SimulationInput, simulation: Pick<Simulation, "worth">): Record<string, number> {
   const sizes = new Map(input.jobs.map((job) => [job.id, medianDays(input, job.size)]));
   return Object.fromEntries(simulation.worth.map((each) => {

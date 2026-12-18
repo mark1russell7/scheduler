@@ -124,8 +124,8 @@ function lawDraw(law: SizeLaw, u: number): number {
 }
 
 /**
- * This function does one run of a plan with a seed and a policy. Each job gets its draws from the seed and its id, so
- * a run with one job more or less keeps the draws of the other jobs.
+ * This function does one run of a plan with a seed and a policy. Each job gets its draws from the seed and its id.
+ * Thus a run with one job more or less keeps the draws of the other jobs.
  *
  * - At each time, the jobs whose work ends at that time end first. The ship time of each one is its end plus the review.
  * - Then the new jobs of that time wait, and the count of the workers changes by its steps.

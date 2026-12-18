@@ -1,6 +1,6 @@
 /**
- * The input of the simulator as data: jobs with dependencies, a size law for each size class, workers, a review stage,
- * speedup edges, arrivals of new jobs, a horizon and a policy. Each value is JSON.
+ * The input of the simulator as data. It has jobs with dependencies, a size law for each size class and the workers.
+ * It also has a review stage, speedup edges, streams of new jobs, a horizon and a policy. Each value is JSON.
  */
 import { stronglyConnectedComponents } from "@mark1russell7/collections/graph";
 import { fitLogNormal } from "@mark1russell7/rigor-statistics";
@@ -101,8 +101,8 @@ export interface WorkerStep {
 }
 
 /**
- * A stream of new jobs. On each day, `rate` new jobs come on average: the whole part of the rate on each day, and one
- * more job with the chance of the fraction. Each new job comes at a uniform time of its day.
+ * A stream of new jobs. On each day, `rate` new jobs come on average. The whole part of the rate comes on each day.
+ * One more job comes with the chance of the fraction. Each new job comes at a uniform time of its day.
  */
 export interface ArrivalStream {
   /** The id of the stream. The id of each new job is `<id>#<day>.<index>`. */
@@ -331,8 +331,8 @@ function runProblems(input: SimulationInput): string[] {
 /**
  * This function gives the problems of the input of a simulation. An empty list tells that the input is good.
  *
- * It examines the size laws, the jobs and their dependencies (an unknown job or a cycle is a problem), the workers,
- * the review stage, the speedup edges, the streams, the numbers of the run, the policy and the tree of the queues.
+ * It examines the size laws, the jobs and their dependencies. An unknown job or a cycle is a problem.
+ * It also examines the workers, the review stage, the speedup edges, the streams, the numbers of the run, the policy and the tree.
  *
  * @param input - The input of the simulation.
  * @param registry - The definitions of the policies. The default has the policies of the package.

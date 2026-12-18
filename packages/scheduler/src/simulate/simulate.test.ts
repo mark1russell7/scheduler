@@ -44,14 +44,14 @@ describe("simulate on fixed sizes", () => {
     const review = { delay: { median: 2, spread: 0 }, fixChance: 0, fixDelay: { median: 1, spread: 0 } };
     const got = ships(input([{ id: "a", size: 1 }, { id: "b", size: 1, deps: ["a"] }, { id: "c", size: 1 }], { review }));
     // The work of a ends at day 1 and a ships at day 3. The free worker does c from day 1 to day 2. Then b waits for the ship of a.
-    expect(got.a).toBeCloseTo(3);
-    expect(got.c).toBeCloseTo(4);
-    expect(got.b).toBeCloseTo(6);
+    expect(got["a"]).toBeCloseTo(3);
+    expect(got["c"]).toBeCloseTo(4);
+    expect(got["b"]).toBeCloseTo(6);
   });
 
   it("adds a fix round with the chance 1 up to the most rounds", () => {
     const review = { delay: { median: 1, spread: 0 }, fixChance: 1, fixDelay: { median: 0.5, spread: 0 }, maxRounds: 2 };
-    expect(ships(input([{ id: "a", size: 1 }], { review })).a).toBeCloseTo(3);
+    expect(ships(input([{ id: "a", size: 1 }], { review }))["a"]).toBeCloseTo(3);
   });
 
   it("divides the later work times of the target of a speedup edge by its factor", () => {
@@ -86,7 +86,7 @@ describe("the worth", () => {
   it("is the area of the value of the job, with its work first", () => {
     const result = simulate(input([{ id: "x", size: 3 }, { id: "a", size: 2, value: 5 }], { worthOf: ["a"] }));
     // With a first, a ships at day 2, so its area over 10 days is 5 * 8. The inert run has no value.
-    expect(result.worth).toEqual([{ job: "a", estimate: 40, low: 40, high: 40, level: 0.95 }]);
+    expect(result.worth).toEqual([{ job: "a", estimate: 40, low: 40, high: 40, level: 0.95, n: 1 }]);
   });
 
   it("counts the value of the dependent jobs that the job opens", () => {
@@ -99,16 +99,16 @@ describe("the worth", () => {
 describe("the size laws", () => {
   it("fits a lognormal law for each class with two values or more", () => {
     const fit = fitSizeLaws([{ size: "S", days: 1 }, { size: "S", days: Math.E ** 2 }, { size: "M", days: 3 }]);
-    expect(fit.laws.S?.median).toBeCloseTo(Math.E);
-    expect(fit.laws.S?.spread).toBeCloseTo(Math.SQRT2);
-    expect(fit.laws.S?.n).toBe(2);
+    expect(fit.laws["S"]?.median).toBeCloseTo(Math.E);
+    expect(fit.laws["S"]?.spread).toBeCloseTo(Math.SQRT2);
+    expect(fit.laws["S"]?.n).toBe(2);
     expect(fit.skipped.map((each) => each.size)).toEqual(["M"]);
   });
 
   it("draws the work times of a class around its median", () => {
     const sizes = { S: { median: 2, spread: 0.5 } };
     const result = simulate({ ...input([{ id: "a", size: "S", value: 1 }], { sizes, runs: 400, horizonDays: 30 }), keepRuns: true });
-    const days = (result.runs ?? []).map((run) => run.ships.a as number).sort((a, b) => a - b);
+    const days = (result.runs ?? []).map((run) => run.ships["a"] as number).sort((a, b) => a - b);
     expect(days[200]).toBeGreaterThan(1.7);
     expect(days[200]).toBeLessThan(2.3);
     expect(result.curve.value[2]?.p10).toBe(0);
@@ -254,7 +254,7 @@ describe("the laws of the simulator", () => {
       fc.property(inputArb, (given) => {
         const lone: SimulationJob = { id: "lone", size: "M", value: 0, queue: "q1" };
         const result = simulate({ ...given, jobs: [...given.jobs, lone], worthOf: ["lone"] });
-        expect(result.worth).toEqual([{ job: "lone", estimate: 0, low: 0, high: 0, level: 0.95 }]);
+        expect(result.worth).toEqual([{ job: "lone", estimate: 0, low: 0, high: 0, level: 0.95, n: given.runs }]);
       }),
       { numRuns: 40, seed: seedOf("simulate worth zero") },
     );
