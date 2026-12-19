@@ -32,6 +32,7 @@
     ".": "./src/index.ts",
     "./multiqueue": "./src/multiqueue/index.ts",
     "./simulate": "./src/simulate/index.ts",
+    "./lease-tree": "./src/lease-tree.ts",
     "./state-at": "./src/state-at.ts",
     "./package.json": "./package.json"
   },
@@ -59,6 +60,10 @@
       "./simulate": {
         "types": "./build/simulate/index.d.ts",
         "default": "./build/simulate/index.js"
+      },
+      "./lease-tree": {
+        "types": "./build/lease-tree.d.ts",
+        "default": "./build/lease-tree.js"
       },
       "./state-at": {
         "types": "./build/state-at.d.ts",
