@@ -17,6 +17,7 @@ The package is not on npm at this time. In this repository, use it with `workspa
 | `scheduler.picks` | `state`, `policy`, `now` | The picks and the state of a tick, and the record of each pick: the value of `recordTick`. |
 | `scheduler.plan` | The input of `scheduler.forward`, with an optional `horizonMs` | The plan of the next hour as pick records: the value of `planPicks`. |
 | `scheduler.compare` | `base`, `other`: two plans | The change of each job between the two plans: the value of `comparePlans`. |
+| `scheduler.state` | `plan`: a plan, `at`: a time | The place of each job of the plan at the time, and the count of each place: the value of `stateAt`. |
 
 Each time is in milliseconds and comes from the input, because the engine has no clock.
 

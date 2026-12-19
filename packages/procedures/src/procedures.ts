@@ -1,6 +1,6 @@
 /**
  * The procedures of the scheduler engine: `scheduler.tick`, `scheduler.replay`, `scheduler.explain`, `scheduler.forward`,
- * `scheduler.picks`, `scheduler.plan` and `scheduler.compare`.
+ * `scheduler.picks`, `scheduler.plan`, `scheduler.compare` and `scheduler.state`.
  *
  * Each procedure uses the plain function of `@mark1russell7/scheduler` with the policies of that package. The engine stays pure:
  * a procedure has no effect, and the time comes from the input. The telemetry is in the wrapper only.
@@ -12,6 +12,7 @@ import {
   planPicks,
   recordTick,
   replay,
+  stateAt,
   tick,
   type Explanation,
   type ForwardInput,
@@ -19,6 +20,7 @@ import {
   type Plan,
   type PlanComparison,
   type PlanInput,
+  type PlanState,
   type RecordedTick,
   type SchedulerState,
   type TickResult,
@@ -35,11 +37,14 @@ import {
   planInputSchema,
   planSchema,
   replayInputSchema,
+  stateInputSchema,
+  stateOutputSchema,
   tickInputSchema,
   tickOutputSchema,
   type CompareInput,
   type ExplainInput,
   type ReplayInput,
+  type StateInput,
   type TickInput,
 } from "./schemas.ts";
 import { observed, type Counts } from "./telemetry.ts";
@@ -187,6 +192,30 @@ export const schedulerCompare: AnyProcedure = createProcedure()
   )
   .build();
 
+/** The procedure `scheduler.state`: the place of each job of a plan at a time. */
+export const schedulerState: AnyProcedure = createProcedure()
+  .path(["scheduler", "state"])
+  .input(stateInputSchema)
+  .output(stateOutputSchema)
+  .meta({ description: "Give the place of each job of a plan at a time: in the backlog, in its queue, on its worker or done", output: "json", effects: PURE_EFFECTS })
+  .handler(
+    async (input: StateInput): Promise<PlanState> =>
+      observed(
+        {
+          path: ["scheduler", "state"],
+          input: { "scheduler.picks": input.plan.picks.length, "scheduler.jobs.unplanned": input.plan.unplanned.length },
+          output: ({ counts }: PlanState) => ({
+            "scheduler.jobs.backlog": counts.backlog,
+            "scheduler.jobs.queued": counts.queue,
+            "scheduler.jobs.working": counts.worker,
+            "scheduler.jobs.done": counts.done,
+          }),
+        },
+        () => stateAt(input.plan, input.at),
+      ),
+  )
+  .build();
+
 /** The procedures of the package. */
 export const schedulerProcedures: readonly AnyProcedure[] = [
   schedulerTick,
@@ -196,4 +225,5 @@ export const schedulerProcedures: readonly AnyProcedure[] = [
   schedulerPicks,
   schedulerPlan,
   schedulerCompare,
+  schedulerState,
 ];

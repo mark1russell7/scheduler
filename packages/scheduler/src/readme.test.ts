@@ -9,6 +9,7 @@ import {
   hybridPolicy,
   pickDifference,
   planPicks,
+  stateAt,
   policyOf,
   policyProblems,
   policyRegistry,
@@ -98,6 +99,8 @@ describe("the examples of the README", () => {
     const plan = planPicks({ ...input, horizonMs: undefined } satisfies PlanInput);
     expect(plan.picks.map((pick) => `${pick.worker}: ${pick.job} (passed ${pick.passed.length})`)).toEqual(["w1: b1 (passed 0)", "w2: d1 (passed 1)"]);
     const fifo = planPicks({ ...input, horizonMs: undefined, policy: { kind: "fifo" } });
+    const day = planPicks({ ...input, horizonMs: 24 * 3_600_000 });
+    expect([0, 1, 4].map((hour) => stateAt(day, day.start + hour * 3_600_000).counts.done)).toEqual([0, 1, 4]);
     expect(comparePlans(plan, fifo).counts.same).toBe(1);
     expect(comparePlans(plan, fifo).changes.map((change) => `${change.job} ${change.kind}`)).toEqual(["b1 same", "d1 dropped", "b2 added"]);
   });

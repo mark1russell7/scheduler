@@ -7,6 +7,7 @@ import {
   planPicks,
   recordTick,
   replay,
+  stateAt,
   tick,
   type ForwardInput,
   type Job,
@@ -15,7 +16,7 @@ import {
   type SchedulerEvent,
   type SchedulerState,
 } from "@mark1russell7/scheduler";
-import type { CompareInput, ExplainInput, ReplayInput, TickInput } from "../src/index.ts";
+import type { CompareInput, ExplainInput, ReplayInput, StateInput, TickInput } from "../src/index.ts";
 
 /** A text of the input. The signals of a good call do not hold it. */
 export const PRIVATE_TEXT = "synthetic-private-text";
@@ -56,10 +57,11 @@ const planInput: PlanInput = { ...forwardInput, horizonMs: undefined };
 const fifoPlan = planPicks({ ...planInput, policy: { kind: "fifo" } });
 const plan = planPicks(planInput);
 const compareInput: CompareInput = { base: plan, other: fifoPlan };
+const stateInput: StateInput = { plan, at: 15 };
 
 /** One procedure with a good input, the value of the plain function, an input that the engine refuses, and the counts of the good call. */
 export interface Case {
-  readonly name: "tick" | "replay" | "explain" | "forward" | "picks" | "plan" | "compare";
+  readonly name: "tick" | "replay" | "explain" | "forward" | "picks" | "plan" | "compare" | "state";
   readonly input: object;
   readonly expected: () => unknown;
   readonly refused: object;
@@ -118,5 +120,12 @@ export const CASES: readonly Case[] = [
     expected: () => comparePlans(plan, fifoPlan),
     refused: { base: { ...plan, picks: [...plan.picks, ...plan.picks] }, other: fifoPlan },
     counts: { "scheduler.picks.base": 4, "scheduler.picks.other": 4, "scheduler.changes": 3 },
+  },
+  {
+    name: "state",
+    input: stateInput,
+    expected: () => stateAt(plan, 15),
+    refused: { ...stateInput, plan: { ...plan, picks: [...plan.picks, ...plan.picks] } },
+    counts: { "scheduler.picks": 4, "scheduler.jobs.unplanned": 0, "scheduler.jobs.backlog": 0, "scheduler.jobs.queued": 0, "scheduler.jobs.working": 2, "scheduler.jobs.done": 2 },
   },
 ];

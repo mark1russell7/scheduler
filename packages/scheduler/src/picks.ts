@@ -7,6 +7,7 @@ import { forwardRunWith, type ForwardInput, type Unplanned } from "./forward.ts"
 import type { Job, SchedulerState } from "./model.ts";
 import { POLICIES } from "./policies.ts";
 import { resolvePolicy, type PickLevel, type PolicyParams, type PolicyRegistry, type PolicySpec, type ResolvedPolicy } from "./policy.ts";
+import type { JobTimes } from "./state-at.ts";
 import { TICK_RULES, tickWith, type PickStep, type TickResult } from "./tick.ts";
 
 /**
@@ -149,6 +150,8 @@ export interface PlanInput extends Omit<ForwardInput, "horizonMs"> {
 export interface PlannedPick extends PickRecord {
   /** The place of the pick in the plan, from 1. */
   readonly rank: number;
+  /** The time, in milliseconds, from which the job can start. It is not before the end of its last dependency. */
+  readonly since: number;
   /** The planned end, in milliseconds. */
   readonly end: number;
 }
@@ -159,6 +162,8 @@ export interface Plan {
   readonly start: number;
   /** The end of the horizon, in milliseconds. */
   readonly horizonEnd: number;
+  /** The jobs that run at the start, in the order of the state, each with its planned end. They hold no lane, so their worker is `null`. */
+  readonly running: readonly JobTimes[];
   /** The picks in their order. */
   readonly picks: readonly PlannedPick[];
   /** The jobs that do not start before the horizon, each with the reason. */
@@ -170,6 +175,7 @@ export interface Plan {
  *
  * - The plan is the forward run of `forwardRun`, with the record of each pick. Each pick of the run has one record.
  * - With lanes, the worker of each record is its lane. Without lanes, the worker is `null`.
+ * - The plan has the times of each job that runs at the start, so `stateAt` gives the place of each job at a time.
  * - The function is pure. The same input gives the same plan.
  *
  * @param input - The input of the plan. Check it first with `forwardProblems`, with a horizon.
@@ -185,12 +191,21 @@ export function planPicks(input: PlanInput, registry: PolicyRegistry = POLICIES)
     resolved ??= resolvePolicy(input.policy, registry);
     for (const record of stepRecords(step, resolved, lane)) records.set(record.job, record);
   });
+  const jobs = new Map(input.state.waiting.map((job) => [job.id, job]));
+  const ended = new Map(input.state.ended.map((job) => [job.id, job.end]));
   const picks = run.picks.map((pick): PlannedPick => {
     const record = records.get(pick.job);
-    if (record === undefined) throw new RangeError(`The pick of the job ${pick.job} has no record.`);
-    return { ...record, worker: pick.lane, at: pick.start, rank: pick.rank, end: pick.end };
+    const job = jobs.get(pick.job);
+    if (record === undefined || job === undefined) throw new RangeError(`The pick of the job ${pick.job} has no record.`);
+    const deps = job.deps.map((dep) => run.ends[dep] ?? input.outside?.[dep] ?? ended.get(dep) ?? job.since);
+    const since = Math.min(Math.max(job.since, ...deps), pick.start);
+    return { ...record, worker: pick.lane, since, at: pick.start, rank: pick.rank, end: pick.end };
   });
-  return { start: input.start, horizonEnd: run.horizonEnd, picks, unplanned: run.unplanned };
+  const running = input.state.running.map(({ job, start }): JobTimes => {
+    const end = Math.max(run.ends[job.id] ?? start, start);
+    return { job: job.id, queue: job.queue, worker: null, since: Math.min(job.since, start), at: start, end };
+  });
+  return { start: input.start, horizonEnd: run.horizonEnd, running, picks, unplanned: run.unplanned };
 }
 
 /** The place of one job in one plan. */
