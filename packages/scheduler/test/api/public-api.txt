@@ -24,9 +24,12 @@ type ForwardLane: build/index.d.ts#ForwardLane
 type ForwardLanes: build/index.d.ts#ForwardLanes
 type ForwardPick: build/index.d.ts#ForwardPick
 type ForwardRun: build/index.d.ts#ForwardRun
+JOB_PLACES: build/state-at.d.ts#JOB_PLACES
 type Job: build/index.d.ts#Job
 type JobPick: build/index.d.ts#JobPick
+type JobPlace: build/state-at.d.ts#JobPlace
 type JobSize: build/index.d.ts#JobSize
+type JobTimes: build/state-at.d.ts#JobTimes
 type JobWait: build/index.d.ts#JobWait
 LOTTERY_POLICY: build/index.d.ts#LOTTERY_POLICY
 MAX_TERM_DEPTH: build/index.d.ts#MAX_TERM_DEPTH
@@ -45,12 +48,14 @@ type PickDifference: build/index.d.ts#PickDifference
 type PickLevel: build/index.d.ts#PickLevel
 type PickRecord: build/index.d.ts#PickRecord
 type PickRule: build/index.d.ts#PickRule
+type PlacedJob: build/state-at.d.ts#PlacedJob
 type Plan: build/index.d.ts#Plan
 type PlanChange: build/index.d.ts#PlanChange
 type PlanChangeKind: build/index.d.ts#PlanChangeKind
 type PlanComparison: build/index.d.ts#PlanComparison
 type PlanInput: build/index.d.ts#PlanInput
 type PlanSlot: build/index.d.ts#PlanSlot
+type PlanState: build/state-at.d.ts#PlanState
 type PlannedPick: build/index.d.ts#PlannedPick
 type PolicyChoice: build/index.d.ts#PolicyChoice
 type PolicyDefinition: build/index.d.ts#PolicyDefinition
@@ -78,6 +83,7 @@ type ShareEntry: build/kernel.chunk.d.ts#ShareEntry
 type ShareInput: build/kernel.chunk.d.ts#ShareInput
 type SharePick: build/kernel.chunk.d.ts#SharePick
 type TickResult: build/index.d.ts#TickResult
+type TimedPlan: build/state-at.d.ts#TimedPlan
 type Unplanned: build/index.d.ts#Unplanned
 type UnplannedReason: build/index.d.ts#UnplannedReason
 type WaitEdge: build/index.d.ts#WaitEdge
@@ -92,6 +98,7 @@ forwardRun: build/index.d.ts#forwardRun
 hybridPolicy: build/index.d.ts#hybridPolicy
 numberParam: build/index.d.ts#numberParam
 pickDifference: build/index.d.ts#pickDifference
+placeAt: build/state-at.d.ts#placeAt
 planPicks: build/index.d.ts#planPicks
 policyConfig: build/index.d.ts#policyConfig
 policyOf: build/index.d.ts#policyOf
@@ -111,6 +118,7 @@ shareTargets: build/kernel.chunk.d.ts#shareTargets
 sizeProblem: build/index.d.ts#sizeProblem
 sizeQuantile: build/index.d.ts#sizeQuantile
 sizeRemaining: build/index.d.ts#sizeRemaining
+stateAt: build/state-at.d.ts#stateAt
 stateProblems: build/index.d.ts#stateProblems
 termProblems: build/index.d.ts#termProblems
 termText: build/index.d.ts#termText
@@ -128,6 +136,17 @@ multiqueueOrder: build/multiqueue/index.d.ts#multiqueueOrder
 multiqueuePick: build/multiqueue/index.d.ts#multiqueuePick
 multiqueueProblems: build/multiqueue/index.d.ts#multiqueueProblems
 multiqueueTargets: build/multiqueue/index.d.ts#multiqueueTargets
+
+## ./state-at (build/state-at.d.ts): names
+
+JOB_PLACES: build/state-at.d.ts#JOB_PLACES
+JobPlace: build/state-at.d.ts#JobPlace
+JobTimes: build/state-at.d.ts#JobTimes
+PlacedJob: build/state-at.d.ts#PlacedJob
+PlanState: build/state-at.d.ts#PlanState
+TimedPlan: build/state-at.d.ts#TimedPlan
+placeAt: build/state-at.d.ts#placeAt
+stateAt: build/state-at.d.ts#stateAt
 
 ## Declarations
 
@@ -377,6 +396,7 @@ interface PickRule {
 interface Plan {
   readonly start: number;
   readonly horizonEnd: number;
+  readonly running: readonly JobTimes[];
   readonly picks: readonly PlannedPick[];
   readonly unplanned: readonly Unplanned[];
 }
@@ -415,6 +435,7 @@ interface PlanSlot {
 ### build/index.d.ts#PlannedPick
 interface PlannedPick extends PickRecord {
   readonly rank: number;
+  readonly since: number;
   readonly end: number;
 }
 
@@ -779,3 +800,50 @@ export declare function multiqueueProblems(queues: readonly QueueShare[], spill:
 
 ### build/multiqueue/index.d.ts#multiqueueTargets
 export declare function multiqueueTargets(queues: readonly QueueShare[], spill: string | null, claims: Readonly<Record<string, number>>, hasWork: (id: string) => boolean, workers: number): Map<string, number>;
+
+### build/state-at.d.ts#JOB_PLACES
+export declare const JOB_PLACES: readonly ["backlog", "queue", "worker", "done"];
+
+### build/state-at.d.ts#JobPlace
+export type JobPlace = (typeof JOB_PLACES)[number];
+
+### build/state-at.d.ts#JobTimes
+export interface JobTimes {
+  readonly job: string;
+  readonly queue: string;
+  readonly worker: string | null;
+  readonly since: number;
+  readonly at: number;
+  readonly end: number;
+}
+
+### build/state-at.d.ts#PlacedJob
+export interface PlacedJob {
+  readonly job: string;
+  readonly place: JobPlace;
+  readonly queue: string | null;
+  readonly worker: string | null;
+}
+
+### build/state-at.d.ts#PlanState
+export interface PlanState {
+  readonly at: number;
+  readonly jobs: readonly PlacedJob[];
+  readonly counts: Readonly<Record<JobPlace, number>>;
+}
+
+### build/state-at.d.ts#TimedPlan
+export interface TimedPlan {
+  readonly start: number;
+  readonly running?: readonly JobTimes[] | undefined;
+  readonly picks: readonly JobTimes[];
+  readonly unplanned: readonly {
+    readonly job: string;
+  }[];
+}
+
+### build/state-at.d.ts#placeAt
+export declare function placeAt(times: Pick<JobTimes, "since" | "at" | "end">, at: number): JobPlace;
+
+### build/state-at.d.ts#stateAt
+export declare function stateAt(plan: TimedPlan, at: number): PlanState;

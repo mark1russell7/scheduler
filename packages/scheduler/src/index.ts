@@ -23,6 +23,8 @@ export type { ForwardDurations, ForwardInput, ForwardLane, ForwardLanes, Forward
 export { explain } from "./explain.ts";
 export { PLAN_HORIZON_MS, comparePlans, planPicks, recordTick } from "./picks.ts";
 export type { PassReason, PassedJob, PickRecord, PickRule, Plan, PlanChange, PlanChangeKind, PlanComparison, PlanInput, PlanSlot, PlannedPick, RecordedTick } from "./picks.ts";
+export { JOB_PLACES, placeAt, stateAt } from "./state-at.ts";
+export type { JobPlace, JobTimes, PlacedJob, PlanState, TimedPlan } from "./state-at.ts";
 export type { ExplainOptions, Explanation, JobWait, WaitEdge, WaitEdgeKind, WaitReason } from "./explain.ts";
 export { MULTIQUEUE_PARAMS, MULTIQUEUE_POLICY } from "./multiqueue/policy.ts";
 export { EARLIEST_DEADLINE_POLICY, FIFO_POLICY, SHORTEST_JOB_POLICY, SHORTEST_REMAINING_POLICY, STRICT_PRIORITY_POLICY } from "./single-queue/policy.ts";

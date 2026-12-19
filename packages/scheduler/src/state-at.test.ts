@@ -1,0 +1,111 @@
+import { seedOf } from "@mark1russell7/rigor-generators";
+import fc from "fast-check";
+import { describe, expect, it } from "vitest";
+import { forwardCase, HOUR } from "../test/forward-inputs.ts";
+import { deepFreeze } from "../test/support.ts";
+import type { Job } from "./model.ts";
+import { planPicks } from "./picks.ts";
+import { JOB_PLACES, placeAt, stateAt, type JobTimes, type TimedPlan } from "./state-at.ts";
+
+const row = (job: string, queue: string, worker: string | null, since: number, at: number, end: number): JobTimes => ({ job, queue, worker, since, at, end });
+
+/** A plan of one hour with one job of each course: it runs at the start, it waits, it waits for another job, and it has no pick. */
+const PLAN: TimedPlan = {
+  start: 1000,
+  running: [row("run", "a", null, 0, 500, 1200)],
+  picks: [row("one", "a", "L1", 800, 1000, 1500), row("two", "b", "L1", 1200, 1500, 1800)],
+  unplanned: [{ job: "far" }],
+};
+
+describe("stateAt", () => {
+  it("gives the place of each job at a time, with its queue and its worker", () => {
+    expect(stateAt(PLAN, 1000)).toEqual({
+      at: 1000,
+      jobs: [
+        { job: "run", place: "worker", queue: "a", worker: null },
+        { job: "one", place: "worker", queue: "a", worker: "L1" },
+        { job: "two", place: "backlog", queue: "b", worker: "L1" },
+        { job: "far", place: "backlog", queue: null, worker: null },
+      ],
+      counts: { backlog: 2, queue: 0, worker: 2, done: 0 },
+    });
+  });
+
+  it("moves a job at the first instant of its next place", () => {
+    const two = row("two", "b", "L1", 1200, 1500, 1800);
+    expect([1199, 1200, 1499, 1500, 1799, 1800].map((at) => placeAt(two, at))).toEqual(["backlog", "queue", "queue", "worker", "worker", "done"]);
+    expect([1000, 1200, 1500, 1800].map((at) => stateAt(PLAN, at).counts)).toEqual([
+      { backlog: 2, queue: 0, worker: 2, done: 0 },
+      { backlog: 1, queue: 1, worker: 1, done: 1 },
+      { backlog: 1, queue: 0, worker: 1, done: 2 },
+      { backlog: 1, queue: 0, worker: 0, done: 3 },
+    ]);
+  });
+
+  it("puts a job with a duration of 0 on no worker", () => {
+    expect(placeAt(row("zero", "a", "L1", 5, 10, 10), 10)).toBe("done");
+  });
+
+  it("refuses a time that is not finite, a time before the plan and a job that is in the plan two times", () => {
+    expect(() => stateAt(PLAN, Number.NaN)).toThrow(new RangeError("The time of the state is not a finite number."));
+    expect(() => stateAt(PLAN, 999)).toThrow(new RangeError("The time 999 is before the start of the plan, 1000."));
+    expect(() => stateAt({ ...PLAN, unplanned: [{ job: "one" }] }, 1000)).toThrow(new RangeError("The plan has the job one two times."));
+    expect(() => stateAt({ ...PLAN, running: undefined, picks: [row("bad", "a", "L1", 1000, 1300, 1200)] }, 1000)).toThrow(new RangeError("The times of the job bad do not go forward."));
+  });
+});
+
+describe("the laws of stateAt on seeded plans", () => {
+  // Each case is a seeded forward input, and the times go from the start to a day after the horizon.
+  const caseArb = fc.record({ index: fc.integer({ min: 0, max: 119 }), parts: fc.array(fc.double({ min: 0, max: 1, noNaN: true }), { minLength: 2, maxLength: 12 }) });
+
+  it("has each job in exactly one place at each time, and the places of a job go in their order", () => {
+    fc.assert(
+      fc.property(caseArb, ({ index, parts }) => {
+        const input = forwardCase(index);
+        const plan = deepFreeze(planPicks(input));
+        const all = [...input.state.running.map((run) => run.job), ...input.state.waiting].map((job) => job.id).sort();
+        const length = plan.horizonEnd - plan.start + 24 * HOUR;
+        const last = new Map<string, number>();
+        // The instants of the changes are the hard times, so the property reads some of them too.
+        const edges = plan.picks.slice(0, 4).flatMap((pick) => [pick.since, pick.at, pick.end]).filter((at) => at >= plan.start);
+        for (const at of [...parts.map((part) => plan.start + part * length), ...edges].sort((a, b) => a - b)) {
+          const state = stateAt(plan, at);
+          expect(state.jobs.map((job) => job.job).sort()).toEqual(all);
+          expect(Object.values(state.counts).reduce((sum, count) => sum + count, 0)).toBe(all.length);
+          for (const job of state.jobs) {
+            const place = JOB_PLACES.indexOf(job.place);
+            expect(place).toBeGreaterThanOrEqual(last.get(job.job) ?? 0);
+            last.set(job.job, place);
+          }
+        }
+      }),
+      { numRuns: 200, seed: seedOf("state at one place") },
+    );
+  });
+
+  it("has one job at most on each lane, and it starts no job before its dependencies are done", () => {
+    fc.assert(
+      fc.property(caseArb, ({ index, parts }) => {
+        const input = forwardCase(index);
+        const plan = planPicks(input);
+        const jobs = new Map<string, Job>([...input.state.running.map((run) => run.job), ...input.state.waiting].map((job) => [job.id, job]));
+        for (const part of parts) {
+          const at = plan.start + part * (plan.horizonEnd - plan.start);
+          const state = stateAt(plan, at);
+          const lanes = state.jobs.filter((job) => job.place === "worker" && job.worker !== null).map((job) => job.worker);
+          expect(new Set(lanes).size).toBe(lanes.length);
+          const place = new Map(state.jobs.map((job) => [job.job, job.place]));
+          for (const job of state.jobs) {
+            if (job.place === "backlog") continue;
+            for (const dep of jobs.get(job.job)?.deps ?? []) {
+              // A dependency outside the state has its end in the input.
+              if (jobs.has(dep)) expect(place.get(dep)).toBe("done");
+              else expect(input.outside?.[dep]).toBeLessThanOrEqual(at);
+            }
+          }
+        }
+      }),
+      { numRuns: 200, seed: seedOf("state at lanes and dependencies") },
+    );
+  });
+});

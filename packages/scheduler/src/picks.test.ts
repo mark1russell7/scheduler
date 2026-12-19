@@ -151,6 +151,30 @@ describe("planPicks", () => {
     }
   });
 
+  it("gives the time from which each job can start, and the times of the jobs that run at the start", () => {
+    const lane = (id: string, extra: Partial<Job>): Job => job(id, { needs: { lanes: 1 }, ...extra });
+    const plan = planPicks({
+      state: {
+        ...emptyState(ONE, [{ id: "lanes", capacity: 2 }]),
+        running: [{ job: job("run", { needs: {}, since: T - 2 * HOUR }), start: T - HOUR }],
+        ended: [{ id: "over", queue: "a", start: T - 3 * HOUR, end: T - 20 * MINUTE, done: true }],
+        waiting: [lane("after", { size: 0.1, deps: ["over"] }), lane("outer", { size: 0.1, deps: ["far"] }), lane("next", { size: 0.1, deps: ["run", "over"] })],
+      },
+      policy: PRIORITY,
+      start: T,
+      unitMs: HOUR,
+      lanes: { resource: "lanes", lanes: [{ id: "L1" }, { id: "L2" }] },
+      ends: { run: T + 15 * MINUTE },
+      outside: { far: T + 5 * MINUTE },
+    });
+    expect(plan.picks.map((pick) => [pick.job, (pick.since - T) / MINUTE, (pick.at - T) / MINUTE])).toEqual([
+      ["after", -20, 0],
+      ["outer", 5, 5],
+      ["next", 15, 15],
+    ]);
+    expect(plan.running).toEqual([{ job: "run", queue: "a", worker: null, since: T - 2 * HOUR, at: T - HOUR, end: T + 15 * MINUTE }]);
+  });
+
   it("refuses a bad input with the problems of the forward run", () => {
     expect(() => planPicks({ state: emptyState(ONE, []), policy: { kind: "none" }, start: Number.NaN })).toThrow(/start of the run.*not in the registry/s);
   });
@@ -158,10 +182,10 @@ describe("planPicks", () => {
 
 /** This function gives a pick of a plan for the tests of the comparison. */
 function planned(job: string, rank: number, worker: string | null, start: number, end: number): PlannedPick {
-  return { tick: rank - 1, at: start, job, queue: "a", worker, rule: { policy: "fifo", params: {}, levels: [], chosen: job, choices: 1 }, passed: [], rank, end };
+  return { tick: rank - 1, at: start, job, queue: "a", worker, rule: { policy: "fifo", params: {}, levels: [], chosen: job, choices: 1 }, passed: [], rank, since: start, end };
 }
 
-const plan = (picks: readonly PlannedPick[]): Plan => ({ start: T, horizonEnd: T + HOUR, picks, unplanned: [] });
+const plan = (picks: readonly PlannedPick[]): Plan => ({ start: T, horizonEnd: T + HOUR, running: [], picks, unplanned: [] });
 
 describe("comparePlans", () => {
   it("gives the change of each job from the base plan to the other plan", () => {

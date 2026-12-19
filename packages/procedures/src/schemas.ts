@@ -10,6 +10,7 @@ import type {
   ForwardRun,
   Job,
   JobPick,
+  JobTimes,
   PassReason,
   PickLevel,
   PickRecord,
@@ -18,6 +19,7 @@ import type {
   PlanInput,
   PlannedPick,
   PlanSlot,
+  PlanState,
   PolicySpec,
   Queue,
   ReservationRule,
@@ -25,6 +27,7 @@ import type {
   SchedulerState,
   RecordedTick,
   TickResult,
+  TimedPlan,
 } from "@mark1russell7/scheduler";
 import * as z from "zod";
 
@@ -51,6 +54,14 @@ export interface CompareInput {
   readonly base: Plan;
   /** The plan to compare with the base plan, for example the plan of another policy. */
   readonly other: Plan;
+}
+
+/** The input of `scheduler.state`. */
+export interface StateInput {
+  /** The plan: the value of `scheduler.plan`, or rows with the same times. */
+  readonly plan: TimedPlan;
+  /** The time of the state, in milliseconds. */
+  readonly at: number;
 }
 
 /** The input of `scheduler.explain`. */
@@ -251,10 +262,35 @@ const pickRecord: z.ZodType<PickRecord> = z.looseObject(recordFields);
 /** The schema of the output of `scheduler.picks`: the output of `scheduler.tick` with the record of each pick. */
 export const picksOutputSchema: z.ZodType<RecordedTick> = z.looseObject({ picks: z.array(pick), state: stateSchema, records: z.array(pickRecord) });
 
-const plannedPick: z.ZodType<PlannedPick> = z.looseObject({ ...recordFields, rank: z.number(), end: z.number() });
+const plannedPick: z.ZodType<PlannedPick> = z.looseObject({ ...recordFields, rank: z.number(), since: z.number(), end: z.number() });
+
+const jobTimes: z.ZodType<JobTimes> = z.looseObject({ job: z.string(), queue: z.string(), worker: z.string().nullable(), since: z.number(), at: z.number(), end: z.number() });
 
 /** The schema of a plan: the output of `scheduler.plan`, and each plan of the input of `scheduler.compare`. */
-export const planSchema: z.ZodType<Plan> = z.looseObject({ start: z.number(), horizonEnd: z.number(), picks: z.array(plannedPick), unplanned: z.array(unplanned) });
+export const planSchema: z.ZodType<Plan> = z.looseObject({
+  start: z.number(),
+  horizonEnd: z.number(),
+  running: z.array(jobTimes),
+  picks: z.array(plannedPick),
+  unplanned: z.array(unplanned),
+});
+
+/** The schema of the input of `scheduler.state`. It reads only the times of the plan. */
+export const stateInputSchema: z.ZodType<StateInput> = z.strictObject({
+  plan: z
+    .looseObject({ start: z.number(), running: z.array(jobTimes).optional(), picks: z.array(jobTimes), unplanned: z.array(z.looseObject({ job: z.string() })) })
+    .describe("The plan, for example the value of scheduler.plan"),
+  at: z.number().describe("The time of the state, in milliseconds"),
+});
+
+const jobPlace = z.enum(["backlog", "queue", "worker", "done"]);
+
+/** The schema of the output of `scheduler.state`. */
+export const stateOutputSchema: z.ZodType<PlanState> = z.looseObject({
+  at: z.number(),
+  jobs: z.array(z.looseObject({ job: z.string(), place: jobPlace, queue: z.string().nullable(), worker: z.string().nullable() })),
+  counts: z.record(jobPlace, z.number()),
+});
 
 /** The schema of the input of `scheduler.compare`. */
 export const compareInputSchema: z.ZodType<CompareInput> = z.strictObject({

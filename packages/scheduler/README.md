@@ -19,6 +19,7 @@ The package is not on npm at this time. In this repository, use it with `workspa
 - **The explain query.** `explain(state, now)` gives the reason of each wait, the graph of the waits and its cycles.
 - **The forward run.** `forwardRun(input)` runs a policy forward on a clock to a horizon, on worker lanes, with the sizes as laws.
 - **The records of the picks.** `recordTick` gives the rule of each pick and the jobs that it passed. `planPicks` gives the plan of the next hour as pick records.
+- **The state of a plan at a time.** `stateAt(plan, at)` gives the place of each job: in the backlog, in its queue, on its worker or done.
 - **The multiqueue policy.** It is the first policy: each queue gets its share of the workers.
 - **The single-queue policies.** First in first out, strict priority with aging, the shortest job first, the shortest remaining time and the earliest deadline first.
 - **The share policies.** Fair share with decayed usage, stride, lottery and dominant resource fairness. Each one reads the tree of queues and the shares.
@@ -225,6 +226,29 @@ comparePlans(plan, fifo).changes.map((change) => `${change.job} ${change.kind}`)
 The plan of one hour starts `b1` and `d1`. The job `b2` starts at 1 h, at the end of the horizon, so the plan does not start it.
 The pick of `d1` passed `b2`, because `b2` is before `d1` in the state, and the policy chose `d1` for the share of its queue.
 The policy `fifo` starts `b2` in place of `d1`.
+
+## The state of a plan at a time
+
+A view can play a plan forward: it moves a clock from the start of the plan, and it draws the state at each time. `stateAt(plan, at)` gives that state. Each job is in exactly one place, and its places go in this order:
+
+| Place | When |
+| --- | --- |
+| `backlog` | Before the time `since`: a dependency of the job is not done. A job that the plan does not start stays in the backlog. |
+| `queue` | From `since` to the planned start: the job can start, and it waits for a worker. |
+| `worker` | From the planned start to the planned end. |
+| `done` | From the planned end. |
+
+```ts
+import { planPicks, stateAt } from "@mark1russell7/scheduler";
+
+const day = planPicks({ ...input, horizonMs: 24 * 3_600_000 });
+[0, 1, 4].map((hour) => stateAt(day, day.start + hour * 3_600_000).counts.done); // [0, 1, 4]
+```
+
+- The function reads only the times of the jobs (`JobTimes`). Thus a host can also give rows of its own.
+- A plan has no picks after its horizon. After that time, the state shows only the ends of the jobs that run.
+- `placeAt(times, at)` gives the place of one job.
+- The entry `@mark1russell7/scheduler/state-at` has only these functions, and it imports no module. Thus a page in a browser loads it alone.
 
 ## Events and the replay
 
