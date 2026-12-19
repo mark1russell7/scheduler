@@ -20,6 +20,7 @@ import type {
   PlannedPick,
   PlanSlot,
   PlanState,
+  PolicyRow,
   PolicySpec,
   Queue,
   ReservationRule,
@@ -62,6 +63,12 @@ export interface StateInput {
   readonly plan: TimedPlan;
   /** The time of the state, in milliseconds. */
   readonly at: number;
+}
+
+/** The input of `scheduler.table`: the input of a forward run, with a list of policies in place of one policy. */
+export interface TableInput extends Omit<ForwardInput, "policy"> {
+  /** The policies of the rows, in the order of the rows. */
+  readonly policies: readonly PolicySpec[];
 }
 
 /** The input of `scheduler.explain`. */
@@ -164,10 +171,9 @@ export const explainInputSchema: z.ZodType<ExplainInput> = z.strictObject({
   policy: policySchema.optional().describe("With a policy, the query gives the starts of a tick"),
 });
 
-/** The fields of the input of a forward run. */
-const forwardShape = {
+/** The fields of the input of a forward run, less the policy. */
+const runShape = {
   state: stateSchema,
-  policy: policySchema,
   start: z.number().describe("The time of the first tick, in milliseconds"),
   horizonMs: z.number().describe("The length of the run, in milliseconds"),
   unitMs: z.number().optional().describe("The milliseconds of one unit of size. The default is 1"),
@@ -179,6 +185,15 @@ const forwardShape = {
   ends: amounts.optional().describe("The planned end of each job that runs at the start"),
   outside: amounts.optional().describe("The planned end of each dependency outside the state"),
 };
+
+/** The fields of the input of a forward run. */
+const forwardShape = { ...runShape, policy: policySchema };
+
+/** The schema of the input of `scheduler.table`: the fields of a forward run, with a list of policies in place of one policy. */
+export const tableInputSchema: z.ZodType<TableInput> = z.strictObject({
+  ...runShape,
+  policies: z.array(policySchema).min(1).describe("The policies of the rows, in the order of the rows"),
+});
 
 /** The schema of the input of `scheduler.forward`. */
 export const forwardInputSchema: z.ZodType<ForwardInput> = z.strictObject(forwardShape);
@@ -306,3 +321,17 @@ export const compareOutputSchema: z.ZodType<PlanComparison> = z.looseObject({
   changes: z.array(z.looseObject({ job: z.string(), kind: changeKind, base: slot.nullable(), other: slot.nullable(), shiftMs: z.number().nullable() })),
   counts: z.record(changeKind, z.number()),
 });
+
+const waitSummary = z.looseObject({ count: z.number(), mean: z.number(), p50: z.number(), p95: z.number(), max: z.number() });
+
+/** The schema of the output of `scheduler.table`: one row for each policy, in the order of the input. */
+export const tableOutputSchema: z.ZodType<PolicyRow[]> = z.array(
+  z.looseObject({
+    policy: policySchema,
+    started: z.number(),
+    unplanned: z.number(),
+    waits: waitSummary.nullable(),
+    spanMs: z.number(),
+    use: amounts,
+  }),
+);

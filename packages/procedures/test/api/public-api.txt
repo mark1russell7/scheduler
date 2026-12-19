@@ -8,12 +8,16 @@
 
 type CompareInput: build/index.d.ts#CompareInput
 type ExplainInput: build/index.d.ts#ExplainInput
+OTHER_POLICY: build/index.d.ts#OTHER_POLICY
+POLICY_ATTRIBUTE: build/index.d.ts#POLICY_ATTRIBUTE
 PROCEDURE_ATTRIBUTE: build/index.d.ts#PROCEDURE_ATTRIBUTE
 type ReplayInput: build/index.d.ts#ReplayInput
 SCHEDULER_METRICS: build/index.d.ts#SCHEDULER_METRICS
 SCHEDULER_SCOPE: build/index.d.ts#SCHEDULER_SCOPE
 type StateInput: build/index.d.ts#StateInput
+type TableInput: build/index.d.ts#TableInput
 type TickInput: build/index.d.ts#TickInput
+policyId: build/index.d.ts#policyId
 registerSchedulerProcedures: build/module.d.ts#registerSchedulerProcedures
 schedulerCompare: build/index.d.ts#schedulerCompare
 schedulerExplain: build/index.d.ts#schedulerExplain
@@ -24,6 +28,7 @@ schedulerPlan: build/index.d.ts#schedulerPlan
 schedulerProcedures: build/index.d.ts#schedulerProcedures
 schedulerReplay: build/index.d.ts#schedulerReplay
 schedulerState: build/index.d.ts#schedulerState
+schedulerTable: build/index.d.ts#schedulerTable
 schedulerTick: build/index.d.ts#schedulerTick
 
 ## ./module (build/module.d.ts): names
@@ -52,6 +57,12 @@ interface ExplainInput {
   readonly policy?: PolicySpec | undefined;
 }
 
+### build/index.d.ts#OTHER_POLICY
+export declare const OTHER_POLICY = "_OTHER";
+
+### build/index.d.ts#POLICY_ATTRIBUTE
+export declare const POLICY_ATTRIBUTE = "scheduler.policy";
+
 ### build/index.d.ts#PROCEDURE_ATTRIBUTE
 export declare const PROCEDURE_ATTRIBUTE = "scheduler.procedure";
 
@@ -77,12 +88,20 @@ interface StateInput {
   readonly at: number;
 }
 
+### build/index.d.ts#TableInput
+interface TableInput extends Omit<ForwardInput, "policy"> {
+  readonly policies: readonly PolicySpec[];
+}
+
 ### build/index.d.ts#TickInput
 interface TickInput {
   readonly state: SchedulerState;
   readonly policy: PolicySpec;
   readonly now: number;
 }
+
+### build/index.d.ts#policyId
+export declare function policyId(policy: PolicySpec): string;
 
 ### build/index.d.ts#schedulerCompare
 export declare const schedulerCompare: AnyProcedure;
@@ -107,6 +126,9 @@ export declare const schedulerReplay: AnyProcedure;
 
 ### build/index.d.ts#schedulerState
 export declare const schedulerState: AnyProcedure;
+
+### build/index.d.ts#schedulerTable
+export declare const schedulerTable: AnyProcedure;
 
 ### build/index.d.ts#schedulerTick
 export declare const schedulerTick: AnyProcedure;
