@@ -1,0 +1,107 @@
+# The public API of @procedures/scheduler
+#
+# The names of each entry of the exports field, and the declaration of each name, without comments
+# and private members. The command `api-report check` compares this file with the built .d.ts files.
+# To accept a change of the API, start the build, then `api-report update`, and review the diff.
+
+## . (build/index.d.ts): names
+
+type CompareInput: build/index.d.ts#CompareInput
+type ExplainInput: build/index.d.ts#ExplainInput
+PROCEDURE_ATTRIBUTE: build/index.d.ts#PROCEDURE_ATTRIBUTE
+type ReplayInput: build/index.d.ts#ReplayInput
+SCHEDULER_METRICS: build/index.d.ts#SCHEDULER_METRICS
+SCHEDULER_SCOPE: build/index.d.ts#SCHEDULER_SCOPE
+type TickInput: build/index.d.ts#TickInput
+registerSchedulerProcedures: build/module.d.ts#registerSchedulerProcedures
+schedulerCompare: build/index.d.ts#schedulerCompare
+schedulerExplain: build/index.d.ts#schedulerExplain
+schedulerForward: build/index.d.ts#schedulerForward
+schedulerModule: build/module.d.ts#schedulerModule
+schedulerPicks: build/index.d.ts#schedulerPicks
+schedulerPlan: build/index.d.ts#schedulerPlan
+schedulerProcedures: build/index.d.ts#schedulerProcedures
+schedulerReplay: build/index.d.ts#schedulerReplay
+schedulerTick: build/index.d.ts#schedulerTick
+
+## ./module (build/module.d.ts): names
+
+default: build/module.d.ts#schedulerModule
+registerSchedulerProcedures: build/module.d.ts#registerSchedulerProcedures
+schedulerModule: build/module.d.ts#schedulerModule
+
+## ./register (build/register.d.ts): names
+
+registerSchedulerProcedures: build/module.d.ts#registerSchedulerProcedures
+schedulerModule: build/module.d.ts#schedulerModule
+
+## Declarations
+
+### build/index.d.ts#CompareInput
+interface CompareInput {
+  readonly base: Plan;
+  readonly other: Plan;
+}
+
+### build/index.d.ts#ExplainInput
+interface ExplainInput {
+  readonly state: SchedulerState;
+  readonly now: number;
+  readonly policy?: PolicySpec | undefined;
+}
+
+### build/index.d.ts#PROCEDURE_ATTRIBUTE
+export declare const PROCEDURE_ATTRIBUTE = "scheduler.procedure";
+
+### build/index.d.ts#ReplayInput
+interface ReplayInput {
+  readonly state: SchedulerState;
+  readonly policy: PolicySpec;
+  readonly events: readonly SchedulerEvent[];
+}
+
+### build/index.d.ts#SCHEDULER_METRICS
+export declare const SCHEDULER_METRICS: {
+  readonly calls: string;
+  readonly duration: string;
+};
+
+### build/index.d.ts#SCHEDULER_SCOPE
+export declare const SCHEDULER_SCOPE = "@procedures/scheduler";
+
+### build/index.d.ts#TickInput
+interface TickInput {
+  readonly state: SchedulerState;
+  readonly policy: PolicySpec;
+  readonly now: number;
+}
+
+### build/index.d.ts#schedulerCompare
+export declare const schedulerCompare: AnyProcedure;
+
+### build/index.d.ts#schedulerExplain
+export declare const schedulerExplain: AnyProcedure;
+
+### build/index.d.ts#schedulerForward
+export declare const schedulerForward: AnyProcedure;
+
+### build/index.d.ts#schedulerPicks
+export declare const schedulerPicks: AnyProcedure;
+
+### build/index.d.ts#schedulerPlan
+export declare const schedulerPlan: AnyProcedure;
+
+### build/index.d.ts#schedulerProcedures
+export declare const schedulerProcedures: readonly AnyProcedure[];
+
+### build/index.d.ts#schedulerReplay
+export declare const schedulerReplay: AnyProcedure;
+
+### build/index.d.ts#schedulerTick
+export declare const schedulerTick: AnyProcedure;
+
+### build/module.d.ts#registerSchedulerProcedures
+export declare const registerSchedulerProcedures: PackageDefinition["register"];
+
+### build/module.d.ts#schedulerModule
+export declare const schedulerModule: ProcedureModule;

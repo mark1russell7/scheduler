@@ -2,11 +2,13 @@ import { enumerateSpace } from "@mark1russell7/strategy-space";
 import { describe, expect, it } from "vitest";
 import {
   POLICIES,
+  comparePlans,
   emptyState,
   forwardProblems,
   forwardRun,
   hybridPolicy,
   pickDifference,
+  planPicks,
   policyOf,
   policyProblems,
   policyRegistry,
@@ -18,6 +20,7 @@ import {
   tick,
   type ForwardInput,
   type Job,
+  type PlanInput,
   type SchedulerEvent,
 } from "./index.ts";
 import { multiqueueOrder } from "./multiqueue/index.ts";
@@ -91,6 +94,12 @@ describe("the examples of the README", () => {
     const { picks, unplanned } = forwardRun(input);
     expect(picks.map((pick) => `${pick.lane}: ${pick.job} at ${pick.start / HOUR} h`)).toEqual(["w1: b1 at 0 h", "w2: d1 at 0 h", "w2: b2 at 1 h", "w1: d2 at 2 h"]);
     expect(unplanned).toEqual([]);
+    // The example of the records of the picks.
+    const plan = planPicks({ ...input, horizonMs: undefined } satisfies PlanInput);
+    expect(plan.picks.map((pick) => `${pick.worker}: ${pick.job} (passed ${pick.passed.length})`)).toEqual(["w1: b1 (passed 0)", "w2: d1 (passed 1)"]);
+    const fifo = planPicks({ ...input, horizonMs: undefined, policy: { kind: "fifo" } });
+    expect(comparePlans(plan, fifo).counts.same).toBe(1);
+    expect(comparePlans(plan, fifo).changes.map((change) => `${change.job} ${change.kind}`)).toEqual(["b1 same", "d1 dropped", "b2 added"]);
   });
 
   it("gives the picks of the flat entry", () => {
