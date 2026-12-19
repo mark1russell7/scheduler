@@ -2,11 +2,14 @@ import { enumerateSpace } from "@mark1russell7/strategy-space";
 import { describe, expect, it } from "vitest";
 import {
   POLICIES,
+  comparePlans,
   emptyState,
   forwardProblems,
   forwardRun,
   hybridPolicy,
   pickDifference,
+  planPicks,
+  stateAt,
   policyOf,
   policyProblems,
   policyRegistry,
@@ -19,6 +22,7 @@ import {
   tick,
   type ForwardInput,
   type Job,
+  type PlanInput,
   type SchedulerEvent,
 } from "./index.ts";
 import { multiqueueOrder } from "./multiqueue/index.ts";
@@ -94,6 +98,14 @@ describe("the examples of the README", () => {
     expect(unplanned).toEqual([]);
     const rows = policyTable(input, [{ kind: "multiqueue" }, { kind: "shortest-job" }]);
     expect(rows.map((row) => `${row.policy.kind}: ${row.spanMs / HOUR} h, use ${row.use["workers"]?.toFixed(3)}`)).toEqual(["multiqueue: 3 h, use 0.833", "shortest-job: 4 h, use 0.625"]);
+    // The example of the records of the picks.
+    const plan = planPicks({ ...input, horizonMs: undefined } satisfies PlanInput);
+    expect(plan.picks.map((pick) => `${pick.worker}: ${pick.job} (passed ${pick.passed.length})`)).toEqual(["w1: b1 (passed 0)", "w2: d1 (passed 1)"]);
+    const fifo = planPicks({ ...input, horizonMs: undefined, policy: { kind: "fifo" } });
+    const day = planPicks({ ...input, horizonMs: 24 * 3_600_000 });
+    expect([0, 1, 4].map((hour) => stateAt(day, day.start + hour * 3_600_000).counts.done)).toEqual([0, 1, 4]);
+    expect(comparePlans(plan, fifo).counts.same).toBe(1);
+    expect(comparePlans(plan, fifo).changes.map((change) => `${change.job} ${change.kind}`)).toEqual(["b1 same", "d1 dropped", "b2 added"]);
   });
 
   it("gives the picks of the flat entry", () => {

@@ -2,6 +2,8 @@
  * One scheduler engine as data. A state has resources, a tree of queues with shares, and jobs with needs and dependencies.
  * A policy is data. One pure tick gives the picks, and a replay gives a pick history again. A job can run inside a job,
  * and each start keeps a safe order, so the jobs do not deadlock. The explain query gives the reason of each wait.
+ *
+ * Each pick can have a record of its reason, and a plan of the next hour is a list of such records.
  */
 export { emptyState, queuePaths, stateProblems } from "./model.ts";
 export type { EndedJob, Job, Queue, QueueTree, ReservationRule, Resource, RunningJob, SchedulerState } from "./model.ts";
@@ -21,6 +23,10 @@ export type { ForwardDurations, ForwardInput, ForwardLane, ForwardLanes, Forward
 export { policyTable } from "./table.ts";
 export type { PolicyRow, WaitSummary } from "./table.ts";
 export { explain } from "./explain.ts";
+export { PLAN_HORIZON_MS, comparePlans, planPicks, recordTick } from "./picks.ts";
+export type { PassReason, PassedJob, PickRecord, PickRule, Plan, PlanChange, PlanChangeKind, PlanComparison, PlanInput, PlanSlot, PlannedPick, RecordedTick } from "./picks.ts";
+export { JOB_PLACES, placeAt, stateAt } from "./state-at.ts";
+export type { JobPlace, JobTimes, PlacedJob, PlanState, TimedPlan } from "./state-at.ts";
 export type { ExplainOptions, Explanation, JobWait, WaitEdge, WaitEdgeKind, WaitReason } from "./explain.ts";
 export { MULTIQUEUE_PARAMS, MULTIQUEUE_POLICY } from "./multiqueue/policy.ts";
 export { EARLIEST_DEADLINE_POLICY, FIFO_POLICY, SHORTEST_JOB_POLICY, SHORTEST_REMAINING_POLICY, STRICT_PRIORITY_POLICY } from "./single-queue/policy.ts";
