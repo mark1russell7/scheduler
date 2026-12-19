@@ -125,7 +125,7 @@ export const CASES: readonly Case[] = [
     name: "state",
     input: stateInput,
     expected: () => stateAt(plan, 15),
-    refused: { ...stateInput, at: -1 },
+    refused: { ...stateInput, plan: { ...plan, picks: [...plan.picks, ...plan.picks] } },
     counts: { "scheduler.picks": 4, "scheduler.jobs.unplanned": 0, "scheduler.jobs.backlog": 0, "scheduler.jobs.queued": 0, "scheduler.jobs.working": 2, "scheduler.jobs.done": 2 },
   },
 ];

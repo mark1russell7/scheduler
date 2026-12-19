@@ -46,10 +46,35 @@ describe("stateAt", () => {
     expect(placeAt(row("zero", "a", "L1", 5, 10, 10), 10)).toBe("done");
   });
 
-  it("refuses a time that is not finite, a time before the plan and a job that is in the plan two times", () => {
+  it("refuses a time that is not finite, and a job that is in the plan two times", () => {
     expect(() => stateAt(PLAN, Number.NaN)).toThrow(new RangeError("The time of the state is not a finite number."));
-    expect(() => stateAt(PLAN, 999)).toThrow(new RangeError("The time 999 is before the start of the plan, 1000."));
+    expect(() => stateAt(PLAN, Number.POSITIVE_INFINITY)).toThrow(new RangeError("The time of the state is not a finite number."));
     expect(() => stateAt({ ...PLAN, unplanned: [{ job: "one" }] }, 1000)).toThrow(new RangeError("The plan has the job one two times."));
+  });
+
+  it("gives a state at a time before the start of the plan: each job is in the backlog before its since", () => {
+    expect(stateAt(PLAN, 999).counts).toEqual({ backlog: 2, queue: 1, worker: 1, done: 0 });
+    expect(stateAt(PLAN, -1e9)).toEqual({
+      at: -1e9,
+      jobs: [
+        { job: "run", place: "backlog", queue: "a", worker: null },
+        { job: "one", place: "backlog", queue: "a", worker: "L1" },
+        { job: "two", place: "backlog", queue: "b", worker: "L1" },
+        { job: "far", place: "backlog", queue: null, worker: null },
+      ],
+      counts: { backlog: 4, queue: 0, worker: 0, done: 0 },
+    });
+  });
+
+  it("gives zero counts for an empty plan, at each time", () => {
+    const empty: TimedPlan = { start: 1000, picks: [], unplanned: [] };
+    for (const at of [-5, 1000, 5000]) expect(stateAt(empty, at)).toEqual({ at, jobs: [], counts: { backlog: 0, queue: 0, worker: 0, done: 0 } });
+  });
+
+  it("moves a job whose end is not after its start from the queue to done with no time on a worker", () => {
+    const plan: TimedPlan = { start: 0, picks: [row("zero", "a", "L1", 5, 10, 10)], unplanned: [] };
+    expect([4, 5, 9, 10, 11].map((at) => stateAt(plan, at).jobs[0]?.place)).toEqual(["backlog", "queue", "queue", "done", "done"]);
+    expect(() => stateAt({ ...plan, picks: [row("back", "a", "L1", 5, 10, 9)] }, 10)).toThrow(new RangeError("The times of the job back do not go forward."));
     expect(() => stateAt({ ...PLAN, running: undefined, picks: [row("bad", "a", "L1", 1000, 1300, 1200)] }, 1000)).toThrow(new RangeError("The times of the job bad do not go forward."));
   });
 });
@@ -64,11 +89,14 @@ describe("the laws of stateAt on seeded plans", () => {
         const input = forwardCase(index);
         const plan = deepFreeze(planPicks(input));
         const all = [...input.state.running.map((run) => run.job), ...input.state.waiting].map((job) => job.id).sort();
-        const length = plan.horizonEnd - plan.start + 24 * HOUR;
+        // The times go from one plan length before the start to one plan length after the horizon, so the state is total.
+        const planLength = plan.horizonEnd - plan.start;
+        const length = planLength + 24 * HOUR;
         const last = new Map<string, number>();
         // The instants of the changes are the hard times, so the property reads some of them too.
-        const edges = plan.picks.slice(0, 4).flatMap((pick) => [pick.since, pick.at, pick.end]).filter((at) => at >= plan.start);
-        for (const at of [...parts.map((part) => plan.start + part * length), ...edges].sort((a, b) => a - b)) {
+        const edges = plan.picks.slice(0, 4).flatMap((pick) => [pick.since, pick.at, pick.end]);
+        const wide = parts.map((part) => plan.start - planLength + part * (length + 2 * planLength));
+        for (const at of [...wide, ...parts.map((part) => plan.start + part * length), ...edges, plan.start - planLength, plan.horizonEnd + planLength].sort((a, b) => a - b)) {
           const state = stateAt(plan, at);
           expect(state.jobs.map((job) => job.job).sort()).toEqual(all);
           expect(Object.values(state.counts).reduce((sum, count) => sum + count, 0)).toBe(all.length);
@@ -90,7 +118,9 @@ describe("the laws of stateAt on seeded plans", () => {
         const plan = planPicks(input);
         const jobs = new Map<string, Job>([...input.state.running.map((run) => run.job), ...input.state.waiting].map((job) => [job.id, job]));
         for (const part of parts) {
-          const at = plan.start + part * (plan.horizonEnd - plan.start);
+          // The times go from one plan length before the start to one plan length after the horizon.
+          const planLength = plan.horizonEnd - plan.start;
+          const at = plan.start - planLength + part * 3 * planLength;
           const state = stateAt(plan, at);
           const lanes = state.jobs.filter((job) => job.place === "worker" && job.worker !== null).map((job) => job.worker);
           expect(new Set(lanes).size).toBe(lanes.length);

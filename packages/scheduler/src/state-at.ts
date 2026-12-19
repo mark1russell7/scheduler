@@ -52,7 +52,7 @@ export interface PlacedJob {
   readonly worker: string | null;
 }
 
-/** The state of a plan at a time. Each job of the plan is in it one time. */
+/** The state of a plan at a time. Each job of the plan is in the state one time. */
 export interface PlanState {
   /** The time of the state, in milliseconds. */
   readonly at: number;
@@ -73,17 +73,17 @@ export function placeAt(times: Pick<JobTimes, "since" | "at" | "end">, at: numbe
  * This function gives the state of a plan at a time: the place of each job, and the count of the jobs in each place.
  *
  * - Each job is in exactly one place at each time, and its places go in the order of `JOB_PLACES`.
- * - A job that the plan does not start stays in the backlog.
+ * - A job that the plan does not start stays in the backlog. It has no end in the plan, so it stays there at each time.
+ * - The function is total over the finite times. Before the start of the plan, each job is in the backlog until its `since`.
  * - A plan has no picks after its horizon. After that time, the state shows only the ends of the jobs that run.
  * - The function is pure. The same plan and time give the same state.
  *
  * @param plan - The plan, for example the value of `planPicks`.
- * @param at - The time, in milliseconds, at the start of the plan or after it.
- * @throws RangeError when the time is bad, when a job is in the plan two times, or when its times do not go forward
+ * @param at - The time, in milliseconds. A time before the start or after the horizon is fine.
+ * @throws RangeError when the time is not a finite number, when a job is in the plan two times, or when times do not go forward
  */
 export function stateAt(plan: TimedPlan, at: number): PlanState {
   if (!Number.isFinite(at)) throw new RangeError("The time of the state is not a finite number.");
-  if (at < plan.start) throw new RangeError(`The time ${at} is before the start of the plan, ${plan.start}.`);
   const counts: Record<JobPlace, number> = { backlog: 0, queue: 0, worker: 0, done: 0 };
   const seen = new Set<string>();
   const jobs: PlacedJob[] = [];
