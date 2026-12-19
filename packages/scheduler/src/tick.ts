@@ -5,7 +5,7 @@ import { deriveSeed } from "@mark1russell7/rigor-generators";
 import type { Job, RunningJob, SchedulerState } from "./model.ts";
 import { capacityOf, freeOf, groupStartFacts, rootOf, roomOf, startFacts, type StartFacts } from "./room.ts";
 import { POLICIES } from "./policies.ts";
-import { resolvePolicy, type PickLevel, type PolicyRegistry, type PolicySpec, type PolicyView, type ResolvedPolicy } from "./policy.ts";
+import { resolvePolicy, type PickLevel, type PolicyChoice, type PolicyRegistry, type PolicySpec, type PolicyView, type ResolvedPolicy } from "./policy.ts";
 
 /** One pick: a job that a tick started. */
 export interface JobPick {
@@ -88,6 +88,26 @@ export interface TickOptions {
   readonly limit?: number | undefined;
   /** The end of each job outside the state, by id. A dependency on such a job is complete at its end. */
   readonly outside?: ReadonlyMap<string, number> | undefined;
+  /** This function gets each step of the tick that starts jobs. The records of the picks use it. It must not change the step. */
+  readonly observe?: ((step: PickStep) => void) | undefined;
+}
+
+/** One step of a tick that starts jobs: the choice of the policy, the jobs that start, and the start gate before the step. */
+export interface PickStep {
+  /** The number of the tick, from 0. */
+  readonly tick: number;
+  /** The time of the tick, in milliseconds. */
+  readonly now: number;
+  /** The waiting jobs of the state before the tick, in the order of the state. */
+  readonly waiting: readonly Job[];
+  /** The start gate before the step. Its list `ready` is the list that the policy got. */
+  readonly gate: StartGate;
+  /** The choice of the policy. */
+  readonly choice: PolicyChoice;
+  /** The jobs that start in this step: the chosen job first, then the other jobs of its group. */
+  readonly members: readonly Job[];
+  /** The rules of the tick. */
+  readonly rules: TickRules;
 }
 
 /** The result of the start gate at one time. */
@@ -229,7 +249,8 @@ export function tickWith(state: SchedulerState, policy: ResolvedPolicy, now: num
   const seed = deriveSeed(state.seed, `tick ${state.ticks}`);
   const picks: JobPick[] = [];
   while (picks.length < limit) {
-    const { ready, blocked, needed } = startGate(state, open, running, now, rules);
+    const gate = startGate(state, open, running, now, rules);
+    const { ready, blocked, needed } = gate;
     if (ready.length === 0) break;
     const room = roomOf(capacityOf(state.resources), running.map((run) => run.job));
     const view: PolicyView = {
@@ -255,6 +276,7 @@ export function tickWith(state: SchedulerState, policy: ResolvedPolicy, now: num
     const group = rules.groups === false ? undefined : job.group;
     const members = group === undefined ? [job] : [job, ...ready.filter((item) => item.group === group && item.id !== job.id).map((item) => originals.get(item.id) ?? item)];
     if (picks.length + members.length > limit) break;
+    options.observe?.({ tick: state.ticks, now, waiting: state.waiting, gate, choice, members, rules });
     running = [...running, ...members.map((member) => ({ job: member, start: now }))];
     const ids = new Set(members.map((member) => member.id));
     open = open.filter((item) => !ids.has(item.id));

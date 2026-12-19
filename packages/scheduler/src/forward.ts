@@ -15,7 +15,7 @@ import { POLICIES } from "./policies.ts";
 import { policyProblems, resolvePolicy, type PickLevel, type PolicyRegistry, type PolicySpec, type ResolvedPolicy } from "./policy.ts";
 import { applyEvent } from "./replay.ts";
 import { sizeQuantile } from "./size.ts";
-import { TICK_RULES, tickWith } from "./tick.ts";
+import { TICK_RULES, tickWith, type PickStep } from "./tick.ts";
 
 /** One worker lane of a forward run. */
 export interface ForwardLane {
@@ -231,6 +231,14 @@ interface Clock {
   readonly duration: (job: Job) => number;
   readonly ends: Map<string, number>;
   readonly picks: ForwardPick[];
+  /** This function gets each step of a tick that starts jobs, with the lane of the step or `null` for a run without lanes. */
+  readonly observe?: ((step: PickStep, lane: string | null) => void) | undefined;
+}
+
+/** This function gives the option `observe` of a tick for one lane, or no option. */
+function observeFor(clock: Clock, lane: string | null): ((step: PickStep) => void) | undefined {
+  const observe = clock.observe;
+  return observe === undefined ? undefined : (step) => observe(step, lane);
 }
 
 /** This function adds the picks of one tick to the run, and gives the jobs of the picks. */
@@ -252,7 +260,7 @@ function pickLanes(clock: Clock, state: SchedulerState, lanes: readonly LaneStat
   for (const lane of lanes) {
     if (lane.job !== null) continue;
     if (next.waiting.length === 0) break;
-    const result = tickWith({ ...next, warm: lane.warm === null ? [] : [lane.warm] }, clock.policy, now, TICK_RULES, { limit: 1, outside: clock.outside });
+    const result = tickWith({ ...next, warm: lane.warm === null ? [] : [lane.warm] }, clock.policy, now, TICK_RULES, { limit: 1, outside: clock.outside, observe: observeFor(clock, lane.id) });
     const [job] = record(clock, next, result.picks, now, lane.id);
     if (job === undefined) break;
     next = { ...result.state, warm: state.warm };
@@ -277,6 +285,16 @@ function pickLanes(clock: Clock, state: SchedulerState, lanes: readonly LaneStat
  * @throws RangeError when the input has a problem
  */
 export function forwardRun(input: ForwardInput, registry: PolicyRegistry = POLICIES): ForwardRun {
+  return forwardRunWith(input, registry);
+}
+
+/**
+ * This function does the forward run of `forwardRun`. The function `observe` gets each step of a tick that starts jobs,
+ * with the lane of the step. The plan of the picks uses it.
+ *
+ * @throws RangeError when the input has a problem
+ */
+export function forwardRunWith(input: ForwardInput, registry: PolicyRegistry, observe?: (step: PickStep, lane: string | null) => void): ForwardRun {
   const problems = forwardProblems(input, registry);
   if (problems.length > 0) throw new RangeError(problems.join(" "));
   const horizonEnd = input.start + input.horizonMs;
@@ -286,6 +304,7 @@ export function forwardRun(input: ForwardInput, registry: PolicyRegistry = POLIC
     duration: durationRule(input),
     ends: new Map(),
     picks: [],
+    observe,
   };
   for (const run of input.state.running) clock.ends.set(run.job.id, input.ends?.[run.job.id] ?? run.start + clock.duration(run.job));
   const lanes: LaneState[] | undefined = input.lanes?.lanes.map((lane) => ({ id: lane.id, warm: lane.warm ?? null, job: null }));
@@ -298,7 +317,7 @@ export function forwardRun(input: ForwardInput, registry: PolicyRegistry = POLIC
     if (now < horizonEnd && state.waiting.length > 0) {
       if (lanes !== undefined) state = pickLanes(clock, state, lanes, now);
       else {
-        const result = tickWith(state, clock.policy, now, TICK_RULES, { outside: clock.outside });
+        const result = tickWith(state, clock.policy, now, TICK_RULES, { outside: clock.outside, observe: observeFor(clock, null) });
         record(clock, state, result.picks, now, null);
         state = result.state;
       }

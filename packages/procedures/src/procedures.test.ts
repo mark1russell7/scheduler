@@ -1,0 +1,140 @@
+/** The tests of the procedures: each one gives the value of the plain function of the engine, and refuses a bad input. */
+import { comparePlans, explain, forwardRun, planPicks, recordTick, replay, stateAt, tick, type Job, type PolicySpec, type SchedulerEvent, type SchedulerState } from "@mark1russell7/scheduler";
+import { seedOf } from "@mark1russell7/rigor-generators";
+import { createRegistry, invokePath, outputValue } from "@procedures/client";
+import fc from "fast-check";
+import { describe, expect, it } from "vitest";
+import { CASES } from "../test/support.ts";
+import { schedulerModule, schedulerProcedures } from "./index.ts";
+
+const registry = createRegistry(schedulerModule);
+/** This function calls a procedure with the JSON form of an input, as a call over a wire does. */
+const call = async (name: string, input: unknown): Promise<unknown> => {
+  const path = ["scheduler", name];
+  return outputValue(await invokePath(path, JSON.parse(JSON.stringify(input)) as unknown, { registry }), path);
+};
+const asJson = (value: unknown): unknown => JSON.parse(JSON.stringify(value)) as unknown;
+
+/** The arbitrary of a size: a number or a law. */
+const sizeArb: fc.Arbitrary<Job["size"]> = fc.oneof(
+  fc.integer({ min: 0, max: 50 }),
+  fc.constantFrom<Job["size"]>(
+    { family: "lognormal", mu: 1, sigma: [0.2, 0.5] },
+    { family: "pareto", scale: 1, shape: 2 },
+    { family: "zipf", n: 5, exponent: 1 },
+    { family: "beta", a: 2, b: 3 },
+    { family: "recorded", values: [1, 2, 5] },
+    { family: "mixture", parts: [{ weight: 1, part: { family: "recorded", values: [3] } }, { weight: 2, part: { family: "beta", a: 1, b: 1 } }] },
+  ),
+);
+
+/** The arbitrary of the jobs of a state. A job depends only on an earlier job, so the dependencies have no cycle. */
+const jobsArb: fc.Arbitrary<Job[]> = fc
+  .array(
+    fc.record(
+      {
+        queue: fc.constantFrom("a", "b.x", "b.y"),
+        size: sizeArb,
+        needs: fc.record({ cpu: fc.integer({ min: 0, max: 3 }), mem: fc.integer({ min: 0, max: 3 }) }, { requiredKeys: [] }),
+        dep: fc.option(fc.nat(), { nil: null }),
+        priority: fc.integer({ min: 0, max: 3 }),
+        affinity: fc.constantFrom(null, "k1", "k2"),
+        since: fc.integer({ min: 0, max: 1000 }),
+        deadline: fc.integer({ min: 0, max: 5000 }),
+      },
+      { requiredKeys: ["queue", "size", "needs", "dep", "priority", "affinity", "since"] },
+    ),
+    { maxLength: 10 },
+  )
+  .map((rows) => rows.map(({ dep, ...row }, i): Job => ({ ...row, id: `j${i}`, deps: dep === null || i === 0 ? [] : [`j${dep % i}`] })));
+
+const stateArb: fc.Arbitrary<SchedulerState> = fc
+  .record({ waiting: jobsArb, cpu: fc.integer({ min: 0, max: 6 }), mem: fc.integer({ min: 0, max: 6 }), seed: fc.nat(), reserve: fc.boolean() })
+  .map(({ waiting, cpu, mem, seed, reserve }) => ({
+    resources: [{ id: "cpu", capacity: cpu }, { id: "mem", capacity: mem }],
+    tree: { queues: [{ id: "a", share: 2 }, { id: "b", share: 1, queues: [{ id: "b.x", share: 1 }, { id: "b.y", share: 3 }], spill: "b.x" }], spill: null },
+    waiting,
+    running: [],
+    ended: [],
+    warm: ["k1"],
+    seed,
+    ticks: 0,
+    ...(reserve ? { reservation: { afterMs: 500 } } : {}),
+  }));
+
+const policyArb: fc.Arbitrary<PolicySpec> = fc.constantFrom(
+  { kind: "multiqueue" },
+  { kind: "fifo" },
+  { kind: "shortest-job" },
+  { kind: "fair-share" },
+  { kind: "lottery" },
+  { kind: "drf" },
+  { kind: "backfill" },
+  { kind: "conservative-backfill" },
+);
+
+describe("the procedures of the scheduler", () => {
+  it.each(CASES)("gives the value of the plain function: scheduler.$name", async ({ name, input, expected }) => {
+    expect(await call(name, input)).toEqual(expected());
+  });
+
+  it("gives the same values as the engine on random states, policies and events", async () => {
+    await fc.assert(
+      fc.asyncProperty(stateArb, policyArb, fc.integer({ min: 1000, max: 4000 }), async (state, policy, now) => {
+        const ticked = tick(state, policy, now);
+        expect(await call("tick", { state, policy, now })).toEqual(asJson(ticked));
+        // The state after the tick has running jobs.
+        expect(await call("explain", { state: ticked.state, policy, now })).toEqual(asJson(explain(ticked.state, now, { policy })));
+        const events: SchedulerEvent[] = [
+          ...state.waiting.map((job): SchedulerEvent => ({ type: "submit", at: now, job })),
+          { type: "warm", at: now, keys: ["k2"] },
+          { type: "tick", at: now },
+          { type: "capacity", at: now + 1, resource: "cpu", capacity: 4 },
+          { type: "tick", at: now + 2 },
+        ];
+        const initial = { ...state, waiting: [] };
+        expect(await call("replay", { state: initial, policy, events })).toEqual(asJson(replay(initial, policy, events)));
+        const run = { state, policy, start: now, horizonMs: 60, durations: { kind: "draw", seed: 3 } as const };
+        expect(await call("forward", run)).toEqual(asJson(forwardRun(run)));
+        expect(await call("picks", { state, policy, now })).toEqual(asJson(recordTick(state, policy, now)));
+        const plan = planPicks(run);
+        const fifo = planPicks({ ...run, policy: { kind: "fifo" } });
+        expect(await call("plan", run)).toEqual(asJson(plan));
+        expect(await call("compare", { base: plan, other: fifo })).toEqual(asJson(comparePlans(plan, fifo)));
+        expect(await call("state", { plan, at: now + 5 })).toEqual(asJson(stateAt(plan, now + 5)));
+      }),
+      { seed: seedOf("scheduler procedures: equal to the engine"), numRuns: 100 },
+    );
+  });
+
+  it.each(CASES)("gives VALIDATION_ERROR with the message of the engine: scheduler.$name", async ({ name, refused }) => {
+    await expect(call(name, refused)).rejects.toMatchObject({ code: "VALIDATION_ERROR", path: ["scheduler", name], cause: expect.any(RangeError) as unknown });
+  });
+
+  it.each(CASES)("refuses an unknown field of the call and a state with no jobs: scheduler.$name", async ({ name, input }) => {
+    await expect(call(name, { ...input, polcy: {} })).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+    await expect(call(name, { ...input, state: { resources: [] } })).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+  });
+
+  it("keeps a field of a job that the schema does not know", async () => {
+    const [first] = CASES;
+    const input = structuredClone(first?.input) as { state: { waiting: Record<string, unknown>[] } };
+    for (const job of input.state.waiting) job["label"] = "kept";
+    const out = (await call("tick", input)) as { state: { running: { job: Record<string, unknown> }[] } };
+    expect(out.state.running.map((run) => run.job["label"])).toEqual(["kept", "kept"]);
+  });
+
+  it("declares no effect for each procedure", () => {
+    expect(schedulerProcedures.map((procedure) => procedure.path.join("."))).toEqual([
+      "scheduler.tick",
+      "scheduler.replay",
+      "scheduler.explain",
+      "scheduler.forward",
+      "scheduler.picks",
+      "scheduler.plan",
+      "scheduler.compare",
+      "scheduler.state",
+    ]);
+    for (const procedure of schedulerProcedures) expect(procedure.metadata).toMatchObject({ effects: { reads: [], writes: [] } });
+  });
+});

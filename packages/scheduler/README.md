@@ -19,6 +19,8 @@ The package is not on npm at this time. In this repository, use it with `workspa
 - **The explain query.** `explain(state, now)` gives the reason of each wait, the graph of the waits and its cycles.
 - **The forward run.** `forwardRun(input)` runs a policy forward on a clock to a horizon, on worker lanes, with the sizes as laws.
 - **The simulator.** The entry `/simulate` runs a seeded Monte Carlo of a policy. It gives the value curve with bands and the worth of each job.
+- **The records of the picks.** `recordTick` gives the rule of each pick and the jobs that it passed. `planPicks` gives the plan of the next hour as pick records.
+- **The state of a plan at a time.** `stateAt(plan, at)` gives the place of each job: in the backlog, in its queue, on its worker or done.
 - **The multiqueue policy.** It is the first policy: each queue gets its share of the workers.
 - **The single-queue policies.** First in first out, strict priority with aging, the shortest job first, the shortest remaining time and the earliest deadline first.
 - **The share policies.** Fair share with decayed usage, stride, lottery and dominant resource fairness. Each one reads the tree of queues and the shares.
@@ -194,6 +196,62 @@ picks.map((pick) => `${pick.lane}: ${pick.job} at ${pick.start / HOUR} h`); // [
 ```
 
 The job `d2` starts when `b1` ends. `forwardProblems(input)` gives the problems of an input. Each job that does not start before the horizon has a reason: `outside`, `late` or `horizon`.
+
+## The records of the picks
+
+A pick record tells why a job starts at its time and on its worker. It has these parts:
+
+| Part | Content |
+| --- | --- |
+| `job`, `queue`, `tick`, `at` | The job, its queue, the number of the tick and the time of the pick. |
+| `worker` | The lane of the pick in a plan, or `null` for a tick with no workers. |
+| `rule` | The kind and the params of the policy, the levels of its choice, the job that it chose and the count of the jobs that could start. |
+| `passed` | The jobs that waited before the picked job and did not start, from the job that waited longest. |
+
+Each passed job has its reasons. The reason `policy` tells that the job could start, but the policy chose the pick first. The reasons `capacity`, `room`, `safe-order`, `reservation` and `group` tell that the job could not start. They are the reasons of the explain query.
+
+- `recordTick(state, policy, now)` does one tick. Its picks and its state are the picks and the state of `tick`, and it also gives `records`.
+- `planPicks(input)` gives the plan of a forward run as pick records. Each record has its rank and its planned end. The default horizon is one hour (`PLAN_HORIZON_MS`).
+- `comparePlans(base, other)` gives the change of each job between two plans: `same`, `earlier`, `later`, `worker`, `end`, `added` or `dropped`. A what-if view compares the plan of one policy with the plan of another policy.
+
+```ts
+import { comparePlans, planPicks, type PlanInput } from "@mark1russell7/scheduler";
+
+// The input of the forward run of the example above, with no horizon.
+const plan = planPicks({ ...input, horizonMs: undefined } satisfies PlanInput);
+plan.picks.map((pick) => `${pick.worker}: ${pick.job} (passed ${pick.passed.length})`); // ["w1: b1 (passed 0)", "w2: d1 (passed 1)"]
+const fifo = planPicks({ ...input, horizonMs: undefined, policy: { kind: "fifo" } });
+comparePlans(plan, fifo).changes.map((change) => `${change.job} ${change.kind}`); // ["b1 same", "d1 dropped", "b2 added"]
+```
+
+The plan of one hour starts `b1` and `d1`. The job `b2` starts at 1 h, at the end of the horizon, so the plan does not start it.
+The pick of `d1` passed `b2`, because `b2` is before `d1` in the state, and the policy chose `d1` for the share of its queue.
+The policy `fifo` starts `b2` in place of `d1`.
+
+## The state of a plan at a time
+
+A view can play a plan forward: it moves a clock from the start of the plan, and it draws the state at each time. `stateAt(plan, at)` gives that state. Each job is in exactly one place, and its places go in this order:
+
+| Place | When |
+| --- | --- |
+| `backlog` | Before the time `since`: a dependency of the job is not done. A job that the plan does not start stays in the backlog. |
+| `queue` | From `since` to the planned start: the job can start, and it waits for a worker. |
+| `worker` | From the planned start to the planned end. |
+| `done` | From the planned end. |
+
+```ts
+import { planPicks, stateAt } from "@mark1russell7/scheduler";
+
+const day = planPicks({ ...input, horizonMs: 24 * 3_600_000 });
+[0, 1, 4].map((hour) => stateAt(day, day.start + hour * 3_600_000).counts.done); // [0, 1, 4]
+```
+
+- The function reads only the times of the jobs (`JobTimes`). Thus a host can also give rows of its own.
+- A plan has no picks after its horizon. After that time, the state shows only the ends of the jobs that run.
+- A job that runs at the start is on its worker from its own start, also before the start of the plan.
+- A time before the start is fine: each job is in the backlog until its `since`. Only a time that is not a finite number is refused.
+- `placeAt(times, at)` gives the place of one job.
+- The entry `@mark1russell7/scheduler/state-at` has only these functions, and it imports no module. Thus a page in a browser loads it alone.
 
 ## Events and the replay
 
