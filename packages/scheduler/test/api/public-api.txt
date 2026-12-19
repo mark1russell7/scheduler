@@ -12,7 +12,7 @@ DISPATCH_MEASURES: build/index.d.ts#DISPATCH_MEASURES
 DRF_POLICY: build/index.d.ts#DRF_POLICY
 type DispatchMeasure: build/index.d.ts#DispatchMeasure
 EARLIEST_DEADLINE_POLICY: build/index.d.ts#EARLIEST_DEADLINE_POLICY
-type EndedJob: build/index.d.ts#EndedJob
+type EndedJob: build/policy.chunk.d.ts#EndedJob
 type ExplainOptions: build/index.d.ts#ExplainOptions
 type Explanation: build/index.d.ts#Explanation
 FAIR_SHARE_POLICY: build/index.d.ts#FAIR_SHARE_POLICY
@@ -25,10 +25,10 @@ type ForwardLanes: build/index.d.ts#ForwardLanes
 type ForwardPick: build/index.d.ts#ForwardPick
 type ForwardRun: build/index.d.ts#ForwardRun
 JOB_PLACES: build/state-at.d.ts#JOB_PLACES
-type Job: build/index.d.ts#Job
+type Job: build/policy.chunk.d.ts#Job
 type JobPick: build/index.d.ts#JobPick
 type JobPlace: build/state-at.d.ts#JobPlace
-type JobSize: build/index.d.ts#JobSize
+type JobSize: build/policy.chunk.d.ts#JobSize
 type JobTimes: build/state-at.d.ts#JobTimes
 type JobWait: build/index.d.ts#JobWait
 LOTTERY_POLICY: build/index.d.ts#LOTTERY_POLICY
@@ -39,13 +39,13 @@ type OverdueRule: build/kernel.chunk.d.ts#OverdueRule
 PLAN_HORIZON_MS: build/index.d.ts#PLAN_HORIZON_MS
 POLICIES: build/index.d.ts#POLICIES
 POLICY_COMBINATORS: build/index.d.ts#POLICY_COMBINATORS
-POLICY_SPACE: build/index.d.ts#POLICY_SPACE
-POLICY_STAGE: build/index.d.ts#POLICY_STAGE
+POLICY_SPACE: build/policy.chunk.d.ts#POLICY_SPACE
+POLICY_STAGE: build/policy.chunk.d.ts#POLICY_STAGE
 PORTFOLIO_PICKS: build/index.d.ts#PORTFOLIO_PICKS
 type PassReason: build/index.d.ts#PassReason
 type PassedJob: build/index.d.ts#PassedJob
 type PickDifference: build/index.d.ts#PickDifference
-type PickLevel: build/index.d.ts#PickLevel
+type PickLevel: build/policy.chunk.d.ts#PickLevel
 type PickRecord: build/index.d.ts#PickRecord
 type PickRule: build/index.d.ts#PickRule
 type PlacedJob: build/state-at.d.ts#PlacedJob
@@ -57,28 +57,28 @@ type PlanInput: build/index.d.ts#PlanInput
 type PlanSlot: build/index.d.ts#PlanSlot
 type PlanState: build/state-at.d.ts#PlanState
 type PlannedPick: build/index.d.ts#PlannedPick
-type PolicyChoice: build/index.d.ts#PolicyChoice
-type PolicyDefinition: build/index.d.ts#PolicyDefinition
-type PolicyParams: build/index.d.ts#PolicyParams
-type PolicyRegistry: build/index.d.ts#PolicyRegistry
-type PolicySpec: build/index.d.ts#PolicySpec
+type PolicyChoice: build/policy.chunk.d.ts#PolicyChoice
+type PolicyDefinition: build/policy.chunk.d.ts#PolicyDefinition
+type PolicyParams: build/policy.chunk.d.ts#PolicyParams
+type PolicyRegistry: build/policy.chunk.d.ts#PolicyRegistry
+type PolicySpec: build/policy.chunk.d.ts#PolicySpec
 type PolicyTerm: build/index.d.ts#PolicyTerm
-type PolicyView: build/index.d.ts#PolicyView
+type PolicyView: build/policy.chunk.d.ts#PolicyView
 type PortfolioPick: build/index.d.ts#PortfolioPick
-type Queue: build/index.d.ts#Queue
+type Queue: build/policy.chunk.d.ts#Queue
 type QueueShare: build/kernel.chunk.d.ts#QueueShare
-type QueueTree: build/index.d.ts#QueueTree
+type QueueTree: build/policy.chunk.d.ts#QueueTree
 type RecordedTick: build/index.d.ts#RecordedTick
-type ReservationRule: build/index.d.ts#ReservationRule
-type ResolvedPolicy: build/index.d.ts#ResolvedPolicy
-type Resource: build/index.d.ts#Resource
-type RunningJob: build/index.d.ts#RunningJob
+type ReservationRule: build/policy.chunk.d.ts#ReservationRule
+type ResolvedPolicy: build/policy.chunk.d.ts#ResolvedPolicy
+type Resource: build/policy.chunk.d.ts#Resource
+type RunningJob: build/policy.chunk.d.ts#RunningJob
 SHORTEST_JOB_POLICY: build/index.d.ts#SHORTEST_JOB_POLICY
 SHORTEST_REMAINING_POLICY: build/index.d.ts#SHORTEST_REMAINING_POLICY
 STRICT_PRIORITY_POLICY: build/index.d.ts#STRICT_PRIORITY_POLICY
 STRIDE_POLICY: build/index.d.ts#STRIDE_POLICY
 type SchedulerEvent: build/index.d.ts#SchedulerEvent
-type SchedulerState: build/index.d.ts#SchedulerState
+type SchedulerState: build/policy.chunk.d.ts#SchedulerState
 type ShareEntry: build/kernel.chunk.d.ts#ShareEntry
 type ShareInput: build/kernel.chunk.d.ts#ShareInput
 type SharePick: build/kernel.chunk.d.ts#SharePick
@@ -91,35 +91,35 @@ type WaitEdgeKind: build/index.d.ts#WaitEdgeKind
 type WaitReason: build/index.d.ts#WaitReason
 applyEvent: build/index.d.ts#applyEvent
 comparePlans: build/index.d.ts#comparePlans
-emptyState: build/index.d.ts#emptyState
+emptyState: build/policy.chunk.d.ts#emptyState
 explain: build/index.d.ts#explain
 forwardProblems: build/index.d.ts#forwardProblems
 forwardRun: build/index.d.ts#forwardRun
 hybridPolicy: build/index.d.ts#hybridPolicy
-numberParam: build/index.d.ts#numberParam
+numberParam: build/policy.chunk.d.ts#numberParam
 pickDifference: build/index.d.ts#pickDifference
 placeAt: build/state-at.d.ts#placeAt
 planPicks: build/index.d.ts#planPicks
-policyConfig: build/index.d.ts#policyConfig
-policyOf: build/index.d.ts#policyOf
-policyProblems: build/index.d.ts#policyProblems
-policyRegistry: build/index.d.ts#policyRegistry
-policySpace: build/index.d.ts#policySpace
+policyConfig: build/policy.chunk.d.ts#policyConfig
+policyOf: build/policy.chunk.d.ts#policyOf
+policyProblems: build/policy.chunk.d.ts#policyProblems
+policyRegistry: build/policy.chunk.d.ts#policyRegistry
+policySpace: build/policy.chunk.d.ts#policySpace
 policyTerm: build/index.d.ts#policyTerm
-queuePaths: build/index.d.ts#queuePaths
+queuePaths: build/policy.chunk.d.ts#queuePaths
 readyJobs: build/index.d.ts#readyJobs
 recordTick: build/index.d.ts#recordTick
 replay: build/index.d.ts#replay
-resolvePolicy: build/index.d.ts#resolvePolicy
+resolvePolicy: build/policy.chunk.d.ts#resolvePolicy
 resolveTerm: build/index.d.ts#resolveTerm
 shareOrder: build/kernel.chunk.d.ts#shareOrder
 shareProblems: build/kernel.chunk.d.ts#shareProblems
 shareTargets: build/kernel.chunk.d.ts#shareTargets
-sizeProblem: build/index.d.ts#sizeProblem
-sizeQuantile: build/index.d.ts#sizeQuantile
-sizeRemaining: build/index.d.ts#sizeRemaining
+sizeProblem: build/policy.chunk.d.ts#sizeProblem
+sizeQuantile: build/policy.chunk.d.ts#sizeQuantile
+sizeRemaining: build/policy.chunk.d.ts#sizeRemaining
 stateAt: build/state-at.d.ts#stateAt
-stateProblems: build/index.d.ts#stateProblems
+stateProblems: build/policy.chunk.d.ts#stateProblems
 termProblems: build/index.d.ts#termProblems
 termText: build/index.d.ts#termText
 tick: build/index.d.ts#tick
@@ -136,6 +136,42 @@ multiqueueOrder: build/multiqueue/index.d.ts#multiqueueOrder
 multiqueuePick: build/multiqueue/index.d.ts#multiqueuePick
 multiqueueProblems: build/multiqueue/index.d.ts#multiqueueProblems
 multiqueueTargets: build/multiqueue/index.d.ts#multiqueueTargets
+
+## ./simulate (build/simulate/index.d.ts): names
+
+type ArrivalStream: build/simulate/index.d.ts#ArrivalStream
+type Band: build/simulate/index.d.ts#Band
+type ComparedPolicy: build/simulate/index.d.ts#ComparedPolicy
+type ComparisonRow: build/simulate/index.d.ts#ComparisonRow
+type FittedSizeLaw: build/simulate/index.d.ts#FittedSizeLaw
+type GroupFinish: build/simulate/index.d.ts#GroupFinish
+type JobWorth: build/simulate/index.d.ts#JobWorth
+type MeanInterval: build/simulate/index.d.ts#MeanInterval
+type ReviewStage: build/simulate/index.d.ts#ReviewStage
+type RunRecord: build/simulate/index.d.ts#RunRecord
+SIMULATION_DAY_MS: build/simulate/index.d.ts#SIMULATION_DAY_MS
+SIMULATION_MAX_RUNS: build/simulate/index.d.ts#SIMULATION_MAX_RUNS
+SIMULATION_SCHEMA: build/simulate/index.d.ts#SIMULATION_SCHEMA
+SIMULATION_WORKERS: build/simulate/index.d.ts#SIMULATION_WORKERS
+type Simulation: build/simulate/index.d.ts#Simulation
+type SimulationInput: build/simulate/index.d.ts#SimulationInput
+type SimulationJob: build/simulate/index.d.ts#SimulationJob
+type SimulationRecord: build/simulate/index.d.ts#SimulationRecord
+type SizeFit: build/simulate/index.d.ts#SizeFit
+type SizeLaw: build/simulate/index.d.ts#SizeLaw
+type SizeRecord: build/simulate/index.d.ts#SizeRecord
+type Speedup: build/simulate/index.d.ts#Speedup
+type SpeedupTarget: build/simulate/index.d.ts#SpeedupTarget
+type ValueCurve: build/simulate/index.d.ts#ValueCurve
+type WorkerStep: build/simulate/index.d.ts#WorkerStep
+compareSimulations: build/simulate/index.d.ts#compareSimulations
+costOfDelayScores: build/simulate/index.d.ts#costOfDelayScores
+fitSizeLaws: build/simulate/index.d.ts#fitSizeLaws
+simulate: build/simulate/index.d.ts#simulate
+simulationProblems: build/simulate/index.d.ts#simulationProblems
+simulationSeeds: build/simulate/index.d.ts#simulationSeeds
+withPriorities: build/simulate/index.d.ts#withPriorities
+worthScores: build/simulate/index.d.ts#worthScores
 
 ## ./state-at (build/state-at.d.ts): names
 
@@ -167,15 +203,6 @@ type DispatchMeasure = "ready" | "blocked" | "running" | "oldest-wait" | "utiliz
 
 ### build/index.d.ts#EARLIEST_DEADLINE_POLICY
 export declare const EARLIEST_DEADLINE_POLICY: PolicyDefinition;
-
-### build/index.d.ts#EndedJob
-interface EndedJob {
-  readonly id: string;
-  readonly queue: string;
-  readonly start: number;
-  readonly end: number;
-  readonly done: boolean;
-}
 
 ### build/index.d.ts#ExplainOptions
 interface ExplainOptions {
@@ -280,22 +307,6 @@ interface ForwardRun {
   readonly state: SchedulerState;
 }
 
-### build/index.d.ts#Job
-interface Job {
-  readonly id: string;
-  readonly queue: string;
-  readonly size: JobSize;
-  readonly needs: Readonly<Record<string, number>>;
-  readonly deps: readonly string[];
-  readonly priority: number;
-  readonly affinity: string | null;
-  readonly since: number;
-  readonly deadline?: number | undefined;
-  readonly parent?: string | undefined;
-  readonly claim?: Readonly<Record<string, number>> | undefined;
-  readonly group?: string | undefined;
-}
-
 ### build/index.d.ts#JobPick
 interface JobPick {
   readonly tick: number;
@@ -304,9 +315,6 @@ interface JobPick {
   readonly queue: string;
   readonly levels: readonly PickLevel[];
 }
-
-### build/index.d.ts#JobSize
-type JobSize = number | DistributionSpec;
 
 ### build/index.d.ts#JobWait
 interface JobWait {
@@ -335,12 +343,6 @@ export declare const POLICIES: PolicyRegistry;
 ### build/index.d.ts#POLICY_COMBINATORS
 export declare const POLICY_COMBINATORS: readonly Combinator[];
 
-### build/index.d.ts#POLICY_SPACE
-export declare const POLICY_SPACE = "scheduler-policy";
-
-### build/index.d.ts#POLICY_STAGE
-export declare const POLICY_STAGE = "policy";
-
 ### build/index.d.ts#PORTFOLIO_PICKS
 export declare const PORTFOLIO_PICKS: readonly PortfolioPick[];
 
@@ -362,14 +364,6 @@ interface PickDifference {
   readonly index: number;
   readonly expected: JobPick | null;
   readonly actual: JobPick | null;
-}
-
-### build/index.d.ts#PickLevel
-interface PickLevel {
-  readonly queue: string;
-  readonly target: number;
-  readonly load: number;
-  readonly aging: number;
 }
 
 ### build/index.d.ts#PickRecord
@@ -439,90 +433,15 @@ interface PlannedPick extends PickRecord {
   readonly end: number;
 }
 
-### build/index.d.ts#PolicyChoice
-interface PolicyChoice {
-  readonly job: string;
-  readonly levels?: readonly PickLevel[] | undefined;
-}
-
-### build/index.d.ts#PolicyDefinition
-interface PolicyDefinition {
-  readonly kind: string;
-  readonly params: readonly SpaceParam[];
-  readonly next: (view: PolicyView, params: PolicyParams) => PolicyChoice | null;
-}
-
-### build/index.d.ts#PolicyParams
-type PolicyParams = Readonly<Record<string, ParamValue>>;
-
-### build/index.d.ts#PolicyRegistry
-type PolicyRegistry = ReadonlyMap<string, PolicyDefinition>;
-
-### build/index.d.ts#PolicySpec
-interface PolicySpec {
-  readonly kind: string;
-  readonly params?: PolicyParams | undefined;
-}
-
 ### build/index.d.ts#PolicyTerm
 type PolicyTerm = StrategyTerm;
-
-### build/index.d.ts#PolicyView
-interface PolicyView {
-  readonly now: number;
-  readonly tree: QueueTree;
-  readonly ready: readonly Job[];
-  readonly running: readonly RunningJob[];
-  readonly ended: readonly EndedJob[];
-  readonly resources: readonly Resource[];
-  readonly free: Readonly<Record<string, number>>;
-  readonly warm: readonly string[];
-  readonly seed: number;
-  readonly blocked?: readonly Job[] | undefined;
-  readonly needed?: readonly string[] | undefined;
-}
 
 ### build/index.d.ts#PortfolioPick
 type PortfolioPick = "vote" | "oldest" | "priority" | "deadline";
 
-### build/index.d.ts#Queue
-interface Queue extends QueueShare {
-  readonly queues?: readonly Queue[] | undefined;
-  readonly spill?: string | null | undefined;
-}
-
-### build/index.d.ts#QueueTree
-interface QueueTree {
-  readonly queues: readonly Queue[];
-  readonly spill: string | null;
-}
-
 ### build/index.d.ts#RecordedTick
 interface RecordedTick extends TickResult {
   readonly records: readonly PickRecord[];
-}
-
-### build/index.d.ts#ReservationRule
-interface ReservationRule {
-  readonly afterMs: number;
-}
-
-### build/index.d.ts#ResolvedPolicy
-interface ResolvedPolicy {
-  readonly definition: PolicyDefinition;
-  readonly params: PolicyParams;
-}
-
-### build/index.d.ts#Resource
-interface Resource {
-  readonly id: string;
-  readonly capacity: number;
-}
-
-### build/index.d.ts#RunningJob
-interface RunningJob {
-  readonly job: Job;
-  readonly start: number;
 }
 
 ### build/index.d.ts#SHORTEST_JOB_POLICY
@@ -542,19 +461,6 @@ type SchedulerEvent = FactEvent | {
   readonly type: "tick";
   readonly at: number;
 };
-
-### build/index.d.ts#SchedulerState
-interface SchedulerState {
-  readonly resources: readonly Resource[];
-  readonly tree: QueueTree;
-  readonly waiting: readonly Job[];
-  readonly running: readonly RunningJob[];
-  readonly ended: readonly EndedJob[];
-  readonly warm: readonly string[];
-  readonly seed: number;
-  readonly ticks: number;
-  readonly reservation?: ReservationRule | undefined;
-}
 
 ### build/index.d.ts#TickResult
 interface TickResult {
@@ -625,9 +531,6 @@ export declare function applyEvent(state: SchedulerState, event: FactEvent): Sch
 ### build/index.d.ts#comparePlans
 export declare function comparePlans(base: Plan, other: Plan): PlanComparison;
 
-### build/index.d.ts#emptyState
-export declare function emptyState(tree: QueueTree, resources: readonly Resource[], seed?: number): SchedulerState;
-
 ### build/index.d.ts#explain
 export declare function explain(state: SchedulerState, now: number, options?: ExplainOptions): Explanation;
 
@@ -640,35 +543,14 @@ export declare function forwardRun(input: ForwardInput, registry?: PolicyRegistr
 ### build/index.d.ts#hybridPolicy
 export declare function hybridPolicy(kind: string, term: PolicyTerm, registry?: PolicyRegistry): PolicyDefinition;
 
-### build/index.d.ts#numberParam
-export declare function numberParam(params: PolicyParams, name: string): number;
-
 ### build/index.d.ts#pickDifference
 export declare function pickDifference(expected: readonly JobPick[], actual: readonly JobPick[]): PickDifference | null;
 
 ### build/index.d.ts#planPicks
 export declare function planPicks(input: PlanInput, registry?: PolicyRegistry): Plan;
 
-### build/index.d.ts#policyConfig
-export declare function policyConfig(policy: PolicySpec): StrategyConfig;
-
-### build/index.d.ts#policyOf
-export declare function policyOf(config: StrategyConfig): PolicySpec;
-
-### build/index.d.ts#policyProblems
-export declare function policyProblems(policy: PolicySpec, registry: PolicyRegistry): string[];
-
-### build/index.d.ts#policyRegistry
-export declare function policyRegistry(definitions: readonly PolicyDefinition[]): PolicyRegistry;
-
-### build/index.d.ts#policySpace
-export declare function policySpace(registry: PolicyRegistry): StrategySpace;
-
 ### build/index.d.ts#policyTerm
 export declare function policyTerm(policy: PolicySpec): PolicyTerm;
-
-### build/index.d.ts#queuePaths
-export declare function queuePaths(tree: QueueTree): Map<string, readonly string[]>;
 
 ### build/index.d.ts#readyJobs
 export declare function readyJobs(state: SchedulerState, now?: number): Job[];
@@ -679,23 +561,8 @@ export declare function recordTick(state: SchedulerState, policy: PolicySpec, no
 ### build/index.d.ts#replay
 export declare function replay(initial: SchedulerState, policy: PolicySpec, events: readonly SchedulerEvent[], registry?: PolicyRegistry): TickResult;
 
-### build/index.d.ts#resolvePolicy
-export declare function resolvePolicy(policy: PolicySpec, registry: PolicyRegistry): ResolvedPolicy;
-
 ### build/index.d.ts#resolveTerm
 export declare function resolveTerm(term: PolicyTerm, registry?: PolicyRegistry): ResolvedPolicy;
-
-### build/index.d.ts#sizeProblem
-export declare function sizeProblem(size: JobSize): string | undefined;
-
-### build/index.d.ts#sizeQuantile
-export declare function sizeQuantile(size: JobSize, p: number, seed?: number): number;
-
-### build/index.d.ts#sizeRemaining
-export declare function sizeRemaining(size: JobSize, done: number, p: number, seed?: number): number;
-
-### build/index.d.ts#stateProblems
-export declare function stateProblems(state: SchedulerState): string[];
 
 ### build/index.d.ts#termProblems
 export declare function termProblems(term: unknown, registry?: PolicyRegistry): string[];
@@ -800,6 +667,394 @@ export declare function multiqueueProblems(queues: readonly QueueShare[], spill:
 
 ### build/multiqueue/index.d.ts#multiqueueTargets
 export declare function multiqueueTargets(queues: readonly QueueShare[], spill: string | null, claims: Readonly<Record<string, number>>, hasWork: (id: string) => boolean, workers: number): Map<string, number>;
+
+### build/policy.chunk.d.ts#EndedJob
+interface EndedJob {
+  readonly id: string;
+  readonly queue: string;
+  readonly start: number;
+  readonly end: number;
+  readonly done: boolean;
+}
+
+### build/policy.chunk.d.ts#Job
+interface Job {
+  readonly id: string;
+  readonly queue: string;
+  readonly size: JobSize;
+  readonly needs: Readonly<Record<string, number>>;
+  readonly deps: readonly string[];
+  readonly priority: number;
+  readonly affinity: string | null;
+  readonly since: number;
+  readonly deadline?: number | undefined;
+  readonly parent?: string | undefined;
+  readonly claim?: Readonly<Record<string, number>> | undefined;
+  readonly group?: string | undefined;
+}
+
+### build/policy.chunk.d.ts#JobSize
+type JobSize = number | DistributionSpec;
+
+### build/policy.chunk.d.ts#POLICY_SPACE
+declare const POLICY_SPACE = "scheduler-policy";
+
+### build/policy.chunk.d.ts#POLICY_STAGE
+declare const POLICY_STAGE = "policy";
+
+### build/policy.chunk.d.ts#PickLevel
+interface PickLevel {
+  readonly queue: string;
+  readonly target: number;
+  readonly load: number;
+  readonly aging: number;
+}
+
+### build/policy.chunk.d.ts#PolicyChoice
+interface PolicyChoice {
+  readonly job: string;
+  readonly levels?: readonly PickLevel[] | undefined;
+}
+
+### build/policy.chunk.d.ts#PolicyDefinition
+interface PolicyDefinition {
+  readonly kind: string;
+  readonly params: readonly SpaceParam[];
+  readonly next: (view: PolicyView, params: PolicyParams) => PolicyChoice | null;
+}
+
+### build/policy.chunk.d.ts#PolicyParams
+type PolicyParams = Readonly<Record<string, ParamValue>>;
+
+### build/policy.chunk.d.ts#PolicyRegistry
+type PolicyRegistry = ReadonlyMap<string, PolicyDefinition>;
+
+### build/policy.chunk.d.ts#PolicySpec
+interface PolicySpec {
+  readonly kind: string;
+  readonly params?: PolicyParams | undefined;
+}
+
+### build/policy.chunk.d.ts#PolicyView
+interface PolicyView {
+  readonly now: number;
+  readonly tree: QueueTree;
+  readonly ready: readonly Job[];
+  readonly running: readonly RunningJob[];
+  readonly ended: readonly EndedJob[];
+  readonly resources: readonly Resource[];
+  readonly free: Readonly<Record<string, number>>;
+  readonly warm: readonly string[];
+  readonly seed: number;
+  readonly blocked?: readonly Job[] | undefined;
+  readonly needed?: readonly string[] | undefined;
+}
+
+### build/policy.chunk.d.ts#Queue
+interface Queue extends QueueShare {
+  readonly queues?: readonly Queue[] | undefined;
+  readonly spill?: string | null | undefined;
+}
+
+### build/policy.chunk.d.ts#QueueTree
+interface QueueTree {
+  readonly queues: readonly Queue[];
+  readonly spill: string | null;
+}
+
+### build/policy.chunk.d.ts#ReservationRule
+interface ReservationRule {
+  readonly afterMs: number;
+}
+
+### build/policy.chunk.d.ts#ResolvedPolicy
+interface ResolvedPolicy {
+  readonly definition: PolicyDefinition;
+  readonly params: PolicyParams;
+}
+
+### build/policy.chunk.d.ts#Resource
+interface Resource {
+  readonly id: string;
+  readonly capacity: number;
+}
+
+### build/policy.chunk.d.ts#RunningJob
+interface RunningJob {
+  readonly job: Job;
+  readonly start: number;
+}
+
+### build/policy.chunk.d.ts#SchedulerState
+interface SchedulerState {
+  readonly resources: readonly Resource[];
+  readonly tree: QueueTree;
+  readonly waiting: readonly Job[];
+  readonly running: readonly RunningJob[];
+  readonly ended: readonly EndedJob[];
+  readonly warm: readonly string[];
+  readonly seed: number;
+  readonly ticks: number;
+  readonly reservation?: ReservationRule | undefined;
+}
+
+### build/policy.chunk.d.ts#emptyState
+declare function emptyState(tree: QueueTree, resources: readonly Resource[], seed?: number): SchedulerState;
+
+### build/policy.chunk.d.ts#numberParam
+declare function numberParam(params: PolicyParams, name: string): number;
+
+### build/policy.chunk.d.ts#policyConfig
+declare function policyConfig(policy: PolicySpec): StrategyConfig;
+
+### build/policy.chunk.d.ts#policyOf
+declare function policyOf(config: StrategyConfig): PolicySpec;
+
+### build/policy.chunk.d.ts#policyProblems
+declare function policyProblems(policy: PolicySpec, registry: PolicyRegistry): string[];
+
+### build/policy.chunk.d.ts#policyRegistry
+declare function policyRegistry(definitions: readonly PolicyDefinition[]): PolicyRegistry;
+
+### build/policy.chunk.d.ts#policySpace
+declare function policySpace(registry: PolicyRegistry): StrategySpace;
+
+### build/policy.chunk.d.ts#queuePaths
+declare function queuePaths(tree: QueueTree): Map<string, readonly string[]>;
+
+### build/policy.chunk.d.ts#resolvePolicy
+declare function resolvePolicy(policy: PolicySpec, registry: PolicyRegistry): ResolvedPolicy;
+
+### build/policy.chunk.d.ts#sizeProblem
+declare function sizeProblem(size: JobSize): string | undefined;
+
+### build/policy.chunk.d.ts#sizeQuantile
+declare function sizeQuantile(size: JobSize, p: number, seed?: number): number;
+
+### build/policy.chunk.d.ts#sizeRemaining
+declare function sizeRemaining(size: JobSize, done: number, p: number, seed?: number): number;
+
+### build/policy.chunk.d.ts#stateProblems
+declare function stateProblems(state: SchedulerState): string[];
+
+### build/simulate/index.d.ts#ArrivalStream
+interface ArrivalStream {
+  readonly id: string;
+  readonly rate: number;
+  readonly size: string | number;
+  readonly value?: number | undefined;
+  readonly queue?: string | undefined;
+  readonly group?: string | undefined;
+  readonly priority?: number | undefined;
+}
+
+### build/simulate/index.d.ts#Band
+interface Band {
+  readonly p10: number;
+  readonly p50: number;
+  readonly p90: number;
+}
+
+### build/simulate/index.d.ts#ComparedPolicy
+interface ComparedPolicy {
+  readonly label: string;
+  readonly policy: PolicySpec;
+}
+
+### build/simulate/index.d.ts#ComparisonRow
+interface ComparisonRow {
+  readonly label: string;
+  readonly simulation: Simulation;
+  readonly difference: MeanInterval;
+}
+
+### build/simulate/index.d.ts#FittedSizeLaw
+interface FittedSizeLaw extends SizeLaw {
+  readonly n: number;
+}
+
+### build/simulate/index.d.ts#GroupFinish
+interface GroupFinish {
+  readonly group: string;
+  readonly p50: number | null;
+  readonly p80: number | null;
+  readonly finished: number;
+  readonly chain: Readonly<Record<string, number>>;
+}
+
+### build/simulate/index.d.ts#JobWorth
+interface JobWorth extends MeanInterval {
+  readonly job: string;
+}
+
+### build/simulate/index.d.ts#MeanInterval
+interface MeanInterval {
+  readonly estimate: number;
+  readonly low: number;
+  readonly high: number;
+  readonly level: number;
+  readonly n: number;
+}
+
+### build/simulate/index.d.ts#ReviewStage
+interface ReviewStage {
+  readonly delay: SizeLaw;
+  readonly fixChance: number;
+  readonly fixDelay: SizeLaw;
+  readonly maxRounds?: number | undefined;
+}
+
+### build/simulate/index.d.ts#RunRecord
+interface RunRecord {
+  readonly seed: number;
+  readonly ships: Readonly<Record<string, number | null>>;
+  readonly volume: number;
+}
+
+### build/simulate/index.d.ts#SIMULATION_DAY_MS
+export declare const SIMULATION_DAY_MS = 864e5;
+
+### build/simulate/index.d.ts#SIMULATION_MAX_RUNS
+export declare const SIMULATION_MAX_RUNS = 1e5;
+
+### build/simulate/index.d.ts#SIMULATION_SCHEMA
+export declare const SIMULATION_SCHEMA = "scheduler-simulation/1";
+
+### build/simulate/index.d.ts#SIMULATION_WORKERS
+export declare const SIMULATION_WORKERS = "workers";
+
+### build/simulate/index.d.ts#Simulation
+interface Simulation {
+  readonly curve: ValueCurve;
+  readonly volume: MeanInterval;
+  readonly groups: readonly GroupFinish[];
+  readonly critical: Readonly<Record<string, number>>;
+  readonly worth: readonly JobWorth[];
+  readonly record: SimulationRecord;
+  readonly runs?: readonly RunRecord[] | undefined;
+}
+
+### build/simulate/index.d.ts#SimulationInput
+interface SimulationInput {
+  readonly jobs: readonly SimulationJob[];
+  readonly sizes?: Readonly<Record<string, SizeLaw>> | undefined;
+  readonly workers: number | readonly WorkerStep[];
+  readonly horizonDays: number;
+  readonly policy: PolicySpec;
+  readonly runs: number;
+  readonly seed: number;
+  readonly review?: ReviewStage | undefined;
+  readonly speedups?: readonly Speedup[] | undefined;
+  readonly arrivals?: readonly ArrivalStream[] | undefined;
+  readonly tree?: QueueTree | undefined;
+  readonly worthDays?: number | undefined;
+  readonly worthOf?: readonly string[] | undefined;
+  readonly window?: number | undefined;
+  readonly keepRuns?: boolean | undefined;
+}
+
+### build/simulate/index.d.ts#SimulationJob
+interface SimulationJob {
+  readonly id: string;
+  readonly size: string | number;
+  readonly value?: number | undefined;
+  readonly deps?: readonly string[] | undefined;
+  readonly group?: string | undefined;
+  readonly queue?: string | undefined;
+  readonly priority?: number | undefined;
+  readonly deadline?: number | undefined;
+  readonly since?: number | undefined;
+}
+
+### build/simulate/index.d.ts#SimulationRecord
+interface SimulationRecord {
+  readonly schema: typeof SIMULATION_SCHEMA;
+  readonly input: string;
+  readonly policy: PolicySpec;
+  readonly seed: number;
+  readonly seeds: readonly number[];
+  readonly horizonDays: number;
+  readonly worthDays: number;
+}
+
+### build/simulate/index.d.ts#SizeFit
+interface SizeFit {
+  readonly laws: Readonly<Record<string, FittedSizeLaw>>;
+  readonly skipped: readonly {
+    readonly size: string;
+    readonly reason: string;
+  }[];
+}
+
+### build/simulate/index.d.ts#SizeLaw
+interface SizeLaw {
+  readonly median: number;
+  readonly spread: number;
+}
+
+### build/simulate/index.d.ts#SizeRecord
+interface SizeRecord {
+  readonly size: string;
+  readonly days: number;
+}
+
+### build/simulate/index.d.ts#Speedup
+interface Speedup {
+  readonly job: string;
+  readonly factor: number;
+  readonly target: SpeedupTarget;
+}
+
+### build/simulate/index.d.ts#SpeedupTarget
+type SpeedupTarget = {
+  readonly kind: "workers";
+} | {
+  readonly kind: "queue";
+  readonly queue: string;
+} | {
+  readonly kind: "group";
+  readonly group: string;
+} | {
+  readonly kind: "review";
+};
+
+### build/simulate/index.d.ts#ValueCurve
+interface ValueCurve {
+  readonly days: readonly number[];
+  readonly value: readonly Band[];
+  readonly velocity: readonly Band[];
+  readonly acceleration: readonly Band[];
+}
+
+### build/simulate/index.d.ts#WorkerStep
+interface WorkerStep {
+  readonly day: number;
+  readonly count: number;
+}
+
+### build/simulate/index.d.ts#compareSimulations
+export declare function compareSimulations(input: SimulationInput, policies: readonly ComparedPolicy[], registry?: PolicyRegistry): ComparisonRow[];
+
+### build/simulate/index.d.ts#costOfDelayScores
+export declare function costOfDelayScores(input: SimulationInput): Record<string, number>;
+
+### build/simulate/index.d.ts#fitSizeLaws
+export declare function fitSizeLaws(records: readonly SizeRecord[]): SizeFit;
+
+### build/simulate/index.d.ts#simulate
+export declare function simulate(input: SimulationInput, registry?: PolicyRegistry): Simulation;
+
+### build/simulate/index.d.ts#simulationProblems
+export declare function simulationProblems(input: SimulationInput, registry?: PolicyRegistry): string[];
+
+### build/simulate/index.d.ts#simulationSeeds
+export declare function simulationSeeds(input: Pick<SimulationInput, "seed" | "runs">): number[];
+
+### build/simulate/index.d.ts#withPriorities
+export declare function withPriorities(input: SimulationInput, scores: Readonly<Record<string, number>>): SimulationInput;
+
+### build/simulate/index.d.ts#worthScores
+export declare function worthScores(input: SimulationInput, simulation: Pick<Simulation, "worth">): Record<string, number>;
 
 ### build/state-at.d.ts#JOB_PLACES
 export declare const JOB_PLACES: readonly ["backlog", "queue", "worker", "done"];
