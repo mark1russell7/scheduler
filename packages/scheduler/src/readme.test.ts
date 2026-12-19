@@ -26,6 +26,7 @@ import {
   type SchedulerEvent,
 } from "./index.ts";
 import { multiqueueOrder } from "./multiqueue/index.ts";
+import { simulate, type SimulationInput } from "./simulate/index.ts";
 
 // These tests hold the examples of the README. Change the README and this file together.
 describe("the examples of the README", () => {
@@ -159,5 +160,24 @@ describe("the examples of the README", () => {
     expect(tick(state, { kind: "earliest-deadline" }, 0, registry).picks.map((pick) => pick.job)).toEqual(["d2", "b2", "b3"]);
     const fifo = policyTerm({ kind: "fifo" });
     expect(termProblems({ combinator: "fallback", args: [fifo, fifo] })).toEqual(["The term fallback at the root has the same argument two times."]);
+  });
+
+  it("gives the curve, the group and the worth of the simulator", () => {
+    const input: SimulationInput = {
+      jobs: [
+        { id: "a", size: 1, value: 2, group: "g" },
+        { id: "b", size: 2, value: 3, deps: ["a"], group: "g" },
+      ],
+      workers: 1,
+      horizonDays: 10,
+      policy: { kind: "fifo" },
+      runs: 1,
+      seed: 1,
+      worthOf: ["a"],
+    };
+    const result = simulate(input);
+    expect(result.curve.value.map((band) => band.p50)).toEqual([0, 2, 2, 5, 5, 5, 5, 5, 5, 5, 5]);
+    expect(result.groups[0]).toEqual({ group: "g", p50: 3, p80: 3, finished: 1, chain: { a: 1, b: 1 } });
+    expect(result.worth[0]?.estimate).toBe(39);
   });
 });

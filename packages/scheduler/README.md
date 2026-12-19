@@ -18,6 +18,7 @@ The package is not on npm at this time. In this repository, use it with `workspa
 - **A replay.** `replay(state, policy, events)` gives the pick history of a list of events.
 - **The explain query.** `explain(state, now)` gives the reason of each wait, the graph of the waits and its cycles.
 - **The forward run.** `forwardRun(input)` runs a policy forward on a clock to a horizon, on worker lanes, with the sizes as laws.
+- **The simulator.** The entry `/simulate` runs a seeded Monte Carlo of a policy. It gives the value curve with bands and the worth of each job.
 - **The replay table.** `policyTable(input, policies)` gives the waits and the use of each resource for each policy on one input.
 - **The records of the picks.** `recordTick` gives the rule of each pick and the jobs that it passed. `planPicks` gives the plan of the next hour as pick records.
 - **The state of a plan at a time.** `stateAt(plan, at)` gives the place of each job: in the backlog, in its queue, on its worker or done.
@@ -488,6 +489,53 @@ picks.map((pick) => pick.candidate.ref); // ["a/0", "a/1", "b/0", "a/2"]
 
 The entry has `multiqueueOrder`, `multiqueuePick`, `multiqueueTargets` and `multiqueueProblems`. One tick of the engine gives the picks of `multiqueueOrder` for the same facts. A test holds this for each case of the suite and for random inputs.
 
+## The simulator
+
+The entry `@mark1russell7/scheduler/simulate` runs a seeded Monte Carlo of a policy over the dependency graph of the jobs. Each run uses the tick of the engine on a clock.
+
+- Each job has a size class or a fixed work time in days. It also has a value for each day after it ships, dependencies and an optional group.
+- Each size class has a lognormal law: a median and a spread. `fitSizeLaws(records)` fits the laws from measured sizes with `@mark1russell7/rigor-statistics`.
+- A free worker takes the job that the policy picks. A job is ready when each dependency shipped. The workers are a count, or counts by day.
+- A review stage adds a review delay and fix rounds after the work. The worker is free during the review.
+- A speedup edge makes the work of a target faster by a factor from the ship time of its job. A target is the workers, a queue, a group or the review.
+- A stream of new jobs adds jobs on each day at its rate.
+- Each run gets a seed from the seed of the input. Each job gets its draws from the seed of the run and its id. Thus each policy gets the same draws.
+
+```ts
+import { simulate, type SimulationInput } from "@mark1russell7/scheduler/simulate";
+
+const input: SimulationInput = {
+  jobs: [
+    { id: "a", size: 1, value: 2, group: "g" },
+    { id: "b", size: 2, value: 3, deps: ["a"], group: "g" },
+  ],
+  workers: 1,
+  horizonDays: 10,
+  policy: { kind: "fifo" },
+  runs: 1,
+  seed: 1,
+  worthOf: ["a"],
+};
+
+const result = simulate(input);
+result.curve.value.map((band) => band.p50); // [0, 2, 2, 5, 5, 5, 5, 5, 5, 5, 5]
+result.groups[0]; // { group: "g", p50: 3, p80: 3, finished: 1, chain: { a: 1, b: 1 } }
+result.worth[0]?.estimate; // 39
+```
+
+The result has these parts:
+
+- `curve`: the value curve `V(t)` on each whole day, with p10, p50 and p90 bands. `V(t)` is the sum of the values of the jobs that shipped at day `t` or before. The velocity and the acceleration have bands too.
+- `volume`: the area under `V(t)` over 30 days, in value days, with a bootstrap interval.
+- `groups`: the finish of each group at p50 and p80. Each group also has the share of the runs in which each job is on the longest chain to the finish.
+- `critical`: the critical index of each job. It is the share of the runs in which the job is on the longest chain to the finish of its group.
+- `worth`: the worth of each job of `worthOf`. It is the area between the curve with the job first and the curve without it, over 30 days, as an interval.
+- `record`: the content hash of the input, the policy and the seed of each run. With `keepRuns`, each run has its ship times too.
+
+In the run without the job, the job still takes its work time first. But it gives no value, it opens no dependent job and it starts no speedup. Thus the worth is the gain of the job, and its cost stays in its size. The job `b` of the example does not start without `a`, so the worth of `a` is the full volume.
+
+`compareSimulations(input, policies)` runs each policy on the same seeds. Each row has the paired difference of its volume from the first policy. `withPriorities(input, scores)` gives the rank of a score as priorities for the policy `strict-priority`. `costOfDelayScores(input)` gives the value for each day over the median work time, and `worthScores(input, result)` gives the worth over the median work time.
+
 ## The laws that the tests hold
 
 - The running jobs do not hold more of a resource than its capacity after a tick.
@@ -520,6 +568,10 @@ The entry has `multiqueueOrder`, `multiqueuePick`, `multiqueueTargets` and `mult
 - In a forward run, a lane runs one job at a time, and a job starts after each of its dependencies ends.
 - A recorded table holds the waits and the use of each policy on two recorded inputs. On seeded inputs, the use of each row is the busy time of the lanes.
 - A move of each time of the input moves each pick of a forward run by the same time.
+- In each band of a simulation, p10 is not above p50, and p50 is not above p90. The same seed gives the same simulation.
+- A job with no value, no dependent job and no speedup edge has the worth 0.
+- With one worker and first in first out, a speedup factor above 1 does not make a group finish later on the same seeds.
+- A scale of each value scales the value curve and the volume of a simulation by the same factor.
 
 ## Limits
 
@@ -533,4 +585,6 @@ The entry has `multiqueueOrder`, `multiqueuePick`, `multiqueueTargets` and `mult
 - A tick with a limit of picks does not start a group with more jobs than the rest of the limit.
 - Conservative backfill plans with the estimates of the sizes. A run that is longer than its estimate can delay a reservation, as in EASY backfill.
 - A hybrid keeps no state between picks. A combinator with a memory across ticks, for example a rotation of its arguments, is not in the package.
-- The forward run is the base of a simulator, which is a next step. The roadmap of the repository has the next steps.
+- The simulator gives each job one worker, and it takes no nested jobs and no start groups.
+- A stream of new jobs has the whole part of its rate on each day, and one more job with the chance of the fraction. It is not a Poisson draw.
+- The roadmap of the repository has the next steps.
