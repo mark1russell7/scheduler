@@ -176,6 +176,28 @@ simulationSeeds: build/simulate/index.d.ts#simulationSeeds
 withPriorities: build/simulate/index.d.ts#withPriorities
 worthScores: build/simulate/index.d.ts#worthScores
 
+## ./lease-tree (build/lease-tree.d.ts): names
+
+DeadlockStep: build/lease-tree.d.ts#DeadlockStep
+Draw: build/lease-tree.d.ts#Draw
+DrawPart: build/lease-tree.d.ts#DrawPart
+DrawSource: build/lease-tree.d.ts#DrawSource
+TreeFacts: build/lease-tree.d.ts#TreeFacts
+TreeLease: build/lease-tree.d.ts#TreeLease
+TreeRow: build/lease-tree.d.ts#TreeRow
+WaitNode: build/lease-tree.d.ts#WaitNode
+Waiter: build/lease-tree.d.ts#Waiter
+blocksItself: build/lease-tree.d.ts#blocksItself
+deadlockStep: build/lease-tree.d.ts#deadlockStep
+drawOf: build/lease-tree.d.ts#drawOf
+drawnOf: build/lease-tree.d.ts#drawnOf
+footOf: build/lease-tree.d.ts#footOf
+heldNodes: build/lease-tree.d.ts#heldNodes
+isStuck: build/lease-tree.d.ts#isStuck
+leaseTreeOrder: build/lease-tree.d.ts#leaseTreeOrder
+liveTempIds: build/lease-tree.d.ts#liveTempIds
+unusedOf: build/lease-tree.d.ts#unusedOf
+
 ## ./state-at (build/state-at.d.ts): names
 
 JOB_PLACES: build/state-at.d.ts#JOB_PLACES
@@ -650,6 +672,103 @@ declare function shareProblems(queues: readonly QueueShare[], spill: string | nu
 
 ### build/kernel.chunk.d.ts#shareTargets
 declare function shareTargets(queues: readonly QueueShare[], spill: string | null, running: Readonly<Record<string, number>>, hasWork: (id: string) => boolean, workers: number): Map<string, number>;
+
+### build/lease-tree.d.ts#DeadlockStep
+export interface DeadlockStep {
+  readonly since: Map<string, number>;
+  readonly victim: string | null;
+  readonly stuck: readonly string[];
+}
+
+### build/lease-tree.d.ts#Draw
+export interface Draw {
+  readonly room: number;
+  readonly lentRoom: number;
+  readonly fits: boolean;
+  readonly chain: readonly DrawPart[];
+  readonly free: number;
+  readonly lent: readonly DrawPart[];
+}
+
+### build/lease-tree.d.ts#DrawPart
+export interface DrawPart {
+  readonly id: string;
+  readonly amount: number;
+}
+
+### build/lease-tree.d.ts#DrawSource
+export interface DrawSource {
+  readonly id: string;
+  readonly unused: number;
+}
+
+### build/lease-tree.d.ts#TreeFacts
+export interface TreeFacts {
+  readonly children: (id: string) => readonly string[];
+  readonly hold: (id: string) => number;
+  readonly used: (id: string) => number;
+  readonly lent?: ((id: string) => number) | undefined;
+}
+
+### build/lease-tree.d.ts#TreeLease
+export interface TreeLease {
+  readonly id: string;
+  readonly state: string;
+  readonly parent?: string | undefined;
+}
+
+### build/lease-tree.d.ts#TreeRow
+export interface TreeRow<T extends TreeLease> {
+  readonly lease: T;
+  readonly depth: number;
+}
+
+### build/lease-tree.d.ts#WaitNode
+export interface WaitNode {
+  readonly id: string;
+  readonly parent?: string | undefined;
+  readonly state: "granted" | "waiting";
+  readonly endless?: boolean | undefined;
+}
+
+### build/lease-tree.d.ts#Waiter
+export interface Waiter {
+  readonly id: string;
+  readonly requestedAt: number;
+  readonly need: Readonly<Record<string, number>>;
+  readonly roomAfterEnds: Readonly<Record<string, number>>;
+  readonly roomAfterAll: Readonly<Record<string, number>>;
+}
+
+### build/lease-tree.d.ts#blocksItself
+export declare function blocksItself(waiter: Waiter): boolean;
+
+### build/lease-tree.d.ts#deadlockStep
+export declare function deadlockStep(waiters: readonly Waiter[], since: ReadonlyMap<string, number>, now: number, graceMs: number): DeadlockStep;
+
+### build/lease-tree.d.ts#drawOf
+export declare function drawOf(need: number, chain: readonly DrawSource[], free: number, lenders?: readonly DrawSource[]): Draw;
+
+### build/lease-tree.d.ts#drawnOf
+export declare function drawnOf(id: string, facts: TreeFacts): number;
+
+### build/lease-tree.d.ts#footOf
+export declare function footOf(id: string, facts: TreeFacts, seen?: Set<string>): number;
+
+### build/lease-tree.d.ts#heldNodes
+export declare function heldNodes(nodes: readonly WaitNode[]): Set<string>;
+
+### build/lease-tree.d.ts#isStuck
+export declare function isStuck(waiter: Waiter): boolean;
+
+### build/lease-tree.d.ts#leaseTreeOrder
+export declare function leaseTreeOrder<T extends TreeLease>(leases: readonly T[]): TreeRow<T>[];
+
+### build/lease-tree.d.ts#liveTempIds
+export declare function liveTempIds(leases: readonly TreeLease[]): Set<string>;
+
+### build/lease-tree.d.ts#unusedOf
+export declare function unusedOf(id: string, facts: TreeFacts): number;
 
 ### build/multiqueue/index.d.ts#MultiqueueCandidate
 export interface MultiqueueCandidate {

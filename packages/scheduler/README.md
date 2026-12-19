@@ -18,6 +18,7 @@ The package is not on npm at this time. In this repository, use it with `workspa
 - **A replay.** `replay(state, policy, events)` gives the pick history of a list of events.
 - **The explain query.** `explain(state, now)` gives the reason of each wait, the graph of the waits and its cycles.
 - **The forward run.** `forwardRun(input)` runs a policy forward on a clock to a horizon, on worker lanes, with the sizes as laws.
+- **The grants of a lease tree.** The entry `/lease-tree` gives the room of a tree of leases, the draw of an inner lease and the end of a cycle of waits.
 - **The simulator.** The entry `/simulate` runs a seeded Monte Carlo of a policy. It gives the value curve with bands and the worth of each job.
 - **The replay table.** `policyTable(input, policies)` gives the waits and the use of each resource for each policy on one input.
 - **The records of the picks.** `recordTick` gives the rule of each pick and the jobs that it passed. `planPicks` gives the plan of the next hour as pick records.
@@ -536,6 +537,38 @@ In the run without the job, the job still takes its work time first. But it give
 
 `compareSimulations(input, policies)` runs each policy on the same seeds. Each row has the paired difference of its volume from the first policy. `withPriorities(input, scores)` gives the rank of a score as priorities for the policy `strict-priority`. `costOfDelayScores(input)` gives the value for each day over the median work time, and `worthScores(input, result)` gives the worth over the median work time.
 
+## The grants of a lease tree
+
+The entry `@mark1russell7/scheduler/lease-tree` has the grant rules of a tree of leases for one resource. It imports no module. A lease can hold room inside a lease, and an outer job waits for its inner jobs.
+
+```ts
+import { drawOf, footOf, type TreeFacts } from "@mark1russell7/scheduler/lease-tree";
+
+// A driver of 3000 MB uses 500 MB. A worker of 1000 MB inside it uses 400 MB. A test of 1500 MB inside the worker uses 1200 MB.
+const nodes = [
+  { id: "driver", parent: null, hold: 3000, used: 500 },
+  { id: "worker", parent: "driver", hold: 1000, used: 400 },
+  { id: "test", parent: "worker", hold: 1500, used: 1200 },
+];
+const facts: TreeFacts = {
+  children: (id) => nodes.filter((node) => node.parent === id).map((node) => node.id),
+  hold: (id) => nodes.find((node) => node.id === id)?.hold ?? 0,
+  used: (id) => nodes.find((node) => node.id === id)?.used ?? 0,
+};
+footOf("worker", facts); // 1900
+const draw = drawOf(1500, [{ id: "worker", unused: 600 }, { id: "driver", unused: 1500 }], 0);
+draw.chain; // [{ id: "worker", amount: 600 }, { id: "driver", amount: 900 }]
+```
+
+- `footOf(id, facts)` gives the room of a subtree: the larger of the hold, and the use plus the lent room plus the rooms of the children.
+- `drawnOf` gives the part of a hold that the children and the borrowers took. `unusedOf` gives the rest of the hold.
+- `drawOf(need, chain, free, lenders)` takes from the chain of outer leases first, the nearest first. Then it takes from the free room, then from the lenders.
+- The lent room first fills a free room below 0, because the pool already promised that part.
+- `heldNodes(nodes)` gives the granted leases that cannot end before a wait ends.
+- `isStuck` and `blocksItself` tell if a waiting lease cannot fit after the end of the other leases.
+- `deadlockStep(waiters, since, now, graceMs)` cancels one stuck lease after the grace time: the youngest that its own tree blocks, else the youngest.
+- `leaseTreeOrder(leases)` orders leases as a tree with a depth. `liveTempIds(leases)` gives each active lease and each outer lease of an active lease.
+
 ## The laws that the tests hold
 
 - The running jobs do not hold more of a resource than its capacity after a tick.
@@ -572,6 +605,8 @@ In the run without the job, the job still takes its work time first. But it give
 - A job with no value, no dependent job and no speedup edge has the worth 0.
 - With one worker and first in first out, a speedup factor above 1 does not make a group finish later on the same seeds.
 - A scale of each value scales the value curve and the volume of a simulation by the same factor.
+- A seeded test makes forests of leases. In each tree, the sum of the unused holds is the room of the root less the uses and the lent rooms.
+- The parts of a draw add up to the need when it fits, and to the room when it does not. No part is more than the unused hold of its source.
 
 ## Limits
 

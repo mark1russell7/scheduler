@@ -27,6 +27,7 @@ import {
 } from "./index.ts";
 import { multiqueueOrder } from "./multiqueue/index.ts";
 import { simulate, type SimulationInput } from "./simulate/index.ts";
+import { drawOf, footOf, type TreeFacts } from "./lease-tree.ts";
 
 // These tests hold the examples of the README. Change the README and this file together.
 describe("the examples of the README", () => {
@@ -179,5 +180,21 @@ describe("the examples of the README", () => {
     expect(result.curve.value.map((band) => band.p50)).toEqual([0, 2, 2, 5, 5, 5, 5, 5, 5, 5, 5]);
     expect(result.groups[0]).toEqual({ group: "g", p50: 3, p80: 3, finished: 1, chain: { a: 1, b: 1 } });
     expect(result.worth[0]?.estimate).toBe(39);
+  });
+
+  it("gives the room and the draw of the lease tree", () => {
+    const nodes = [
+      { id: "driver", parent: null, hold: 3000, used: 500 },
+      { id: "worker", parent: "driver", hold: 1000, used: 400 },
+      { id: "test", parent: "worker", hold: 1500, used: 1200 },
+    ];
+    const facts: TreeFacts = {
+      children: (id) => nodes.filter((node) => node.parent === id).map((node) => node.id),
+      hold: (id) => nodes.find((node) => node.id === id)?.hold ?? 0,
+      used: (id) => nodes.find((node) => node.id === id)?.used ?? 0,
+    };
+    expect(footOf("worker", facts)).toBe(1900);
+    const draw = drawOf(1500, [{ id: "worker", unused: 600 }, { id: "driver", unused: 1500 }], 0);
+    expect(draw.chain).toEqual([{ id: "worker", amount: 600 }, { id: "driver", amount: 900 }]);
   });
 });
