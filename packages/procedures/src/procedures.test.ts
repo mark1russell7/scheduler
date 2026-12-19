@@ -1,5 +1,5 @@
 /** The tests of the procedures: each one gives the value of the plain function of the engine, and refuses a bad input. */
-import { comparePlans, explain, forwardRun, planPicks, recordTick, replay, stateAt, tick, type Job, type PolicySpec, type SchedulerEvent, type SchedulerState } from "@mark1russell7/scheduler";
+import { comparePlans, explain, forwardRun, planPicks, policyTable, recordTick, replay, stateAt, tick, type Job, type PolicySpec, type SchedulerEvent, type SchedulerState } from "@mark1russell7/scheduler";
 import { seedOf } from "@mark1russell7/rigor-generators";
 import { createRegistry, invokePath, outputValue } from "@procedures/client";
 import fc from "fast-check";
@@ -102,6 +102,9 @@ describe("the procedures of the scheduler", () => {
         expect(await call("plan", run)).toEqual(asJson(plan));
         expect(await call("compare", { base: plan, other: fifo })).toEqual(asJson(comparePlans(plan, fifo)));
         expect(await call("state", { plan, at: now + 5 })).toEqual(asJson(stateAt(plan, now + 5)));
+        const { policy: _policy, ...table } = run;
+        const policies = [policy, { kind: "fifo" }];
+        expect(await call("table", { ...table, policies })).toEqual(asJson(policyTable(table, policies)));
       }),
       { seed: seedOf("scheduler procedures: equal to the engine"), numRuns: 100 },
     );
@@ -134,6 +137,7 @@ describe("the procedures of the scheduler", () => {
       "scheduler.plan",
       "scheduler.compare",
       "scheduler.state",
+      "scheduler.table",
     ]);
     for (const procedure of schedulerProcedures) expect(procedure.metadata).toMatchObject({ effects: { reads: [], writes: [] } });
   });

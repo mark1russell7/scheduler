@@ -5,7 +5,7 @@ import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-ho
 import { Client, createRegistry, LocalTransport, pathToMethod } from "@procedures/client";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { CASES, PRIVATE_TEXT } from "../test/support.ts";
-import { schedulerModule, SCHEDULER_METRICS, SCHEDULER_SCOPE } from "./index.ts";
+import { OTHER_POLICY, policyId, schedulerModule, SCHEDULER_METRICS, SCHEDULER_SCOPE } from "./index.ts";
 
 const capture = captureTelemetry();
 const client = new Client({ transport: new LocalTransport({ registry: createRegistry(schedulerModule) }) });
@@ -14,6 +14,12 @@ let unregister: () => void = () => undefined;
 const call = (name: string, input: object): Promise<unknown> => client.call(pathToMethod(["scheduler", name]), input);
 const engineSpans = async () => (await capture.spans()).filter((span) => span.instrumentationScope.name === SCHEDULER_SCOPE);
 const engineRecords = async () => (await capture.logRecords()).filter((record) => record.instrumentationScope.name === SCHEDULER_SCOPE);
+/** This function gives the attribute of the policy ids of a case for the span and the log record. */
+const policyOf = (policyIds: string | readonly string[] | undefined): Record<string, string | readonly string[]> =>
+  policyIds === undefined ? {} : { "scheduler.policy": policyIds };
+/** This function gives the attribute of the policy id of a case for a metric point: only a call with one policy has it. */
+const pointPolicyOf = (policyIds: string | readonly string[] | undefined): Record<string, string> =>
+  typeof policyIds === "string" ? { "scheduler.policy": policyIds } : {};
 /** This function gives the points of the metrics of the package, in the order of their names. */
 const enginePoints = async () => {
   const names = Object.values(SCHEDULER_METRICS);
@@ -34,32 +40,32 @@ afterAll(async () => {
 });
 
 describe("the telemetry of a call", () => {
-  it.each(CASES)("gives one span inside the span of the call, with the counts: scheduler.$name", async ({ name, input, counts }) => {
+  it.each(CASES)("gives one span inside the span of the call, with the policy id and the counts: scheduler.$name", async ({ name, input, counts, policyIds }) => {
     await call(name, input);
     const spans = await engineSpans();
     expect(spans.map((span) => span.name)).toEqual([`scheduler.${name} engine`]);
     const [span] = spans;
     expect(span?.kind).toBe(SpanKind.INTERNAL);
-    expect(span?.attributes).toEqual({ "scheduler.procedure": `scheduler.${name}`, ...counts });
+    expect(span?.attributes).toEqual({ "scheduler.procedure": `scheduler.${name}`, ...policyOf(policyIds), ...counts });
     const parent = (await capture.spans()).find((each) => each.name === `scheduler.${name}` && each.kind === SpanKind.CLIENT);
     expect(span?.parentSpanContext?.spanId).toBe(parent?.spanContext().spanId);
     expect(span?.spanContext().traceId).toBe(parent?.spanContext().traceId);
   });
 
-  it.each(CASES)("gives one point of the count and one of the duration: scheduler.$name", async ({ name, input }) => {
+  it.each(CASES)("gives one point of the count and one of the duration: scheduler.$name", async ({ name, input, policyIds }) => {
     await call(name, input);
-    const attributes = { "scheduler.procedure": `scheduler.${name}` };
+    const attributes = { "scheduler.procedure": `scheduler.${name}`, ...pointPolicyOf(policyIds) };
     expect(await enginePoints()).toEqual([
       { name: "scheduler.call.duration", attributes },
       { name: "scheduler.calls", attributes },
     ]);
   });
 
-  it.each(CASES)("gives one log record in the trace of the span: scheduler.$name", async ({ name, input, counts }) => {
+  it.each(CASES)("gives one log record in the trace of the span: scheduler.$name", async ({ name, input, counts, policyIds }) => {
     await call(name, input);
     const records = await engineRecords();
     expect(records.map((record) => [record.severityText, record.body])).toEqual([["INFO", `scheduler.${name} is complete`]]);
-    expect(records[0]?.attributes).toEqual({ "scheduler.procedure": `scheduler.${name}`, ...counts });
+    expect(records[0]?.attributes).toEqual({ "scheduler.procedure": `scheduler.${name}`, ...policyOf(policyIds), ...counts });
     const [span] = await engineSpans();
     expect(records[0]?.spanContext).toMatchObject({ traceId: span?.spanContext().traceId, spanId: span?.spanContext().spanId });
   });
@@ -74,13 +80,16 @@ describe("the telemetry of a call", () => {
     expect(JSON.stringify(await capture.metricPoints())).not.toContain(PRIVATE_TEXT);
   });
 
-  it.each(CASES)("marks a refused call on the span, the metrics and an error record: scheduler.$name", async ({ name, refused }) => {
+  it.each(CASES)("marks a refused call on the span, the metrics and an error record: scheduler.$name", async ({ name, refused, policyIds }) => {
     await expect(call(name, refused)).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
     const [span] = await engineSpans();
     expect(span?.status.code).toBe(SpanStatusCode.ERROR);
     expect(span?.attributes["error.type"]).toBe("VALIDATION_ERROR");
     expect(span?.events.map((event) => event.name)).toEqual(["exception"]);
-    const attributes = { "scheduler.procedure": `scheduler.${name}`, "error.type": "VALIDATION_ERROR" };
+    // A kind that the package does not know has the policy id _OTHER.
+    const refusedPolicy = (refused as { policy?: { kind: string } }).policy;
+    const policyIdOfRefused = refusedPolicy === undefined ? policyIds : policyId(refusedPolicy);
+    const attributes = { "scheduler.procedure": `scheduler.${name}`, ...pointPolicyOf(policyIdOfRefused), "error.type": "VALIDATION_ERROR" };
     expect(await enginePoints()).toEqual([
       { name: "scheduler.call.duration", attributes },
       { name: "scheduler.calls", attributes },
@@ -88,6 +97,31 @@ describe("the telemetry of a call", () => {
     const records = await engineRecords();
     expect(records.map((record) => [record.severityText, record.body])).toEqual([["ERROR", `scheduler.${name} failed`]]);
     expect(records[0]?.attributes["exception.message"]).toBe(span?.status.message);
+    expect(records[0]?.attributes["scheduler.policy"]).toEqual(span?.attributes["scheduler.policy"]);
     expect(records[0]?.spanContext?.spanId).toBe(span?.spanContext().spanId);
+  });
+});
+
+describe("the policy id of a call", () => {
+  it("is the kind of a known policy, with no value of its params", async () => {
+    const [tickCase] = CASES;
+    await call("tick", { ...tickCase?.input, policy: { kind: "multiqueue", params: { agingMs: 1000 } } });
+    const [span] = await engineSpans();
+    expect(span?.attributes["scheduler.policy"]).toBe("multiqueue");
+  });
+
+  it("is _OTHER for a kind that the package does not know, on each signal", async () => {
+    const tableCase = CASES.find((each) => each.name === "table");
+    await expect(call("table", tableCase?.refused ?? {})).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+    const [span] = await engineSpans();
+    expect(span?.attributes["scheduler.policy"]).toEqual(["multiqueue", OTHER_POLICY]);
+    const [record] = await engineRecords();
+    expect(record?.attributes["scheduler.policy"]).toEqual(["multiqueue", OTHER_POLICY]);
+  });
+
+  it("gives _OTHER for a value with no text kind", () => {
+    expect(policyId({ kind: "fifo" })).toBe("fifo");
+    expect(policyId({ kind: "toString" })).toBe(OTHER_POLICY);
+    expect(policyId({ kind: 7 } as unknown as { kind: string })).toBe(OTHER_POLICY);
   });
 });

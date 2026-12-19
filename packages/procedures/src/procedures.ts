@@ -1,6 +1,6 @@
 /**
  * The procedures of the scheduler engine: `scheduler.tick`, `scheduler.replay`, `scheduler.explain`, `scheduler.forward`,
- * `scheduler.picks`, `scheduler.plan`, `scheduler.compare` and `scheduler.state`.
+ * `scheduler.picks`, `scheduler.plan`, `scheduler.compare`, `scheduler.state` and `scheduler.table`.
  *
  * Each procedure uses the plain function of `@mark1russell7/scheduler` with the policies of that package. The engine stays pure:
  * a procedure has no effect, and the time comes from the input. The telemetry is in the wrapper only.
@@ -10,6 +10,7 @@ import {
   explain,
   forwardRun,
   planPicks,
+  policyTable,
   recordTick,
   replay,
   stateAt,
@@ -21,6 +22,7 @@ import {
   type PlanComparison,
   type PlanInput,
   type PlanState,
+  type PolicyRow,
   type RecordedTick,
   type SchedulerState,
   type TickResult,
@@ -39,12 +41,15 @@ import {
   replayInputSchema,
   stateInputSchema,
   stateOutputSchema,
+  tableInputSchema,
+  tableOutputSchema,
   tickInputSchema,
   tickOutputSchema,
   type CompareInput,
   type ExplainInput,
   type ReplayInput,
   type StateInput,
+  type TableInput,
   type TickInput,
 } from "./schemas.ts";
 import { observed, type Counts } from "./telemetry.ts";
@@ -63,7 +68,12 @@ export const schedulerTick: AnyProcedure = createProcedure()
   .handler(
     async (input: TickInput): Promise<TickResult> =>
       observed(
-        { path: ["scheduler", "tick"], input: stateCounts(input.state), output: (result: TickResult) => ({ "scheduler.picks": result.picks.length }) },
+        {
+          path: ["scheduler", "tick"],
+          policy: input.policy,
+          input: stateCounts(input.state),
+          output: (result: TickResult) => ({ "scheduler.picks": result.picks.length }),
+        },
         () => tick(input.state, input.policy, input.now),
       ),
   )
@@ -80,6 +90,7 @@ export const schedulerReplay: AnyProcedure = createProcedure()
       observed(
         {
           path: ["scheduler", "replay"],
+          policy: input.policy,
           input: { ...stateCounts(input.state), "scheduler.events": input.events.length },
           output: (result: TickResult) => ({ "scheduler.picks": result.picks.length }),
         },
@@ -99,6 +110,7 @@ export const schedulerExplain: AnyProcedure = createProcedure()
       observed(
         {
           path: ["scheduler", "explain"],
+          policy: input.policy,
           input: stateCounts(input.state),
           output: (result: Explanation) => ({ "scheduler.cycles": result.cycles.length, "scheduler.jobs.stuck": result.stuck.length }),
         },
@@ -118,6 +130,7 @@ export const schedulerForward: AnyProcedure = createProcedure()
       observed(
         {
           path: ["scheduler", "forward"],
+          policy: input.policy,
           input: stateCounts(input.state),
           output: (result: ForwardRun) => ({ "scheduler.picks": result.picks.length, "scheduler.jobs.unplanned": result.unplanned.length }),
         },
@@ -142,6 +155,7 @@ export const schedulerPicks: AnyProcedure = createProcedure()
       observed(
         {
           path: ["scheduler", "picks"],
+          policy: input.policy,
           input: stateCounts(input.state),
           output: (result: RecordedTick) => ({ "scheduler.picks": result.picks.length, "scheduler.jobs.passed": passedCount(result.records) }),
         },
@@ -161,6 +175,7 @@ export const schedulerPlan: AnyProcedure = createProcedure()
       observed(
         {
           path: ["scheduler", "plan"],
+          policy: input.policy,
           input: stateCounts(input.state),
           output: (result: Plan) => ({
             "scheduler.picks": result.picks.length,
@@ -216,6 +231,35 @@ export const schedulerState: AnyProcedure = createProcedure()
   )
   .build();
 
+/** This function gives the count of the jobs that start in all rows of a table. */
+function startedCount(rows: readonly PolicyRow[]): number {
+  return rows.reduce((sum, row) => sum + row.started, 0);
+}
+
+/** The procedure `scheduler.table`: the replay table, one forward run for each policy on the same input. */
+export const schedulerTable: AnyProcedure = createProcedure()
+  .path(["scheduler", "table"])
+  .input(tableInputSchema)
+  .output(tableOutputSchema)
+  .meta({
+    description: "Run each policy forward on the same jobs, and give for each policy the waits of the jobs and the use of each resource",
+    output: "json",
+    effects: PURE_EFFECTS,
+  })
+  .handler(async (input: TableInput): Promise<PolicyRow[]> => {
+    const { policies, ...run } = input;
+    return observed(
+      {
+        path: ["scheduler", "table"],
+        policy: policies,
+        input: { ...stateCounts(input.state), "scheduler.policies": policies.length },
+        output: (rows: PolicyRow[]) => ({ "scheduler.picks": startedCount(rows) }),
+      },
+      () => policyTable(run, policies),
+    );
+  })
+  .build();
+
 /** The procedures of the package. */
 export const schedulerProcedures: readonly AnyProcedure[] = [
   schedulerTick,
@@ -226,4 +270,5 @@ export const schedulerProcedures: readonly AnyProcedure[] = [
   schedulerPlan,
   schedulerCompare,
   schedulerState,
+  schedulerTable,
 ];

@@ -5,6 +5,7 @@ import {
   explain,
   forwardRun,
   planPicks,
+  policyTable,
   recordTick,
   replay,
   stateAt,
@@ -16,7 +17,7 @@ import {
   type SchedulerEvent,
   type SchedulerState,
 } from "@mark1russell7/scheduler";
-import type { CompareInput, ExplainInput, ReplayInput, StateInput, TickInput } from "../src/index.ts";
+import type { CompareInput, ExplainInput, ReplayInput, StateInput, TableInput, TickInput } from "../src/index.ts";
 
 /** A text of the input. The signals of a good call do not hold it. */
 export const PRIVATE_TEXT = "synthetic-private-text";
@@ -58,10 +59,17 @@ const fifoPlan = planPicks({ ...planInput, policy: { kind: "fifo" } });
 const plan = planPicks(planInput);
 const compareInput: CompareInput = { base: plan, other: fifoPlan };
 const stateInput: StateInput = { plan, at: 15 };
+const { policy: _policy, ...run } = forwardInput;
+const tablePolicies: PolicySpec[] = [policy, { kind: "fifo" }, { kind: "lottery" }];
+const tableInput: TableInput = { ...run, policies: tablePolicies };
 
-/** One procedure with a good input, the value of the plain function, an input that the engine refuses, and the counts of the good call. */
+/**
+ * One procedure with a good input, the value of the plain function, an input that the engine refuses, and the counts of the good call.
+ * The policy ids are the value of the attribute `scheduler.policy` of a good call, or `undefined` for a call with no policy.
+ */
 export interface Case {
-  readonly name: "tick" | "replay" | "explain" | "forward" | "picks" | "plan" | "compare" | "state";
+  readonly name: "tick" | "replay" | "explain" | "forward" | "picks" | "plan" | "compare" | "state" | "table";
+  readonly policyIds?: string | readonly string[];
   readonly input: object;
   readonly expected: () => unknown;
   readonly refused: object;
@@ -74,6 +82,7 @@ const unknownPolicy: PolicySpec = { kind: "no-such-policy" };
 export const CASES: readonly Case[] = [
   {
     name: "tick",
+    policyIds: "multiqueue",
     input: tickInput,
     expected: () => tick(state, policy, 0),
     refused: { ...tickInput, policy: unknownPolicy },
@@ -81,6 +90,7 @@ export const CASES: readonly Case[] = [
   },
   {
     name: "replay",
+    policyIds: "multiqueue",
     input: replayInput,
     expected: () => replay(empty, policy, events),
     refused: { ...replayInput, events: [{ type: "end", at: 0, job: "no-such-job" }] },
@@ -88,6 +98,7 @@ export const CASES: readonly Case[] = [
   },
   {
     name: "explain",
+    policyIds: "multiqueue",
     input: explainInput,
     expected: () => explain(state, 0, { policy }),
     refused: { ...explainInput, policy: unknownPolicy },
@@ -95,6 +106,7 @@ export const CASES: readonly Case[] = [
   },
   {
     name: "forward",
+    policyIds: "multiqueue",
     input: forwardInput,
     expected: () => forwardRun(forwardInput),
     refused: { ...forwardInput, horizonMs: -1 },
@@ -102,6 +114,7 @@ export const CASES: readonly Case[] = [
   },
   {
     name: "picks",
+    policyIds: "multiqueue",
     input: tickInput,
     expected: () => recordTick(state, policy, 0),
     refused: { ...tickInput, policy: unknownPolicy },
@@ -109,6 +122,7 @@ export const CASES: readonly Case[] = [
   },
   {
     name: "plan",
+    policyIds: "multiqueue",
     input: planInput,
     expected: () => planPicks(planInput),
     refused: { ...planInput, horizonMs: -1 },
@@ -127,5 +141,13 @@ export const CASES: readonly Case[] = [
     expected: () => stateAt(plan, 15),
     refused: { ...stateInput, plan: { ...plan, picks: [...plan.picks, ...plan.picks] } },
     counts: { "scheduler.picks": 4, "scheduler.jobs.unplanned": 0, "scheduler.jobs.backlog": 0, "scheduler.jobs.queued": 0, "scheduler.jobs.working": 2, "scheduler.jobs.done": 2 },
+  },
+  {
+    name: "table",
+    policyIds: ["multiqueue", "fifo", "lottery"],
+    input: tableInput,
+    expected: () => policyTable(run, tablePolicies),
+    refused: { ...tableInput, policies: [policy, unknownPolicy] },
+    counts: { "scheduler.jobs.waiting": 4, "scheduler.jobs.running": 0, "scheduler.policies": 3, "scheduler.picks": 12 },
   },
 ];

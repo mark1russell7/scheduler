@@ -18,6 +18,7 @@ The package is not on npm at this time. In this repository, use it with `workspa
 | `scheduler.plan` | The input of `scheduler.forward`, with an optional `horizonMs` | The plan of the next hour as pick records: the value of `planPicks`. |
 | `scheduler.compare` | `base`, `other`: two plans | The change of each job between the two plans: the value of `comparePlans`. |
 | `scheduler.state` | `plan`: a plan, `at`: a time | The place of each job of the plan at the time, and the count of each place: the value of `stateAt`. |
+| `scheduler.table` | The input of `scheduler.forward`, with a list `policies` in place of `policy` | For each policy, the started jobs, the waits and the use of each resource: the value of `policyTable`. |
 
 Each time is in milliseconds and comes from the input, because the engine has no clock.
 
@@ -52,12 +53,14 @@ Each call that reaches the engine gives these signals. The scope of each one is 
 
 | Signal | Name | Content |
 | --- | --- | --- |
-| Span | `scheduler.tick engine` | It is a child of the span of the call. It has the counts of the jobs, the events, the picks, the passed jobs and the changes. |
+| Span | `scheduler.tick engine` | It is a child of the span of the call. It has the policy id and the counts of the jobs, the events, the picks, the passed jobs and the changes. |
 | Counter | `scheduler.calls` | The rate of the calls. A failed call has the attribute `error.type`, so the counter also gives the errors. |
 | Histogram | `scheduler.call.duration` | The time of the engine, in seconds. |
 | Log record | `scheduler.tick is complete` | The level is INFO, or ERROR with the error record for a failed call. |
 
-The metrics have two attributes: `scheduler.procedure` and `error.type`. A good call writes no text of its input. The counts of a pick record and a plan are numbers only. The signals of a failed call have the message of the engine, and that message can name a job or a queue.
+The metrics have three attributes: `scheduler.procedure`, `scheduler.policy` and `error.type`. A good call writes no text of its input.
+
+The policy id in `scheduler.policy` is the kind of the policy, for example `fifo`. A kind that the package does not know has the id `_OTHER`, so the metrics keep a low cardinality. A call with no policy has no policy id. The span and the log record of `scheduler.table` have the list of the ids of its policies, and its metric points have no policy id. The counts of a pick record and a plan are numbers only. The signals of a failed call have the message of the engine, and that message can name a job or a queue.
 
 The package registers no provider. A host starts OpenTelemetry, for example with `@mark1russell7/otel-ts/node`. With no provider, the signals do nothing.
 
@@ -65,6 +68,7 @@ The package registers no provider. A host starts OpenTelemetry, for example with
 
 - Each procedure gives the value of the plain function, on examples and on 100 seeded states with 8 policies and 6 laws of sizes.
 - Each call gives one span, one point of each metric and one log record, in the trace of the caller. Without the span, the test fails.
+- Each signal of a call with a policy has the policy id. Without the policy id on the span, 16 tests fail.
 - The propagation gate passes for a call of each procedure over a message port. The copy of the gate that loses the context fails.
 
 ## Limits
