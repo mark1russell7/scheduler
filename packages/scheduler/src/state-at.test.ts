@@ -80,7 +80,7 @@ describe("stateAt", () => {
 });
 
 describe("the laws of stateAt on seeded plans", () => {
-  // Each case is a seeded forward input, and the times go from the start to a day after the horizon.
+  // Each case is a seeded forward input, and the times start one plan length before the start and end a day after the horizon.
   const caseArb = fc.record({ index: fc.integer({ min: 0, max: 119 }), parts: fc.array(fc.double({ min: 0, max: 1, noNaN: true }), { minLength: 2, maxLength: 12 }) });
 
   it("has each job in exactly one place at each time, and the places of a job go in their order", () => {
@@ -92,6 +92,7 @@ describe("the laws of stateAt on seeded plans", () => {
         // The times go from one plan length before the start to one plan length after the horizon, so the state is total.
         const planLength = plan.horizonEnd - plan.start;
         const length = planLength + 24 * HOUR;
+        const latestEnd = Math.max(...plan.running.map((row) => row.end), ...plan.picks.map((row) => row.end));
         const last = new Map<string, number>();
         // The instants of the changes are the hard times, so the property reads some of them too.
         const edges = plan.picks.slice(0, 4).flatMap((pick) => [pick.since, pick.at, pick.end]);
@@ -100,6 +101,13 @@ describe("the laws of stateAt on seeded plans", () => {
           const state = stateAt(plan, at);
           expect(state.jobs.map((job) => job.job).sort()).toEqual(all);
           expect(Object.values(state.counts).reduce((sum, count) => sum + count, 0)).toBe(all.length);
+          // The horizon law: at the horizon and after it, the plan has no job in a queue, and each job that it does not start is in the backlog.
+          if (at >= plan.horizonEnd) {
+            expect(state.counts.queue).toBe(0);
+            expect(state.counts.backlog).toBe(plan.unplanned.length);
+          }
+          // At the latest end of the jobs that run and the picks, each one of them is done.
+          if (at >= latestEnd) expect(state.counts.done).toBe(plan.running.length + plan.picks.length);
           for (const job of state.jobs) {
             const place = JOB_PLACES.indexOf(job.place);
             expect(place).toBeGreaterThanOrEqual(last.get(job.job) ?? 0);

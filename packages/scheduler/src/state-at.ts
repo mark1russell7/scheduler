@@ -76,6 +76,7 @@ export function placeAt(times: Pick<JobTimes, "since" | "at" | "end">, at: numbe
  * - A job that the plan does not start stays in the backlog. It has no end in the plan, so it stays there at each time.
  * - The function is total over the finite times. Before the start of the plan, each job is in the backlog until its `since`.
  * - A plan has no picks after its horizon. After that time, the state shows only the ends of the jobs that run.
+ * - A job that runs at the start is on its worker from its own start, also before the start of the plan.
  * - The function is pure. The same plan and time give the same state.
  *
  * @param plan - The plan, for example the value of `planPicks`.

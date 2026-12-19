@@ -247,6 +247,7 @@ const day = planPicks({ ...input, horizonMs: 24 * 3_600_000 });
 
 - The function reads only the times of the jobs (`JobTimes`). Thus a host can also give rows of its own.
 - A plan has no picks after its horizon. After that time, the state shows only the ends of the jobs that run.
+- A job that runs at the start is on its worker from its own start, also before the start of the plan.
 - A time before the start is fine: each job is in the backlog until its `since`. Only a time that is not a finite number is refused.
 - `placeAt(times, at)` gives the place of one job.
 - The entry `@mark1russell7/scheduler/state-at` has only these functions, and it imports no module. Thus a page in a browser loads it alone.
