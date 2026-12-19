@@ -14,6 +14,7 @@ import {
   policyProblems,
   policyRegistry,
   policySpace,
+  policyTable,
   policyTerm,
   replay,
   stateProblems,
@@ -96,6 +97,8 @@ describe("the examples of the README", () => {
     const { picks, unplanned } = forwardRun(input);
     expect(picks.map((pick) => `${pick.lane}: ${pick.job} at ${pick.start / HOUR} h`)).toEqual(["w1: b1 at 0 h", "w2: d1 at 0 h", "w2: b2 at 1 h", "w1: d2 at 2 h"]);
     expect(unplanned).toEqual([]);
+    const rows = policyTable(input, [{ kind: "multiqueue" }, { kind: "shortest-job" }]);
+    expect(rows.map((row) => `${row.policy.kind}: ${row.spanMs / HOUR} h, use ${row.use["workers"]?.toFixed(3)}`)).toEqual(["multiqueue: 3 h, use 0.833", "shortest-job: 4 h, use 0.625"]);
     // The example of the records of the picks.
     const plan = planPicks({ ...input, horizonMs: undefined } satisfies PlanInput);
     expect(plan.picks.map((pick) => `${pick.worker}: ${pick.job} (passed ${pick.passed.length})`)).toEqual(["w1: b1 (passed 0)", "w2: d1 (passed 1)"]);

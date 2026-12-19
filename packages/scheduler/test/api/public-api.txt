@@ -61,6 +61,7 @@ type PolicyChoice: build/policy.chunk.d.ts#PolicyChoice
 type PolicyDefinition: build/policy.chunk.d.ts#PolicyDefinition
 type PolicyParams: build/policy.chunk.d.ts#PolicyParams
 type PolicyRegistry: build/policy.chunk.d.ts#PolicyRegistry
+type PolicyRow: build/index.d.ts#PolicyRow
 type PolicySpec: build/policy.chunk.d.ts#PolicySpec
 type PolicyTerm: build/index.d.ts#PolicyTerm
 type PolicyView: build/policy.chunk.d.ts#PolicyView
@@ -89,6 +90,7 @@ type UnplannedReason: build/index.d.ts#UnplannedReason
 type WaitEdge: build/index.d.ts#WaitEdge
 type WaitEdgeKind: build/index.d.ts#WaitEdgeKind
 type WaitReason: build/index.d.ts#WaitReason
+type WaitSummary: build/index.d.ts#WaitSummary
 applyEvent: build/index.d.ts#applyEvent
 comparePlans: build/index.d.ts#comparePlans
 emptyState: build/policy.chunk.d.ts#emptyState
@@ -105,6 +107,7 @@ policyOf: build/policy.chunk.d.ts#policyOf
 policyProblems: build/policy.chunk.d.ts#policyProblems
 policyRegistry: build/policy.chunk.d.ts#policyRegistry
 policySpace: build/policy.chunk.d.ts#policySpace
+policyTable: build/index.d.ts#policyTable
 policyTerm: build/index.d.ts#policyTerm
 queuePaths: build/policy.chunk.d.ts#queuePaths
 readyJobs: build/index.d.ts#readyJobs
@@ -433,6 +436,16 @@ interface PlannedPick extends PickRecord {
   readonly end: number;
 }
 
+### build/index.d.ts#PolicyRow
+interface PolicyRow {
+  readonly policy: PolicySpec;
+  readonly started: number;
+  readonly unplanned: number;
+  readonly waits: WaitSummary | null;
+  readonly spanMs: number;
+  readonly use: Readonly<Record<string, number>>;
+}
+
 ### build/index.d.ts#PolicyTerm
 type PolicyTerm = StrategyTerm;
 
@@ -525,6 +538,15 @@ type WaitReason = {
   readonly kind: "policy";
 };
 
+### build/index.d.ts#WaitSummary
+interface WaitSummary {
+  readonly count: number;
+  readonly mean: number;
+  readonly p50: number;
+  readonly p95: number;
+  readonly max: number;
+}
+
 ### build/index.d.ts#applyEvent
 export declare function applyEvent(state: SchedulerState, event: FactEvent): SchedulerState;
 
@@ -548,6 +570,9 @@ export declare function pickDifference(expected: readonly JobPick[], actual: rea
 
 ### build/index.d.ts#planPicks
 export declare function planPicks(input: PlanInput, registry?: PolicyRegistry): Plan;
+
+### build/index.d.ts#policyTable
+export declare function policyTable(input: Omit<ForwardInput, "policy">, policies: readonly PolicySpec[], registry?: PolicyRegistry): PolicyRow[];
 
 ### build/index.d.ts#policyTerm
 export declare function policyTerm(policy: PolicySpec): PolicyTerm;

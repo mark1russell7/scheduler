@@ -20,6 +20,8 @@ export { applyEvent, pickDifference, replay } from "./replay.ts";
 export type { FactEvent, PickDifference, SchedulerEvent } from "./replay.ts";
 export { forwardProblems, forwardRun } from "./forward.ts";
 export type { ForwardDurations, ForwardInput, ForwardLane, ForwardLanes, ForwardPick, ForwardRun, Unplanned, UnplannedReason } from "./forward.ts";
+export { policyTable } from "./table.ts";
+export type { PolicyRow, WaitSummary } from "./table.ts";
 export { explain } from "./explain.ts";
 export { PLAN_HORIZON_MS, comparePlans, planPicks, recordTick } from "./picks.ts";
 export type { PassReason, PassedJob, PickRecord, PickRule, Plan, PlanChange, PlanChangeKind, PlanComparison, PlanInput, PlanSlot, PlannedPick, RecordedTick } from "./picks.ts";
