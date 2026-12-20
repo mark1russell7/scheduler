@@ -8,6 +8,8 @@
 
 BACKFILL_POLICY: build/index.d.ts#BACKFILL_POLICY
 CONSERVATIVE_BACKFILL_POLICY: build/index.d.ts#CONSERVATIVE_BACKFILL_POLICY
+type ComparedPick: build/index.d.ts#ComparedPick
+type ComparedPlan: build/index.d.ts#ComparedPlan
 DISPATCH_MEASURES: build/index.d.ts#DISPATCH_MEASURES
 DRF_POLICY: build/index.d.ts#DRF_POLICY
 type DispatchMeasure: build/index.d.ts#DispatchMeasure
@@ -216,6 +218,14 @@ export declare const BACKFILL_POLICY: PolicyDefinition;
 
 ### build/index.d.ts#CONSERVATIVE_BACKFILL_POLICY
 export declare const CONSERVATIVE_BACKFILL_POLICY: PolicyDefinition;
+
+### build/index.d.ts#ComparedPick
+type ComparedPick = Pick<PlannedPick, "job" | "rank" | "worker" | "at" | "end">;
+
+### build/index.d.ts#ComparedPlan
+interface ComparedPlan {
+  readonly picks: readonly ComparedPick[];
+}
 
 ### build/index.d.ts#DISPATCH_MEASURES
 export declare const DISPATCH_MEASURES: readonly DispatchMeasure[];
@@ -427,10 +437,11 @@ interface PlanChange {
   readonly base: PlanSlot | null;
   readonly other: PlanSlot | null;
   readonly shiftMs: number | null;
+  readonly rankShift: number | null;
 }
 
 ### build/index.d.ts#PlanChangeKind
-type PlanChangeKind = "same" | "earlier" | "later" | "worker" | "end" | "added" | "dropped";
+type PlanChangeKind = "same" | "earlier" | "later" | "worker" | "end" | "order" | "added" | "dropped";
 
 ### build/index.d.ts#PlanComparison
 interface PlanComparison {
@@ -573,7 +584,7 @@ interface WaitSummary {
 export declare function applyEvent(state: SchedulerState, event: FactEvent): SchedulerState;
 
 ### build/index.d.ts#comparePlans
-export declare function comparePlans(base: Plan, other: Plan): PlanComparison;
+export declare function comparePlans(base: ComparedPlan, other: ComparedPlan): PlanComparison;
 
 ### build/index.d.ts#explain
 export declare function explain(state: SchedulerState, now: number, options?: ExplainOptions): Explanation;

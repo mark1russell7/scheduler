@@ -238,7 +238,7 @@ Each passed job has its reasons. The reason `policy` tells that the job could st
 
 - `recordTick(state, policy, now)` does one tick. Its picks and its state are the picks and the state of `tick`, and it also gives `records`.
 - `planPicks(input)` gives the plan of a forward run as pick records. Each record has its rank and its planned end. The default horizon is one hour (`PLAN_HORIZON_MS`).
-- `comparePlans(base, other)` gives the change of each job between two plans: `same`, `earlier`, `later`, `worker`, `end`, `added` or `dropped`. A what-if view compares the plan of one policy with the plan of another policy.
+- `comparePlans(base, other)` gives the change of each job between two plans. A what-if view compares the plan of one policy with the plan of another policy.
 
 ```ts
 import { comparePlans, planPicks, type PlanInput } from "@mark1russell7/scheduler";
@@ -253,6 +253,24 @@ comparePlans(plan, fifo).changes.map((change) => `${change.job} ${change.kind}`)
 The plan of one hour starts `b1` and `d1`. The job `b2` starts at 1 h, at the end of the horizon, so the plan does not start it.
 The pick of `d1` passed `b2`, because `b2` is before `d1` in the state, and the policy chose `d1` for the share of its queue.
 The policy `fifo` starts `b2` in place of `d1`.
+
+Each change has one kind. When more than one kind is true, the first in this table applies:
+
+| Kind | The change of the job |
+| --- | --- |
+| `added` | Only the other plan starts the job. |
+| `dropped` | Only the base plan starts the job. |
+| `earlier`, `later` | The job starts earlier or later. |
+| `worker` | The job starts at the same time on another worker. |
+| `end` | The job has the same start and worker, but another planned end. |
+| `order` | The job has the same start, worker and end, but another rank. |
+| `same` | The job does not change. |
+
+- `shiftMs` is the move of the start, and `rankShift` is the move of the rank. Both are `null` for an added or a dropped job.
+- A plan that is compared with itself has only the kind `same`.
+- The changes of the base plan give the order of the other plan.
+- The function reads only the job, the rank, the worker and the times of each pick (`ComparedPlan`). Thus a host can give rows of its own.
+- A view of only the first `n` picks uses the ranks. A job is in that window when its `rank` is not more than `n`.
 
 ## The state of a plan at a time
 
