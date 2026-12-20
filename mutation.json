@@ -3,6 +3,7 @@
     "scheduler": {
       "dir": "packages/scheduler",
       "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts"],
+      "stryker": { "inPlace": true },
       "parts": {
         "core": ["src/hybrid.ts", "src/model.ts", "src/policies.ts", "src/policy.ts", "src/rank.ts", "src/replay.ts", "src/room.ts", "src/size.ts", "src/tick.ts"],
         "plan": ["src/explain.ts", "src/forward.ts", "src/lease-tree.ts", "src/picks.ts", "src/state-at.ts", "src/table.ts"],
