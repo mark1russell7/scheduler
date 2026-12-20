@@ -188,7 +188,9 @@ export function forwardProblems(input: ForwardInput, registry: PolicyRegistry = 
   }
   problems.push(...laneProblems(input));
   const running = new Map(state.running.map((run) => [run.job.id, run]));
-  for (const [id, end] of Object.entries(input.ends ?? {})) {
+  // A job id is free text, so a `Map` holds the planned ends: a record also gives the keys of `Object.prototype`.
+  const ends = new Map(Object.entries(input.ends ?? {}));
+  for (const [id, end] of ends) {
     const run = running.get(id);
     if (run === undefined) problems.push(`The planned end of ${id} is for a job that does not run at the start.`);
     else if (!finite(end) || end < run.start) problems.push(`The planned end of the job ${id} is not a finite time after its start.`);
@@ -201,7 +203,7 @@ export function forwardProblems(input: ForwardInput, registry: PolicyRegistry = 
   if (problems.length > 0) return problems;
   const duration = durationRule(input);
   for (const job of live) {
-    if (job.id in (input.ends ?? {}) && running.has(job.id)) continue;
+    if (ends.has(job.id) && running.has(job.id)) continue;
     const value = duration(job);
     if (!finite(value) || value < 0) problems.push(`The job ${job.id} has a duration that is not a finite number of 0 or more.`);
   }
@@ -306,7 +308,8 @@ export function forwardRunWith(input: ForwardInput, registry: PolicyRegistry, ob
     picks: [],
     observe,
   };
-  for (const run of input.state.running) clock.ends.set(run.job.id, input.ends?.[run.job.id] ?? run.start + clock.duration(run.job));
+  const planned = new Map(Object.entries(input.ends ?? {}));
+  for (const run of input.state.running) clock.ends.set(run.job.id, planned.get(run.job.id) ?? run.start + clock.duration(run.job));
   const lanes: LaneState[] | undefined = input.lanes?.lanes.map((lane) => ({ id: lane.id, warm: lane.warm ?? null, job: null }));
   let state = input.state;
   let now = input.start;
