@@ -193,11 +193,12 @@ export function planPicks(input: PlanInput, registry: PolicyRegistry = POLICIES)
   });
   const jobs = new Map(input.state.waiting.map((job) => [job.id, job]));
   const ended = new Map(input.state.ended.map((job) => [job.id, job.end]));
+  const planned = new Map([...Object.entries(input.outside ?? {}), ...Object.entries(run.ends)]);
   const picks = run.picks.map((pick): PlannedPick => {
     const record = records.get(pick.job);
     const job = jobs.get(pick.job);
     if (record === undefined || job === undefined) throw new RangeError(`The pick of the job ${pick.job} has no record.`);
-    const deps = job.deps.map((dep) => run.ends[dep] ?? input.outside?.[dep] ?? ended.get(dep) ?? job.since);
+    const deps = job.deps.map((dep) => planned.get(dep) ?? ended.get(dep) ?? job.since);
     const since = Math.min(Math.max(job.since, ...deps), pick.start);
     return { ...record, worker: pick.lane, since, at: pick.start, rank: pick.rank, end: pick.end };
   });
