@@ -1,0 +1,18 @@
+{
+  "packages": {
+    "scheduler": {
+      "dir": "packages/scheduler",
+      "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts"],
+      "parts": {
+        "core": ["src/hybrid.ts", "src/model.ts", "src/policies.ts", "src/policy.ts", "src/rank.ts", "src/replay.ts", "src/room.ts", "src/size.ts", "src/tick.ts"],
+        "plan": ["src/explain.ts", "src/forward.ts", "src/lease-tree.ts", "src/picks.ts", "src/state-at.ts", "src/table.ts"],
+        "policies": ["src/backfill/**/*.ts", "src/multiqueue/**/*.ts", "src/share/**/*.ts", "src/single-queue/**/*.ts"],
+        "simulate": ["src/simulate/**/*.ts"]
+      }
+    },
+    "procedures": {
+      "dir": "packages/procedures",
+      "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts"]
+    }
+  }
+}
