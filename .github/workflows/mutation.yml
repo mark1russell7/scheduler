@@ -1,6 +1,9 @@
 # The mutation tests of the engine and of its procedures, with the shared workflow reusable-mutation.yml of the
-# template (CI.md "Mutation"). The lane file mutation.json names the packages, their parts and their gates. Each gate
-# is the score of the first full run. A part under the gate of its package fails.
+# template (CI.md "Mutation"). The lane file mutation.json names the groups of modules and their gates. Each gate is
+# the score of its group in the first full run, rounded down. A group under its gate fails. The group plan has one
+# point less, because its first score was 0.01 above a whole percent and a time-out can move a score.
+# Each group reads all the tests (vitest.related false), so each group has its own gate. A new source file of the
+# engine is in the group core or policies.
 #
 # - A pull request mutates only its changed files.
 # - A pull request that changes the lane, this workflow or a test config mutates all files.
@@ -28,8 +31,8 @@ defaults:
 
 env:
   STATED_JOBS: 7
-  STATED_JOB_MINUTES: 180
-  STATED_REASON: one runner for each part of the engine and one for the procedures
+  STATED_JOB_MINUTES: 150
+  STATED_REASON: one runner for each group of the engine and one for the procedures
 
 jobs:
   changes:

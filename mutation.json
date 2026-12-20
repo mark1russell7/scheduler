@@ -1,19 +1,82 @@
 {
   "packages": {
-    "scheduler": {
+    "core": {
       "dir": "packages/scheduler",
-      "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts"],
-      "stryker": { "inPlace": true },
-      "parts": {
-        "core": ["src/hybrid.ts", "src/model.ts", "src/policies.ts", "src/policy.ts", "src/rank.ts", "src/replay.ts", "src/room.ts", "src/size.ts", "src/tick.ts"],
-        "plan": ["src/explain.ts", "src/forward.ts", "src/lease-tree.ts", "src/picks.ts", "src/state-at.ts", "src/table.ts"],
-        "policies": ["src/backfill/**/*.ts", "src/multiqueue/**/*.ts", "src/share/**/*.ts", "src/single-queue/**/*.ts"],
-        "simulate": ["src/simulate/**/*.ts"]
-      }
+      "mutate": [
+        "src/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/explain.ts",
+        "!src/forward.ts",
+        "!src/lease-tree.ts",
+        "!src/picks.ts",
+        "!src/state-at.ts",
+        "!src/table.ts"
+      ],
+      "stryker": {
+        "inPlace": true,
+        "vitest": {
+          "related": false
+        }
+      },
+      "gate": 86
+    },
+    "plan": {
+      "dir": "packages/scheduler",
+      "mutate": [
+        "src/explain.ts",
+        "src/forward.ts",
+        "src/lease-tree.ts",
+        "src/picks.ts",
+        "src/state-at.ts",
+        "src/table.ts"
+      ],
+      "stryker": {
+        "inPlace": true,
+        "vitest": {
+          "related": false
+        }
+      },
+      "gate": 76
+    },
+    "policies": {
+      "dir": "packages/scheduler",
+      "mutate": [
+        "src/*/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/simulate/**"
+      ],
+      "stryker": {
+        "inPlace": true,
+        "vitest": {
+          "related": false
+        }
+      },
+      "gate": 85
+    },
+    "simulate": {
+      "dir": "packages/scheduler",
+      "mutate": [
+        "src/simulate/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/simulate/index.ts"
+      ],
+      "stryker": {
+        "inPlace": true,
+        "vitest": {
+          "related": false
+        }
+      },
+      "gate": 64
     },
     "procedures": {
       "dir": "packages/procedures",
-      "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts"]
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts"
+      ],
+      "gate": 69
     }
   }
 }
