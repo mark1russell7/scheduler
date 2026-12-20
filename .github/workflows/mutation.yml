@@ -9,7 +9,8 @@
 # - A pull request that changes the lane, this workflow or a test config mutates all files.
 # - Each week, a run mutates all files.
 #
-# The job changes gives the files, and the job Mutation OK gives the result.
+# The job scope gives the files, and the job Mutation OK gives the result. The action gate-summary reads a job with
+# the id changes as a job of the action changes, so this job has another id.
 name: Mutation
 
 on:
@@ -35,7 +36,7 @@ env:
   STATED_REASON: one runner for each group of the engine and one for the procedures
 
 jobs:
-  changes:
+  scope:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -65,16 +66,16 @@ jobs:
           { echo "files<<END_OF_FILES"; echo "$files"; echo "END_OF_FILES"; } >> "$GITHUB_OUTPUT"
 
   mutation:
-    needs: changes
+    needs: scope
     uses: mark1russell7/template/.github/workflows/reusable-mutation.yml@3f74fbb093b1a8db111817c3a51d53e670a8a895 # main
     with:
       # An empty list mutates all files.
-      changed: ${{ needs.changes.outputs.all != 'true' && needs.changes.outputs.files || '' }}
+      changed: ${{ needs.scope.outputs.all != 'true' && needs.scope.outputs.files || '' }}
 
   mutation-ok:
     name: Mutation OK
     if: ${{ !cancelled() }}
-    needs: [changes, mutation]
+    needs: [scope, mutation]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions: {}
