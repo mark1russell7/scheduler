@@ -7,6 +7,7 @@ import {
   compareSimulations,
   costOfDelayScores,
   fitSizeLaws,
+  replaySimulation,
   simulate,
   simulationProblems,
   simulationSeeds,
@@ -181,6 +182,41 @@ describe("the record", () => {
     expect(record.seeds).toEqual(simulationSeeds(given));
     expect(new Set(record.seeds).size).toBe(4);
     expect(simulate({ ...given, seed: 2 }).record.input).not.toBe(record.input);
+  });
+
+  const given = input(
+    [{ id: "a", size: "S", value: 2 }, { id: "b", size: "M", value: 3, deps: ["a"] }, { id: "c", size: "S", value: 1 }],
+    { sizes: { S: { median: 1, spread: 0.5 }, M: { median: 3, spread: 0.8 } }, workers: 2, runs: 6, seed: 7, worthOf: ["a", "b", "c"] },
+  );
+
+  it("holds the bands of the curve, the volume and the worth of each job", () => {
+    const result = simulate(given);
+    expect(result.record.curve).toEqual(result.curve);
+    expect(result.record.volume).toEqual(result.volume);
+    expect(result.record.worth.map((each) => each.job)).toEqual(["a", "b", "c"]);
+    expect(result.record.worth).toEqual(result.worth);
+  });
+
+  it("gives the same record from the same seed, also after a pass through JSON text", () => {
+    const stored = JSON.parse(JSON.stringify(simulate(given).record)) as ReturnType<typeof simulate>["record"];
+    expect(simulate(given).record).toEqual(stored);
+    expect(replaySimulation(stored, given)).toMatchObject({ same: true, problems: [] });
+    expect(replaySimulation(stored, given).record).toEqual(stored);
+  });
+
+  it("refuses an input that has not the hash of the record, and runs nothing", () => {
+    const { record } = simulate(given);
+    const other = replaySimulation(record, { ...given, seed: 8 });
+    expect(other.same).toBe(false);
+    expect(other.record).toBeUndefined();
+    expect(other.problems).toEqual(["The input does not have the hash of the record."]);
+  });
+
+  it("names the fields of a record that a run does not give again", () => {
+    const { record } = simulate(given);
+    const tampered = { ...record, worth: record.worth.map((each, at) => (at === 0 ? { ...each, estimate: each.estimate + 1 } : each)), seeds: [...record.seeds].reverse() };
+    expect(replaySimulation(tampered, given)).toMatchObject({ same: false, problems: ["seeds", "worth"] });
+    expect(replaySimulation({ ...record, schema: "other" as typeof record.schema }, given).same).toBe(false);
   });
 });
 
