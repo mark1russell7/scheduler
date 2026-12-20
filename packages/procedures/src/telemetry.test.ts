@@ -39,7 +39,7 @@ afterAll(async () => {
   context.disable();
 });
 
-describe.skip("the telemetry of a call", () => {
+describe("the telemetry of a call", () => {
   it.each(CASES)("gives one span inside the span of the call, with the policy id and the counts: scheduler.$name", async ({ name, input, counts, policyIds }) => {
     await call(name, input);
     const spans = await engineSpans();
