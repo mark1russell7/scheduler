@@ -16,7 +16,7 @@ The package is not on npm at this time. In this repository, use it with `workspa
 | `scheduler.forward` | `state`, `policy`, `start`, `horizonMs` and the options of `ForwardInput` | The planned start and end of each job: the value of `forwardRun`. |
 | `scheduler.picks` | `state`, `policy`, `now` | The picks and the state of a tick, and the record of each pick: the value of `recordTick`. |
 | `scheduler.plan` | The input of `scheduler.forward`, with an optional `horizonMs` | The plan of the next hour as pick records: the value of `planPicks`. |
-| `scheduler.compare` | `base`, `other`: two plans | The change of each job between the two plans: the value of `comparePlans`. |
+| `scheduler.compare` | `base`, `other`: two plans, or rows with the job, the rank, the worker and the times | The change of each job between the two plans: the value of `comparePlans`. |
 | `scheduler.state` | `plan`: a plan, `at`: a time | The place of each job of the plan at the time, and the count of each place: the value of `stateAt`. |
 | `scheduler.table` | The input of `scheduler.forward`, with a list `policies` in place of `policy` | For each policy, the started jobs, the waits and the use of each resource: the value of `policyTable`. |
 

@@ -127,6 +127,15 @@ describe("the procedures of the scheduler", () => {
     expect(out.state.running.map((run) => run.job["label"])).toEqual(["kept", "kept"]);
   });
 
+  it("compares rows that have only the ranked times, and tells a move in the order", async () => {
+    const times = { worker: null, at: 5, end: 9 };
+    const base = { picks: [{ job: "x", rank: 1, ...times }, { job: "y", rank: 2, ...times }] };
+    const other = { picks: [{ job: "y", rank: 1, ...times }, { job: "x", rank: 2, ...times }] };
+    const out = await call("compare", { base, other });
+    expect(out).toEqual(comparePlans(base, other));
+    expect(out).toMatchObject({ changes: [{ job: "x", kind: "order", rankShift: 1 }, { job: "y", kind: "order", rankShift: -1 }], counts: { order: 2, same: 0 } });
+  });
+
   it("declares no effect for each procedure", () => {
     expect(schedulerProcedures.map((procedure) => procedure.path.join("."))).toEqual([
       "scheduler.tick",

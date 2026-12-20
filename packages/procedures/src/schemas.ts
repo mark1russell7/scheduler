@@ -5,6 +5,8 @@
  * A record keeps a field that its schema does not know, as the plain functions do. A call refuses such a field at the top level.
  */
 import type {
+  ComparedPick,
+  ComparedPlan,
   Explanation,
   ForwardInput,
   ForwardRun,
@@ -51,10 +53,10 @@ export interface ReplayInput {
 
 /** The input of `scheduler.compare`. */
 export interface CompareInput {
-  /** The base plan. */
-  readonly base: Plan;
+  /** The base plan: the value of `scheduler.plan`, or rows with the same ranked times. */
+  readonly base: ComparedPlan;
   /** The plan to compare with the base plan, for example the plan of another policy. */
-  readonly other: Plan;
+  readonly other: ComparedPlan;
 }
 
 /** The input of `scheduler.state`. */
@@ -281,7 +283,7 @@ const plannedPick: z.ZodType<PlannedPick> = z.looseObject({ ...recordFields, ran
 
 const jobTimes: z.ZodType<JobTimes> = z.looseObject({ job: z.string(), queue: z.string(), worker: z.string().nullable(), since: z.number(), at: z.number(), end: z.number() });
 
-/** The schema of a plan: the output of `scheduler.plan`, and each plan of the input of `scheduler.compare`. */
+/** The schema of a plan: the output of `scheduler.plan`. */
 export const planSchema: z.ZodType<Plan> = z.looseObject({
   start: z.number(),
   horizonEnd: z.number(),
@@ -307,18 +309,22 @@ export const stateOutputSchema: z.ZodType<PlanState> = z.looseObject({
   counts: z.record(jobPlace, z.number()),
 });
 
-/** The schema of the input of `scheduler.compare`. */
+const comparedPick: z.ZodType<ComparedPick> = z.looseObject({ job: z.string(), rank: z.number(), worker: z.string().nullable(), at: z.number(), end: z.number() });
+
+const comparedPlan: z.ZodType<ComparedPlan> = z.looseObject({ picks: z.array(comparedPick) });
+
+/** The schema of the input of `scheduler.compare`. It reads only the ranked times of each pick. */
 export const compareInputSchema: z.ZodType<CompareInput> = z.strictObject({
-  base: planSchema.describe("The base plan"),
-  other: planSchema.describe("The plan to compare with the base plan"),
+  base: comparedPlan.describe("The base plan, for example the value of scheduler.plan"),
+  other: comparedPlan.describe("The plan to compare with the base plan"),
 });
 
 const slot: z.ZodType<PlanSlot> = z.looseObject({ rank: z.number(), worker: z.string().nullable(), start: z.number(), end: z.number() });
-const changeKind = z.enum(["same", "earlier", "later", "worker", "end", "added", "dropped"]);
+const changeKind = z.enum(["same", "earlier", "later", "worker", "end", "order", "added", "dropped"]);
 
 /** The schema of the output of `scheduler.compare`. */
 export const compareOutputSchema: z.ZodType<PlanComparison> = z.looseObject({
-  changes: z.array(z.looseObject({ job: z.string(), kind: changeKind, base: slot.nullable(), other: slot.nullable(), shiftMs: z.number().nullable() })),
+  changes: z.array(z.looseObject({ job: z.string(), kind: changeKind, base: slot.nullable(), other: slot.nullable(), shiftMs: z.number().nullable(), rankShift: z.number().nullable() })),
   counts: z.record(changeKind, z.number()),
 });
 

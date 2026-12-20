@@ -6,7 +6,7 @@ import { deepFreeze, initialArb, intentsArb, scenarioOf } from "../test/support.
 import { explain, type WaitReason } from "./explain.ts";
 import { forwardRun } from "./forward.ts";
 import { emptyState, type Job, type QueueTree, type SchedulerState } from "./model.ts";
-import { comparePlans, PLAN_HORIZON_MS, planPicks, recordTick, type PassReason, type Plan, type PlannedPick } from "./picks.ts";
+import { comparePlans, PLAN_HORIZON_MS, planPicks, recordTick, type ComparedPick, type ComparedPlan, type PassReason, type Plan, type PlanComparison, type PlannedPick } from "./picks.ts";
 import type { PolicySpec } from "./policy.ts";
 import { readyJobs, tick } from "./tick.ts";
 
@@ -187,10 +187,32 @@ function planned(job: string, rank: number, worker: string | null, start: number
 
 const plan = (picks: readonly PlannedPick[]): Plan => ({ start: T, horizonEnd: T + HOUR, running: [], picks, unplanned: [] });
 
+/** The kind that the comparison of two swapped plans gives for each kind. */
+const OPPOSITE = { same: "same", earlier: "later", later: "earlier", worker: "worker", end: "end", order: "order", added: "dropped", dropped: "added" } as const;
+
+/** Small ranges, so that many jobs of two drawn plans have the same worker and times, and another rank. */
+const rankedPlanArb: fc.Arbitrary<ComparedPlan> = fc
+  .uniqueArray(
+    fc.record({ job: fc.constantFrom("a", "b", "c", "d", "e", "f"), worker: fc.constantFrom(null, "L1", "L2"), at: fc.constantFrom(T, T + 1), length: fc.constantFrom(1, 2) }),
+    { selector: (pick) => pick.job },
+  )
+  .map((picks) => ({ picks: picks.map(({ length, ...pick }, index): ComparedPick => ({ ...pick, rank: index + 1, end: pick.at + length })) }));
+
+/** This function gives the jobs of the base plan in their order, after the changes of a comparison. */
+function orderAfter(base: ComparedPlan, comparison: PlanComparison): string[] {
+  const ranks = new Map(base.picks.map((pick) => [pick.job, pick.rank]));
+  for (const change of comparison.changes) {
+    if (change.kind === "same") continue;
+    if (change.other === null) ranks.delete(change.job);
+    else ranks.set(change.job, change.other.rank);
+  }
+  return [...ranks].sort((a, b) => a[1] - b[1]).map(([job]) => job);
+}
+
 describe("comparePlans", () => {
   it("gives the change of each job from the base plan to the other plan", () => {
-    const base = plan([planned("same", 1, "L1", T, T + 5), planned("early", 2, "L1", T + 10, T + 20), planned("late", 3, "L2", T, T + 9), planned("moved", 4, "L2", T + 9, T + 12), planned("longer", 5, "L1", T + 20, T + 25), planned("gone", 6, "L2", T + 12, T + 13)]);
-    const other = plan([planned("same", 1, "L1", T, T + 5), planned("early", 2, "L2", T + 5, T + 15), planned("late", 3, "L2", T + 4, T + 13), planned("moved", 4, "L1", T + 9, T + 12), planned("longer", 5, "L1", T + 20, T + 30), planned("new", 6, "L2", T + 13, T + 14)]);
+    const base = plan([planned("same", 1, "L1", T, T + 5), planned("early", 2, "L1", T + 10, T + 20), planned("late", 3, "L2", T, T + 9), planned("moved", 4, "L2", T + 9, T + 12), planned("longer", 5, "L1", T + 20, T + 25), planned("gone", 6, "L2", T + 12, T + 13), planned("first", 7, "L1", T + 30, T + 31), planned("second", 8, "L2", T + 30, T + 31)]);
+    const other = plan([planned("same", 1, "L1", T, T + 5), planned("early", 2, "L2", T + 5, T + 15), planned("late", 3, "L2", T + 4, T + 13), planned("moved", 4, "L1", T + 9, T + 12), planned("longer", 5, "L1", T + 20, T + 30), planned("new", 6, "L2", T + 13, T + 14), planned("second", 7, "L2", T + 30, T + 31), planned("first", 8, "L1", T + 30, T + 31)]);
     const result = comparePlans(base, other);
     expect(result.changes.map((change) => [change.job, change.kind, change.shiftMs])).toEqual([
       ["same", "same", 0],
@@ -199,10 +221,40 @@ describe("comparePlans", () => {
       ["moved", "worker", 0],
       ["longer", "end", 0],
       ["gone", "dropped", null],
+      ["first", "order", 0],
+      ["second", "order", 0],
       ["new", "added", null],
     ]);
-    expect(result.counts).toEqual({ same: 1, earlier: 1, later: 1, worker: 1, end: 1, added: 1, dropped: 1 });
+    expect(result.changes.map((change) => change.rankShift)).toEqual([0, 0, 0, 0, 0, null, 1, -1, null]);
+    expect(result.counts).toEqual({ same: 1, earlier: 1, later: 1, worker: 1, end: 1, order: 2, added: 1, dropped: 1 });
     expect(result.changes[1]?.other).toEqual({ rank: 2, worker: "L2", start: T + 5, end: T + 15 });
+  });
+
+  it("tells the move of a job that has the same worker and times, and another place in the order", () => {
+    const times = { worker: null, at: T, end: T + 5 };
+    const base: ComparedPlan = { picks: [{ job: "x", rank: 1, ...times }, { job: "y", rank: 2, ...times }] };
+    const other: ComparedPlan = { picks: [{ job: "y", rank: 1, ...times }, { job: "x", rank: 2, ...times }] };
+    expect(comparePlans(base, other).changes.map((change) => [change.job, change.kind, change.rankShift, change.shiftMs])).toEqual([
+      ["x", "order", 1, 0],
+      ["y", "order", -1, 0],
+    ]);
+  });
+
+  it("holds the laws of a change on seeded drawn plans", () => {
+    fc.assert(
+      fc.property(rankedPlanArb, rankedPlanArb, (base, other) => {
+        const self = comparePlans(base, base);
+        expect(self.changes.map((change) => [change.kind, change.shiftMs, change.rankShift])).toEqual(base.picks.map(() => ["same", 0, 0]));
+        const there = comparePlans(base, other);
+        // The changes of the base plan give the order of the other plan.
+        expect(orderAfter(base, there)).toEqual(other.picks.map((pick) => pick.job));
+        // The swapped comparison has the opposite count of each kind.
+        const back = comparePlans(other, base);
+        for (const [kind, count] of Object.entries(there.counts)) expect(back.counts[OPPOSITE[kind as keyof typeof OPPOSITE]]).toBe(count);
+        expect(back.changes.length).toBe(there.changes.length);
+      }),
+      { numRuns: 500, seed: seedOf("plan comparison laws") },
+    );
   });
 
   it("refuses a plan that has a job two times", () => {
@@ -221,11 +273,11 @@ describe("comparePlans", () => {
         expect(self.changes.every((change) => change.kind === "same")).toBe(true);
         const there = comparePlans(base, other);
         const back = new Map(comparePlans(other, base).changes.map((change) => [change.job, change]));
-        const opposite = { same: "same", earlier: "later", later: "earlier", worker: "worker", end: "end", added: "dropped", dropped: "added" } as const;
         expect(back.size).toBe(there.changes.length);
         for (const change of there.changes) {
           const reverse = back.get(change.job);
-          expect(reverse?.kind).toBe(opposite[change.kind]);
+          expect(reverse?.kind).toBe(OPPOSITE[change.kind]);
+          expect(reverse?.rankShift ?? null).toBe(change.rankShift === null ? null : -change.rankShift || 0);
           expect(reverse?.shiftMs ?? null).toBe(change.shiftMs === null ? null : -change.shiftMs || 0);
         }
         expect(Object.values(there.counts).reduce((sum, count) => sum + count, 0)).toBe(there.changes.length);

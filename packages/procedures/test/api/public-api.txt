@@ -46,8 +46,8 @@ schedulerModule: build/module.d.ts#schedulerModule
 
 ### build/index.d.ts#CompareInput
 interface CompareInput {
-  readonly base: Plan;
-  readonly other: Plan;
+  readonly base: ComparedPlan;
+  readonly other: ComparedPlan;
 }
 
 ### build/index.d.ts#ExplainInput

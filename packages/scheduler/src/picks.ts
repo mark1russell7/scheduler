@@ -226,10 +226,11 @@ export interface PlanSlot {
  * - `earlier` and `later`: the job starts earlier or later.
  * - `worker`: the job starts at the same time on another worker.
  * - `end`: the job starts at the same time on the same worker, but its planned end changes.
+ * - `order`: the job has the same start, worker and end, but another place in the order of the picks.
  * - `added`: only the other plan starts the job.
  * - `dropped`: only the base plan starts the job.
  */
-export type PlanChangeKind = "same" | "earlier" | "later" | "worker" | "end" | "added" | "dropped";
+export type PlanChangeKind = "same" | "earlier" | "later" | "worker" | "end" | "order" | "added" | "dropped";
 
 /** The change of one job from the base plan to the other plan. */
 export interface PlanChange {
@@ -241,6 +242,16 @@ export interface PlanChange {
   readonly other: PlanSlot | null;
   /** The start in the other plan less the start in the base plan, in milliseconds, or `null` when one plan does not start the job. */
   readonly shiftMs: number | null;
+  /** The rank in the other plan less the rank in the base plan, or `null` when one plan does not start the job. */
+  readonly rankShift: number | null;
+}
+
+/** The facts of a pick that the comparison reads. Each `PlannedPick` has them. */
+export type ComparedPick = Pick<PlannedPick, "job" | "rank" | "worker" | "at" | "end">;
+
+/** The plan that the comparison reads: its picks in their order. Each `Plan` is such a plan. */
+export interface ComparedPlan {
+  readonly picks: readonly ComparedPick[];
 }
 
 /** The comparison of two plans. */
@@ -252,7 +263,7 @@ export interface PlanComparison {
 }
 
 /** This function gives the place of a pick in its plan. */
-function slotOf(pick: PlannedPick): PlanSlot {
+function slotOf(pick: ComparedPick): PlanSlot {
   return { rank: pick.rank, worker: pick.worker, start: pick.at, end: pick.end };
 }
 
@@ -263,11 +274,12 @@ function changeKind(base: PlanSlot | null, other: PlanSlot | null): PlanChangeKi
   if (other.start < base.start) return "earlier";
   if (other.start > base.start) return "later";
   if (other.worker !== base.worker) return "worker";
-  return other.end === base.end ? "same" : "end";
+  if (other.end !== base.end) return "end";
+  return other.rank === base.rank ? "same" : "order";
 }
 
 /** This function refuses a plan that has a job two times, because the comparison gives one change for each job. */
-function checkJobs(plan: Plan, name: string): void {
+function checkJobs(plan: ComparedPlan, name: string): void {
   const seen = new Set<string>();
   for (const pick of plan.picks) {
     if (seen.has(pick.job)) throw new RangeError(`The ${name} plan has the job ${pick.job} two times.`);
@@ -277,11 +289,15 @@ function checkJobs(plan: Plan, name: string): void {
 
 /**
  * This function compares two plans job by job, for a what-if view: the base plan and a plan with another policy or state.
- * It is pure, and it does not read the records of the passed jobs.
+ * It is pure. It reads only the job, the rank, the worker and the times of each pick, so a host can give rows of its own.
+ *
+ * - The comparison of a plan with itself has only the kind `same`.
+ * - Each job that is not `same` has its new place in `other`. Thus the changes of the base plan give the order of the other plan.
+ * - The swapped comparison has the opposite kinds: `earlier` for `later`, and `added` for `dropped`.
  *
  * @throws RangeError when a plan has a job two times
  */
-export function comparePlans(base: Plan, other: Plan): PlanComparison {
+export function comparePlans(base: ComparedPlan, other: ComparedPlan): PlanComparison {
   checkJobs(base, "base");
   checkJobs(other, "other");
   const otherSlots = new Map(other.picks.map((pick) => [pick.job, slotOf(pick)]));
@@ -292,12 +308,13 @@ export function comparePlans(base: Plan, other: Plan): PlanComparison {
     base: from,
     other: to,
     shiftMs: from === null || to === null ? null : to.start - from.start,
+    rankShift: from === null || to === null ? null : to.rank - from.rank,
   });
   const changes = [
     ...base.picks.map((pick) => change(pick.job, slotOf(pick), otherSlots.get(pick.job) ?? null)),
     ...other.picks.filter((pick) => !baseJobs.has(pick.job)).map((pick) => change(pick.job, null, slotOf(pick))),
   ];
-  const counts: Record<PlanChangeKind, number> = { same: 0, earlier: 0, later: 0, worker: 0, end: 0, added: 0, dropped: 0 };
+  const counts: Record<PlanChangeKind, number> = { same: 0, earlier: 0, later: 0, worker: 0, end: 0, order: 0, added: 0, dropped: 0 };
   for (const item of changes) counts[item.kind] += 1;
   return { changes, counts };
 }

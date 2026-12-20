@@ -193,7 +193,7 @@ export const schedulerCompare: AnyProcedure = createProcedure()
   .path(["scheduler", "compare"])
   .input(compareInputSchema)
   .output(compareOutputSchema)
-  .meta({ description: "Compare two plans, and give the change of each job: earlier, later, on another worker, added or dropped", output: "json", effects: PURE_EFFECTS })
+  .meta({ description: "Compare two plans, and give the change of each job: earlier, later, on another worker, another end, another place in the order, added or dropped", output: "json", effects: PURE_EFFECTS })
   .handler(
     async (input: CompareInput): Promise<PlanComparison> =>
       observed(
