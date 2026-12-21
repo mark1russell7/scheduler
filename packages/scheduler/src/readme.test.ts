@@ -209,3 +209,25 @@ describe("the examples of the README", () => {
     expect(draw.chain).toEqual([{ id: "worker", amount: 600 }, { id: "driver", amount: 900 }]);
   });
 });
+
+describe("the example of the context plan in the README", () => {
+  it("gives the plan of the example", async () => {
+    const { contextPlan } = await import("./context/index.ts");
+    const live = { growth: 1388, output: 618, compaction: { max: 217_000, after: 105_000 } };
+    const plan = contextPlan({
+      calls: 30,
+      weights: { read: 0.05, write: 1.25, output: 5 },
+      live,
+      cacheLifeMinutes: 5,
+      session: { idleMinutes: 1 },
+      clear: { fixed: 55_000, job: 5_000 },
+      fresh: { context: 60_000, cached: 0.34, terms: { ...live, growth: 2125, output: 793 } },
+    });
+    expect(plan.choice).toBe("clear");
+    expect(plan.costs.map((cost) => [cost.policy, Number(cost.ratio?.toFixed(2))])).toEqual([
+      ["continue", 1],
+      ["clear", 0.62],
+      ["fresh", 0.87],
+    ]);
+  });
+});

@@ -20,6 +20,7 @@ The package is not on npm at this time. In this repository, use it with `workspa
 - **The forward run.** `forwardRun(input)` runs a policy forward on a clock to a horizon, on worker lanes, with the sizes as laws.
 - **The grants of a lease tree.** The entry `/lease-tree` gives the room of a tree of leases, the draw of an inner lease and the end of a cycle of waits.
 - **The simulator.** The entry `/simulate` runs a seeded Monte Carlo of a policy. It gives the value curve with bands and the worth of each job.
+- **The context plan.** The entry `/context` gives the cost of continue, resume, clear, fork and fresh for one job. It also gives the affinity term of a pick and the rule of a parent session.
 - **The replay table.** `policyTable(input, policies)` gives the waits and the use of each resource for each policy on one input.
 - **The records of the picks.** `recordTick` gives the rule of each pick and the jobs that it passed. `planPicks` gives the plan of the next hour as pick records.
 - **The state of a plan at a time.** `stateAt(plan, at)` gives the place of each job: in the backlog, in its queue, on its worker or done.
@@ -612,6 +613,39 @@ draw.chain; // [{ id: "worker", amount: 600 }, { id: "driver", amount: 900 }]
 - `deadlockStep(waiters, since, now, graceMs)` cancels one stuck lease after the grace time: the youngest that its own tree blocks, else the youngest.
 - `leaseTreeOrder(leases)` orders leases as a tree with a depth. `liveTempIds(leases)` gives each active lease and each outer lease of an active lease.
 
+## The context plan
+
+The entry `@mark1russell7/scheduler/context` has a cost model of the sessions that run jobs. A session reads its context at each call. Thus a job in a warm session costs other tokens than the same job in a fresh session. The weights of each kind of token are an input.
+
+```ts
+import { contextPlan, type EpisodeTerms } from "@mark1russell7/scheduler/context";
+
+const live: EpisodeTerms = { growth: 1388, output: 618, compaction: { max: 217_000, after: 105_000 } };
+const plan = contextPlan({
+  calls: 30,
+  weights: { read: 0.05, write: 1.25, output: 5 },
+  live,
+  cacheLifeMinutes: 5,
+  session: { idleMinutes: 1 },
+  clear: { fixed: 55_000, job: 5_000 },
+  fresh: { context: 60_000, cached: 0.34, terms: { ...live, growth: 2125, output: 793 } },
+});
+plan.choice; // "clear"
+plan.costs.map((cost) => [cost.policy, cost.ratio]); // continue 1, clear 0.62, fresh 0.87
+```
+
+- `episodeCost(calls, start, terms, weights)` gives the cost of the calls of one session on one job. The context grows at each call. At the maximum context, the session compacts.
+- In the mode `cycle`, each call from the first compaction costs the mean call of the cycle. In the mode `event`, each compaction is one read of the maximum context and one write of the context after it.
+- `cycleCost(terms, weights)` gives the mean call of the compaction cycle.
+- `contextPlan(input)` gives the cost of each policy of the input and the policy with the lowest cost. A wait longer than the cache life turns a continue into a resume. On a tie, the policy that keeps more state wins.
+- `contextPlanByUnit(input, units)` gives the plan in each unit, and tells if the units agree. A unit can change the sign of a gain.
+- `freshClosedForm(fresh, live, weights)` gives the difference of a fresh worker and a continue as a quadratic in the calls, with its roots.
+- `continueGain` and `continueThreshold` give the affinity rule of one job: a continue pays when `held / needed < (write / read) / calls + spread`.
+- `forkGain` and `forkThreshold` give the rule of a parent: `k` children pay when `parent / needed < (calls·spread + write / read) / (calls + (write / read) / k)`.
+- `fileOverlap(held, needed)` gives the share of the held files that a job needs.
+- `affinityOrder(candidates, session, options)` puts a candidate with a larger gain first, only in the first run of the first band of the policy order.
+- `parentPlans(jobs, options)` groups the jobs that share files. A group gets a lean parent when the gain is more than 0 and the parent fits its budget.
+
 ## The laws that the tests hold
 
 - The running jobs do not hold more of a resource than its capacity after a tick.
@@ -650,6 +684,11 @@ draw.chain; // [{ id: "worker", amount: 600 }, { id: "driver", amount: 900 }]
 - A scale of each value scales the value curve and the volume of a simulation by the same factor.
 - A seeded test makes forests of leases. In each tree, the sum of the unused holds is the room of the root less the uses and the lent rooms.
 - The parts of a draw add up to the need when it fits, and to the room when it does not. No part is more than the unused hold of its source.
+- The mean call of the cycle, the first calls after a compaction and a long episode agree with a reference table at full precision. The closed form and its roots agree too.
+- A continue from a known context with compaction events is within 0.5% of the phase table of the reference.
+- Before the first compaction, a larger start context or one more call does not lower the cost of an episode.
+- The context plan takes the policy with the lowest cost on a seeded set of inputs. The sign of the gain of a continue and of a parent agrees with its threshold.
+- The affinity order is a permutation that keeps each candidate after the first run of the first band in its place.
 
 ## Limits
 

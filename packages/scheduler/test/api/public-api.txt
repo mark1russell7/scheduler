@@ -225,7 +225,303 @@ TimedPlan: build/state-at.d.ts#TimedPlan
 placeAt: build/state-at.d.ts#placeAt
 stateAt: build/state-at.d.ts#stateAt
 
+## ./context (build/context/index.d.ts): names
+
+type AffinityCandidate: build/context/index.d.ts#AffinityCandidate
+type AffinityOptions: build/context/index.d.ts#AffinityOptions
+type AffinityRank: build/context/index.d.ts#AffinityRank
+type AffinitySession: build/context/index.d.ts#AffinitySession
+CONTEXT_POLICIES: build/context/index.d.ts#CONTEXT_POLICIES
+type ClearTerms: build/context/index.d.ts#ClearTerms
+type Compaction: build/context/index.d.ts#Compaction
+type CompactionMode: build/context/index.d.ts#CompactionMode
+type ContextGrowth: build/context/index.d.ts#ContextGrowth
+type ContextPlan: build/context/index.d.ts#ContextPlan
+type ContextPlanInput: build/context/index.d.ts#ContextPlanInput
+type ContextPolicy: build/context/index.d.ts#ContextPolicy
+type ContextWeights: build/context/index.d.ts#ContextWeights
+type ContinueTerms: build/context/index.d.ts#ContinueTerms
+type CycleCost: build/context/index.d.ts#CycleCost
+type EpisodeStart: build/context/index.d.ts#EpisodeStart
+type EpisodeTerms: build/context/index.d.ts#EpisodeTerms
+type FileOverlap: build/context/index.d.ts#FileOverlap
+type ForkChild: build/context/index.d.ts#ForkChild
+type ForkTerms: build/context/index.d.ts#ForkTerms
+type FreshClosedForm: build/context/index.d.ts#FreshClosedForm
+type FreshTerms: build/context/index.d.ts#FreshTerms
+type GroupJob: build/context/index.d.ts#GroupJob
+MAX_EPISODE_CALLS: build/context/index.d.ts#MAX_EPISODE_CALLS
+type ParentOptions: build/context/index.d.ts#ParentOptions
+type ParentPlan: build/context/index.d.ts#ParentPlan
+type PolicyCost: build/context/index.d.ts#PolicyCost
+type UnitPlans: build/context/index.d.ts#UnitPlans
+type WarmSession: build/context/index.d.ts#WarmSession
+affinityOrder: build/context/index.d.ts#affinityOrder
+callCost: build/context/index.d.ts#callCost
+checkWeights: build/context/index.d.ts#checkWeights
+contextPlan: build/context/index.d.ts#contextPlan
+contextPlanByUnit: build/context/index.d.ts#contextPlanByUnit
+continueGain: build/context/index.d.ts#continueGain
+continueThreshold: build/context/index.d.ts#continueThreshold
+cycleCost: build/context/index.d.ts#cycleCost
+episodeCost: build/context/index.d.ts#episodeCost
+fileOverlap: build/context/index.d.ts#fileOverlap
+forkGain: build/context/index.d.ts#forkGain
+forkThreshold: build/context/index.d.ts#forkThreshold
+freshClosedForm: build/context/index.d.ts#freshClosedForm
+parentPlans: build/context/index.d.ts#parentPlans
+
 ## Declarations
+
+### build/context/index.d.ts#AffinityCandidate
+interface AffinityCandidate {
+  readonly id: string;
+  readonly band: number | string;
+  readonly calls: number;
+  readonly files: readonly string[];
+}
+
+### build/context/index.d.ts#AffinityOptions
+interface AffinityOptions {
+  readonly weights: ContextWeights;
+  readonly spread: number;
+  readonly window?: number | undefined;
+}
+
+### build/context/index.d.ts#AffinityRank
+interface AffinityRank {
+  readonly id: string;
+  readonly place: number;
+  readonly share: number;
+  readonly needed: number;
+  readonly gain: number;
+  readonly moved: boolean;
+}
+
+### build/context/index.d.ts#AffinitySession
+interface AffinitySession {
+  readonly context: number;
+  readonly files: readonly string[];
+}
+
+### build/context/index.d.ts#CONTEXT_POLICIES
+export declare const CONTEXT_POLICIES: readonly ["continue", "resume", "clear", "fork", "fresh"];
+
+### build/context/index.d.ts#ClearTerms
+interface ClearTerms {
+  readonly fixed: number;
+  readonly job: number;
+  readonly cached?: number | undefined;
+  readonly callRatio?: number | undefined;
+}
+
+### build/context/index.d.ts#Compaction
+interface Compaction {
+  readonly max: number;
+  readonly after: number;
+  readonly expiry?: number | undefined;
+}
+
+### build/context/index.d.ts#CompactionMode
+type CompactionMode = "cycle" | "event";
+
+### build/context/index.d.ts#ContextGrowth
+type ContextGrowth = number | {
+  readonly head: number;
+  readonly headCalls: number;
+  readonly tail: number;
+};
+
+### build/context/index.d.ts#ContextPlan
+interface ContextPlan {
+  readonly choice: ContextPolicy;
+  readonly warm: "continue" | "resume" | null;
+  readonly costs: readonly PolicyCost[];
+  readonly margin: number;
+}
+
+### build/context/index.d.ts#ContextPlanInput
+interface ContextPlanInput {
+  readonly calls: number;
+  readonly weights: ContextWeights;
+  readonly live: EpisodeTerms;
+  readonly cacheLifeMinutes: number;
+  readonly session?: WarmSession | undefined;
+  readonly clear?: ClearTerms | undefined;
+  readonly fresh?: FreshTerms | undefined;
+  readonly fork?: ForkTerms | undefined;
+  readonly compaction?: CompactionMode | undefined;
+}
+
+### build/context/index.d.ts#ContextPolicy
+type ContextPolicy = (typeof CONTEXT_POLICIES)[number];
+
+### build/context/index.d.ts#ContextWeights
+interface ContextWeights {
+  readonly read: number;
+  readonly write: number;
+  readonly output: number;
+}
+
+### build/context/index.d.ts#ContinueTerms
+interface ContinueTerms {
+  readonly weights: ContextWeights;
+  readonly calls: number;
+  readonly held: number;
+  readonly needed: number;
+  readonly spread: number;
+}
+
+### build/context/index.d.ts#CycleCost
+interface CycleCost {
+  readonly context: number;
+  readonly write: number;
+  readonly calls: number;
+  readonly cost: number;
+}
+
+### build/context/index.d.ts#EpisodeStart
+interface EpisodeStart {
+  readonly context: number;
+  readonly cached: number;
+}
+
+### build/context/index.d.ts#EpisodeTerms
+interface EpisodeTerms {
+  readonly growth: ContextGrowth;
+  readonly output: number;
+  readonly compaction: Compaction;
+}
+
+### build/context/index.d.ts#FileOverlap
+interface FileOverlap {
+  readonly held: number;
+  readonly needed: number;
+  readonly shared: number;
+  readonly heldShare: number;
+  readonly neededShare: number;
+}
+
+### build/context/index.d.ts#ForkChild
+interface ForkChild {
+  readonly calls: number;
+  readonly needed: number;
+}
+
+### build/context/index.d.ts#ForkTerms
+interface ForkTerms {
+  readonly parent: number;
+  readonly job: number;
+  readonly terms?: EpisodeTerms | undefined;
+  readonly callRatio?: number | undefined;
+  readonly keepWarm?: number | undefined;
+}
+
+### build/context/index.d.ts#FreshClosedForm
+interface FreshClosedForm {
+  readonly first: number;
+  readonly second: number;
+  readonly quadratic: number;
+  readonly roots: readonly number[];
+}
+
+### build/context/index.d.ts#FreshTerms
+interface FreshTerms {
+  readonly context: number;
+  readonly cached: number;
+  readonly terms?: EpisodeTerms | undefined;
+  readonly callRatio?: number | undefined;
+}
+
+### build/context/index.d.ts#GroupJob
+interface GroupJob {
+  readonly id: string;
+  readonly calls: number;
+  readonly files: readonly string[];
+}
+
+### build/context/index.d.ts#MAX_EPISODE_CALLS
+export declare const MAX_EPISODE_CALLS = 1e6;
+
+### build/context/index.d.ts#ParentOptions
+interface ParentOptions {
+  readonly weights: ContextWeights;
+  readonly spread: number;
+  readonly tokens?: Readonly<Record<string, number>> | undefined;
+  readonly fileTokens: number;
+  readonly minShared?: number | undefined;
+  readonly budget?: number | undefined;
+}
+
+### build/context/index.d.ts#ParentPlan
+interface ParentPlan {
+  readonly jobs: readonly string[];
+  readonly files: readonly string[];
+  readonly context: number;
+  readonly gain: number;
+  readonly decision: "parent" | "over budget" | "no gain";
+}
+
+### build/context/index.d.ts#PolicyCost
+interface PolicyCost {
+  readonly policy: ContextPolicy;
+  readonly cost: number;
+  readonly ratio: number | null;
+}
+
+### build/context/index.d.ts#UnitPlans
+interface UnitPlans {
+  readonly plans: Readonly<Record<string, ContextPlan>>;
+  readonly agreed: boolean;
+}
+
+### build/context/index.d.ts#WarmSession
+interface WarmSession {
+  readonly context?: number | undefined;
+  readonly idleMinutes?: number | undefined;
+}
+
+### build/context/index.d.ts#affinityOrder
+export declare function affinityOrder(candidates: readonly AffinityCandidate[], session: AffinitySession, options: AffinityOptions): AffinityRank[];
+
+### build/context/index.d.ts#callCost
+export declare function callCost(context: number, write: number, output: number, weights: ContextWeights): number;
+
+### build/context/index.d.ts#checkWeights
+export declare function checkWeights(weights: ContextWeights): void;
+
+### build/context/index.d.ts#contextPlan
+export declare function contextPlan(input: ContextPlanInput): ContextPlan;
+
+### build/context/index.d.ts#contextPlanByUnit
+export declare function contextPlanByUnit(input: Omit<ContextPlanInput, "weights">, units: Readonly<Record<string, ContextWeights>>): UnitPlans;
+
+### build/context/index.d.ts#continueGain
+export declare function continueGain(terms: ContinueTerms): number;
+
+### build/context/index.d.ts#continueThreshold
+export declare function continueThreshold(weights: ContextWeights, calls: number, spread: number): number;
+
+### build/context/index.d.ts#cycleCost
+export declare function cycleCost(terms: EpisodeTerms, weights: ContextWeights): CycleCost;
+
+### build/context/index.d.ts#episodeCost
+export declare function episodeCost(calls: number, start: EpisodeStart, terms: EpisodeTerms, weights: ContextWeights, mode?: CompactionMode): number;
+
+### build/context/index.d.ts#fileOverlap
+export declare function fileOverlap(held: Iterable<string>, needed: Iterable<string>): FileOverlap;
+
+### build/context/index.d.ts#forkGain
+export declare function forkGain(weights: ContextWeights, parent: number, children: readonly ForkChild[], spread: number): number;
+
+### build/context/index.d.ts#forkThreshold
+export declare function forkThreshold(weights: ContextWeights, calls: number, spread: number, children: number): number;
+
+### build/context/index.d.ts#freshClosedForm
+export declare function freshClosedForm(fresh: FreshTerms, live: EpisodeTerms, weights: ContextWeights): FreshClosedForm;
+
+### build/context/index.d.ts#parentPlans
+export declare function parentPlans(jobs: readonly GroupJob[], options: ParentOptions): ParentPlan[];
 
 ### build/index.d.ts#BACKFILL_POLICY
 export declare const BACKFILL_POLICY: PolicyDefinition;
