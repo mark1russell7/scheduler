@@ -156,6 +156,54 @@ describe("the closed form of a fresh worker", () => {
     }
   });
 
+  it("holds up to the first compaction of the worker, and flags each root past that count", () => {
+    const fresh = { context: 60_000, cached: 0.34, terms: worker };
+    const form = freshClosedForm(fresh, live, PRICE);
+    // Call 74 has the context 60,000 + 73 · 2,125 = 215,125. Call 75 has 217,250, at the maximum of 217,000 or more.
+    expect(form.validUpTo).toBe(74);
+    const delta = (calls: number): number => episodeCost(calls, fresh, worker, PRICE) - meanCalls(calls, PRICE);
+    const closed = (calls: number): number => form.first + form.second * (calls - 1) + form.quadratic * (calls - 1) * (calls - 2);
+    expect(closed(form.validUpTo)).toBeCloseTo(delta(form.validUpTo), 4);
+    expect(Math.abs(closed(form.validUpTo + 1) - delta(form.validUpTo + 1))).toBeGreaterThan(1);
+    // The root at 82.0 calls is a root of the quadratic only, because the worker compacts after 74 calls.
+    expect(form.roots).toHaveLength(2);
+    expect(form.validRoots).toEqual([form.roots[0]]);
+  });
+
+  it("gives the edge count when the gap to the maximum is a whole number of growths", () => {
+    const terms: EpisodeTerms = { growth: 1_000, output: 793, compaction: live.compaction };
+    const fresh = { context: 117_000, cached: 0.34, terms };
+    const form = freshClosedForm(fresh, live, PRICE);
+    // Call 100 has the context 117,000 + 99 · 1,000 = 216,000. Call 101 has 217,000, at the maximum.
+    expect(form.validUpTo).toBe(100);
+    const delta = (calls: number): number => episodeCost(calls, fresh, terms, PRICE) - meanCalls(calls, PRICE);
+    const closed = (calls: number): number => form.first + form.second * (calls - 1) + form.quadratic * (calls - 1) * (calls - 2);
+    expect(closed(100)).toBeCloseTo(delta(100), 4);
+    expect(Math.abs(closed(101) - delta(101))).toBeGreaterThan(1);
+    expect(freshClosedForm({ ...fresh, context: 217_000 }, live, PRICE).validUpTo).toBe(0);
+    expect(freshClosedForm({ ...fresh, terms: { ...terms, growth: 0 } }, live, PRICE).validUpTo).toBe(Number.POSITIVE_INFINITY);
+  });
+
+  it("gives roots at which the closed form is 0 with no loss of digits, also for a small read weight", () => {
+    fc.assert(
+      fc.property(
+        fc.double({ min: 1e-9, max: 1, noNaN: true }),
+        fc.double({ min: 0.5, max: 4, noNaN: true }),
+        fc.integer({ min: 1_000, max: 120_000 }),
+        fc.double({ min: 0, max: 1, noNaN: true }),
+        (read, write, context, cached) => {
+          const weights = { read, write, output: 5 * read };
+          const form = freshClosedForm({ context, cached, terms: worker }, live, weights);
+          const closed = (calls: number): number => form.first + form.second * (calls - 1) + form.quadratic * (calls - 1) * (calls - 2);
+          const scale = Math.abs(form.first) + Math.abs(form.second) + form.quadratic;
+          for (const root of form.roots) expect(Math.abs(closed(root))).toBeLessThanOrEqual(1e-9 * scale * Math.max(1, root * root));
+          for (const root of form.validRoots) expect(root >= 1 && root <= form.validUpTo).toBe(true);
+        },
+      ),
+      { numRuns: 300, seed: seedOf("context closed form roots") },
+    );
+  });
+
   it("refuses a growth with a head", () => {
     expect(() => freshClosedForm({ context: 60_000, cached: 0.34, terms: workerHead }, live, PRICE)).toThrow(RangeError);
   });
@@ -206,6 +254,32 @@ describe("the context plan of one job", () => {
     const plan = contextPlan({ ...base, clear: undefined, fresh: undefined, fork: { parent: 0, job: 0, terms: live, callRatio: 0, keepWarm: cost } });
     expect(plan.costs.map((each) => each.cost)).toEqual([cost, cost]);
     expect(plan.choice).toBe("continue");
+  });
+
+  it("orders a tie as continue, resume, clear, fork, fresh", () => {
+    // With a ratio of calls of 0 and no keep-warm cost, a clear, a fork and a fresh worker cost 0.
+    const free = {
+      clear: { fixed: 55_000, job: 5_000, callRatio: 0 },
+      fork: { parent: 60_000, job: 5_000, terms: worker, callRatio: 0 },
+      fresh: { context: 60_000, cached: 0.34, terms: worker, callRatio: 0 },
+    };
+    // With 0 calls and a known context, a continue and a resume cost 0 too.
+    const idle = { ...base, ...free, calls: 0 };
+    const tie = (plan: ReturnType<typeof contextPlan>): void => expect(plan.costs.every((each) => each.cost === 0)).toBe(true);
+    const all = contextPlan({ ...idle, session: { context: 100_000, idleMinutes: 1 } });
+    tie(all);
+    expect(all.choice).toBe("continue");
+    const expired = contextPlan({ ...idle, session: { context: 100_000, idleMinutes: 90 } });
+    tie(expired);
+    expect(expired.choice).toBe("resume");
+    // With 30 calls, the warm policy costs more than 0, and the clear wins the tie of the three other policies.
+    const warmCosts = contextPlan({ ...base, ...free, session: { context: 100_000, idleMinutes: 1 } });
+    expect(warmCosts.costs.filter((each) => each.cost === 0).map((each) => each.policy)).toEqual(["clear", "fork", "fresh"]);
+    expect(warmCosts.choice).toBe("clear");
+    const cold = contextPlan({ ...idle, session: undefined, clear: undefined });
+    tie(cold);
+    expect(cold.choice).toBe("fork");
+    expect(contextPlan({ ...idle, session: undefined, clear: undefined, fork: undefined }).choice).toBe("fresh");
   });
 
   it("gives a fresh worker in the window of the closed form, and a continue out of it", () => {

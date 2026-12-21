@@ -2,12 +2,16 @@
  * The context plan of one job: continue in a warm session, resume it, clear it, fork a warm parent, or start a fresh worker.
  *
  * - Each policy is one episode of the episode model, with its own start, growth and output.
- * - The rule takes the policy with the lowest cost. On a tie, the earlier policy of `CONTEXT_POLICIES` wins, because it keeps more state.
+ * - The rule takes the policy with the lowest cost.
+ * - The tie rule: on equal cost, the order is continue, resume, clear, fork, fresh. The policy that keeps the most context wins.
  * - The ratio of calls of a policy is the calls of the job with that policy over the calls with a warm session. Its default is 1.
  */
 import { callCost, checkWeights, cycleCost, episodeCost, type CompactionMode, type ContextWeights, type EpisodeTerms } from "./episode.ts";
 
-/** The context policies, in the order of the tie rule. */
+/**
+ * The context policies, in the order of the tie rule. On equal cost, `contextPlan` takes the earlier policy of this list,
+ * because it keeps more context: continue, resume, clear, fork, fresh.
+ */
 export const CONTEXT_POLICIES = ["continue", "resume", "clear", "fork", "fresh"] as const;
 
 /** One context policy. */
@@ -133,6 +137,7 @@ function warmCost(input: ContextPlanInput, session: WarmSession): { readonly pol
  * - The cost of the warm policy is the mean call of the cycle for each call. With a known context, it is the episode from that context.
  * - A clear starts at the fixed part and the job part, with the growth and the output of the warm session.
  * - A fork reads the context of the parent from the cache, and adds its share of the keep-warm cost.
+ * - On equal cost, the earlier policy of `CONTEXT_POLICIES` wins: continue, resume, clear, fork, fresh.
  *
  * @throws RangeError for an input with no policy, or a term that is not in its range.
  */
@@ -212,14 +217,36 @@ export interface FreshClosedForm {
   readonly second: number;
   /** The coefficient of the quadratic term: half of the read weight times the growth of the worker. */
   readonly quadratic: number;
-  /** The roots of the difference, in calls, in increasing order. The worker is cheaper between them. With no real root, the list is empty. */
+  /**
+   * The real roots of the quadratic, in calls, in increasing order. With no real root, the list is empty. A root past
+   * `validUpTo` is a root of the quadratic only, not of the episode model.
+   */
   readonly roots: readonly number[];
+  /**
+   * The calls of the worker before its first compaction: `ceil((max − context) / growth)`. The form holds up to this count.
+   * It is 0 when the start context is at the maximum or more, and `Infinity` for a growth of 0.
+   */
+  readonly validUpTo: number;
+  /** The roots from 1 to `validUpTo` calls. Only these roots are points where the episode model changes its sign. */
+  readonly validRoots: readonly number[];
+}
+
+/**
+ * This function gives the real roots of `a·m² + b·m + c = 0` in increasing order. It uses the stable form
+ * `q = −(b + sign(b)·√disc) / 2` with the roots `q / a` and `c / q`, so a small `a` gives no loss of digits.
+ */
+function quadraticRoots(a: number, b: number, c: number): number[] {
+  if (a === 0) return b === 0 ? [] : [-c / b];
+  const discriminant = b * b - 4 * a * c;
+  if (discriminant < 0) return [];
+  const q = -(b + (b < 0 ? -1 : 1) * Math.sqrt(discriminant)) / 2;
+  return (q === 0 ? [0, 0] : [q / a, c / q]).sort((x, y) => x - y);
 }
 
 /**
  * This function gives the closed form of the difference between a fresh worker and a continue, at a ratio of calls of 1:
- * `Δ(n) = first + second·(n − 1) + quadratic·(n − 1)·(n − 2)`. It holds only before the first compaction of the worker,
- * and only for a worker with one growth at each call.
+ * `Δ(n) = first + second·(n − 1) + quadratic·(n − 1)·(n − 2)`. The form holds only for a worker with one growth at each
+ * call, and only up to `validUpTo` calls. After that count the worker compacts, and the episode model is not quadratic.
  *
  * @throws RangeError when the growth of the worker is a profile with a head.
  */
@@ -228,21 +255,15 @@ export function freshClosedForm(fresh: FreshTerms, live: EpisodeTerms, weights: 
   if (typeof terms.growth !== "number") throw new RangeError("The closed form needs one growth at each call.");
   const growth = terms.growth;
   const mean = cycleCost(live, weights).cost;
+  // The cycle of the worker checks its terms.
+  cycleCost(terms, weights);
   const first = callCost(fresh.context, (1 - share(fresh.cached, "cached share of a fresh worker")) * fresh.context, terms.output, weights) - mean;
   const second = callCost(fresh.context + growth, growth, terms.output, weights) - mean;
   const quadratic = (weights.read * growth) / 2;
   // In m = n − 1: quadratic·m² + (second − quadratic)·m + first = 0.
-  const a = quadratic;
-  const b = second - quadratic;
-  const c = first;
-  let roots: number[] = [];
-  if (a === 0) roots = b === 0 ? [] : [1 - c / b];
-  else {
-    const discriminant = b * b - 4 * a * c;
-    if (discriminant >= 0) {
-      const root = Math.sqrt(discriminant);
-      roots = [(-b - root) / (2 * a) + 1, (-b + root) / (2 * a) + 1];
-    }
-  }
-  return { first, second, quadratic, roots: roots.sort((x, y) => x - y) };
+  const roots = quadraticRoots(quadratic, second - quadratic, first).map((root) => root + 1);
+  const max = terms.compaction.max;
+  // Call k has the context `context + (k − 1)·growth`, and the worker compacts at the maximum or more.
+  const validUpTo = fresh.context >= max ? 0 : growth === 0 ? Number.POSITIVE_INFINITY : Math.ceil((max - fresh.context) / growth);
+  return { first, second, quadratic, roots, validUpTo, validRoots: roots.filter((root) => root >= 1 && root <= validUpTo) };
 }

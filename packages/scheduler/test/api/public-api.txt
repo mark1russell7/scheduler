@@ -423,6 +423,8 @@ interface FreshClosedForm {
   readonly second: number;
   readonly quadratic: number;
   readonly roots: readonly number[];
+  readonly validUpTo: number;
+  readonly validRoots: readonly number[];
 }
 
 ### build/context/index.d.ts#FreshTerms

@@ -637,9 +637,11 @@ plan.costs.map((cost) => [cost.policy, cost.ratio]); // continue 1, clear 0.62, 
 - `episodeCost(calls, start, terms, weights)` gives the cost of the calls of one session on one job. The context grows at each call. At the maximum context, the session compacts.
 - In the mode `cycle`, each call from the first compaction costs the mean call of the cycle. In the mode `event`, each compaction is one read of the maximum context and one write of the context after it.
 - `cycleCost(terms, weights)` gives the mean call of the compaction cycle.
-- `contextPlan(input)` gives the cost of each policy of the input and the policy with the lowest cost. A wait longer than the cache life turns a continue into a resume. On a tie, the policy that keeps more state wins.
+- `contextPlan(input)` gives the cost of each policy of the input and the policy with the lowest cost. A wait longer than the cache life turns a continue into a resume.
+- The tie rule: on equal cost, the order is continue, resume, clear, fork, fresh. The policy that keeps the most context wins.
 - `contextPlanByUnit(input, units)` gives the plan in each unit, and tells if the units agree. A unit can change the sign of a gain.
 - `freshClosedForm(fresh, live, weights)` gives the difference of a fresh worker and a continue as a quadratic in the calls, with its roots.
+- The quadratic holds up to `validUpTo = ceil((max − context) / growth)` calls, before the first compaction of the worker. `validRoots` holds only the roots in that range.
 - `continueGain` and `continueThreshold` give the affinity rule of one job: a continue pays when `held / needed < (write / read) / calls + spread`.
 - `forkGain` and `forkThreshold` give the rule of a parent: `k` children pay when `parent / needed < (calls·spread + write / read) / (calls + (write / read) / k)`.
 - `fileOverlap(held, needed)` gives the share of the held files that a job needs.
@@ -687,6 +689,8 @@ plan.costs.map((cost) => [cost.policy, cost.ratio]); // continue 1, clear 0.62, 
 - The mean call of the cycle, the first calls after a compaction and a long episode agree with a reference table at full precision. The closed form and its roots agree too.
 - A continue from a known context with compaction events is within 0.5% of the phase table of the reference.
 - Before the first compaction, a larger start context or one more call does not lower the cost of an episode.
+- The closed form agrees with the episode model at `validUpTo` calls and not at one call more. Its roots are zeros of the quadratic, also for a small read weight.
+- On a tie, the context plan takes continue, resume, clear, fork and fresh in that order.
 - The context plan takes the policy with the lowest cost on a seeded set of inputs. The sign of the gain of a continue and of a parent agrees with its threshold.
 - The affinity order is a permutation that keeps each candidate after the first run of the first band in its place.
 
