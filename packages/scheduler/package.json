@@ -34,6 +34,7 @@
     "./simulate": "./src/simulate/index.ts",
     "./lease-tree": "./src/lease-tree.ts",
     "./state-at": "./src/state-at.ts",
+    "./topology": "./src/topology/index.ts",
     "./package.json": "./package.json"
   },
   "files": [
@@ -68,6 +69,10 @@
       "./state-at": {
         "types": "./build/state-at.d.ts",
         "default": "./build/state-at.js"
+      },
+      "./topology": {
+        "types": "./build/topology/index.d.ts",
+        "default": "./build/topology/index.js"
       },
       "./package.json": "./package.json"
     }
