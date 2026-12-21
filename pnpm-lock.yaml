@@ -199,7 +199,7 @@ importers:
         version: 0.0.2
       '@mark1russell7/conventions':
         specifier: ^0.70.0
-        version: 0.70.0
+        version: 0.70.1
       '@mark1russell7/cue':
         specifier: ^2.0.0
         version: 2.1.5
@@ -211,7 +211,7 @@ importers:
         version: 0.12.0
       '@mark1russell7/template-cli':
         specifier: ^0.1.16
-        version: 0.1.17
+        version: 0.1.18
       '@mark1russell7/text':
         specifier: ^0.0.40
         version: 0.0.40
@@ -692,8 +692,8 @@ packages:
     resolution: {integrity: sha512-d3kGVPyuSeFw632DEguDJ0e8HSQsrdqZLUYho0ZJeCbI37ibbzjHT46sNzkBWrSjvnd0nBPKt8DqsRcMv41f4w==}
     engines: {node: '>=22.12'}
 
-  '@mark1russell7/conventions@0.70.0':
-    resolution: {integrity: sha512-co2dnnGBi2D+mC1nfUjdBGf72vc7TmdIfnOlCyWWV3nwSoGiTA7CJ7OzCdLNkpHj0MoqUWQepe0kI7IxPo7ZRg==}
+  '@mark1russell7/conventions@0.70.1':
+    resolution: {integrity: sha512-JCVESbn7PTBB8ZLl4Enn/Eyyynh+ojjkRMxb41T0c+6O2PNlRPSnQ2Aq5geW3mA5LkOD8Ti9wjZJ862wAWDThw==}
     engines: {node: '>=22'}
     hasBin: true
 
@@ -956,8 +956,8 @@ packages:
     resolution: {integrity: sha512-wCwXgvwm2bj4axw/VSiLapEc6pK9lFSdpf8e5hQlsVp68Lj5zRB4DTZJ7LRooAXOtG3JMHyQ3mH3JdbJdswlJQ==}
     engines: {node: '>=22'}
 
-  '@mark1russell7/template-cli@0.1.17':
-    resolution: {integrity: sha512-x+JnPAEbf9Bo1mvSuduVQuICTq9DcdRd5MmOY/vDjqqhzz8fEEBhHa15Jza9SjfmC5mTDlMcPb7WaV/kKQ4UiA==}
+  '@mark1russell7/template-cli@0.1.18':
+    resolution: {integrity: sha512-dFltiepqFAoaK5gOKtUM6ACQV35q0DL5qRcmSyAkDlT256IqGtrKWMYb2abwvWw1LiBCAUuZA8qiRlhxJMOUqg==}
     engines: {node: '>=22.12'}
     hasBin: true
 
@@ -2432,7 +2432,7 @@ snapshots:
 
   '@mark1russell7/api-report@0.5.40':
     dependencies:
-      '@mark1russell7/conventions': 0.70.0
+      '@mark1russell7/conventions': 0.70.1
 
   '@mark1russell7/boundaries@0.4.0(@swc/core@1.16.30)(dependency-cruiser@18.9.1)':
     optionalDependencies:
@@ -2496,7 +2496,7 @@ snapshots:
       - page-lifecycle-tracker
       - zod
 
-  '@mark1russell7/conventions@0.70.0':
+  '@mark1russell7/conventions@0.70.1':
     dependencies:
       '@mark1russell7/code-shape': 0.0.2
       '@mark1russell7/text': 0.0.40
@@ -2612,7 +2612,7 @@ snapshots:
       '@mark1russell7/rigor-generators': 0.2.10
       '@mark1russell7/rigor-statistics': 0.2.43
 
-  '@mark1russell7/template-cli@0.1.17':
+  '@mark1russell7/template-cli@0.1.18':
     dependencies:
       '@clack/prompts': 1.9.0
 
