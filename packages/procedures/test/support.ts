@@ -4,6 +4,7 @@ import {
   emptyState,
   explain,
   forwardRun,
+  parseScenarioPolicy,
   planPicks,
   policyTable,
   recordTick,
@@ -17,7 +18,7 @@ import {
   type SchedulerEvent,
   type SchedulerState,
 } from "@mark1russell7/scheduler";
-import type { CompareInput, ExplainInput, ReplayInput, StateInput, TableInput, TickInput } from "../src/index.ts";
+import type { CompareInput, ExplainInput, ReplayInput, ScenarioPolicyInput, StateInput, TableInput, TickInput } from "../src/index.ts";
 
 /** A text of the input. The signals of a good call do not hold it. */
 export const PRIVATE_TEXT = "synthetic-private-text";
@@ -62,17 +63,20 @@ const stateInput: StateInput = { plan, at: 15 };
 const { policy: _policy, ...run } = forwardInput;
 const tablePolicies: PolicySpec[] = [policy, { kind: "fifo" }, { kind: "lottery" }];
 const tableInput: TableInput = { ...run, policies: tablePolicies };
+// The parse does not read a field of the block that it does not know, and no signal holds the text of the block.
+const scenarioPolicyInput: ScenarioPolicyInput = { policy: { id: "multiqueue", params: { agingHours: 6, speed: 2 }, note: PRIVATE_TEXT } };
 
 /**
  * One procedure with a good input, the value of the plain function, an input that the engine refuses, and the counts of the good call.
  * The policy ids are the value of the attribute `scheduler.policy` of a good call, or `undefined` for a call with no policy.
  */
 export interface Case {
-  readonly name: "tick" | "replay" | "explain" | "forward" | "picks" | "plan" | "compare" | "state" | "table";
+  readonly name: "tick" | "replay" | "explain" | "forward" | "picks" | "plan" | "compare" | "state" | "table" | "scenarioPolicy";
   readonly policyIds?: string | readonly string[];
   readonly input: object;
   readonly expected: () => unknown;
-  readonly refused: object;
+  /** An input that the engine refuses. A procedure that gives the problems of its input as a value has none. */
+  readonly refused?: object;
   readonly counts: Readonly<Record<string, number>>;
 }
 
@@ -150,4 +154,13 @@ export const CASES: readonly Case[] = [
     refused: { ...tableInput, policies: [policy, unknownPolicy] },
     counts: { "scheduler.jobs.waiting": 4, "scheduler.jobs.running": 0, "scheduler.policies": 3, "scheduler.picks": 12 },
   },
+  {
+    name: "scenarioPolicy",
+    input: scenarioPolicyInput,
+    expected: () => parseScenarioPolicy(scenarioPolicyInput.policy),
+    counts: { "scheduler.problems": 1 },
+  },
 ];
+
+/** The cases with an input that the engine refuses. */
+export const REFUSED_CASES: readonly (Case & { readonly refused: object })[] = CASES.filter((entry): entry is Case & { readonly refused: object } => entry.refused !== undefined);

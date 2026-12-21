@@ -22,6 +22,7 @@ import type {
   PlannedPick,
   PlanSlot,
   PlanState,
+  ParsedScenarioPolicy,
   PolicyRow,
   PolicySpec,
   Queue,
@@ -32,6 +33,7 @@ import type {
   TickResult,
   TimedPlan,
 } from "@mark1russell7/scheduler";
+import { SCENARIO_POLICIES } from "@mark1russell7/scheduler";
 import * as z from "zod";
 
 /** The input of `scheduler.tick`. */
@@ -341,3 +343,22 @@ export const tableOutputSchema: z.ZodType<PolicyRow[]> = z.array(
     use: amounts,
   }),
 );
+
+/** The input of `scheduler.scenarioPolicy`: the policy block of a scenario document, as the document has it. */
+export interface ScenarioPolicyInput {
+  readonly policy?: unknown;
+}
+
+/** The schema of the input of `scheduler.scenarioPolicy`. The block can have any form: the parse gives its problems. */
+export const scenarioPolicyInputSchema: z.ZodType<ScenarioPolicyInput> = z.strictObject({
+  policy: z.unknown().optional().describe("The policy block of a scenario: an object with an id and optional params"),
+});
+
+const scenarioPolicyId = z.enum(SCENARIO_POLICIES);
+
+/** The schema of the output of `scheduler.scenarioPolicy`. */
+export const scenarioPolicyOutputSchema: z.ZodType<ParsedScenarioPolicy> = z.looseObject({
+  policy: z.looseObject({ id: scenarioPolicyId, params: policyParams }).nullable(),
+  id: scenarioPolicyId.nullable(),
+  problems: z.array(z.string()),
+});

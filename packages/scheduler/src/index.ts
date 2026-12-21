@@ -12,6 +12,8 @@ export type { JobSize } from "./size.ts";
 export { POLICY_SPACE, POLICY_STAGE, numberParam, policyConfig, policyOf, policyProblems, policyRegistry, policySpace, resolvePolicy } from "./policy.ts";
 export type { PickLevel, PolicyChoice, PolicyDefinition, PolicyParams, PolicyRegistry, PolicySpec, PolicyView, ResolvedPolicy } from "./policy.ts";
 export { POLICIES } from "./policies.ts";
+export { SCENARIO_PARAM_ABOUT, SCENARIO_POLICIES, SCENARIO_POLICY_PARAMS, SCENARIO_POLICY_SPACE, SCENARIO_POLICY_SPACE_NAME, isScenarioPolicyId, parseScenarioPolicy, scenarioPolicyConfig, scenarioPolicyOf } from "./scenario-policy.ts";
+export type { ParsedScenarioPolicy, ScenarioPolicy, ScenarioPolicyId } from "./scenario-policy.ts";
 export { DISPATCH_MEASURES, MAX_TERM_DEPTH, POLICY_COMBINATORS, PORTFOLIO_PICKS, hybridPolicy, policyTerm, resolveTerm, termProblems, termText, viewMeasure } from "./hybrid.ts";
 export type { DispatchMeasure, PolicyTerm, PortfolioPick } from "./hybrid.ts";
 export { readyJobs, tick } from "./tick.ts";

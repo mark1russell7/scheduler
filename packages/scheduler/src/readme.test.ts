@@ -2,11 +2,13 @@ import { enumerateSpace } from "@mark1russell7/strategy-space";
 import { describe, expect, it } from "vitest";
 import {
   POLICIES,
+  SCENARIO_POLICY_SPACE,
   comparePlans,
   emptyState,
   forwardProblems,
   forwardRun,
   hybridPolicy,
+  parseScenarioPolicy,
   pickDifference,
   planPicks,
   stateAt,
@@ -17,6 +19,7 @@ import {
   policyTable,
   policyTerm,
   replay,
+  scenarioPolicyOf,
   stateProblems,
   termProblems,
   tick,
@@ -132,6 +135,14 @@ describe("the examples of the README", () => {
     const policies = enumerateSpace(space, { mode: "sample", n: 30, seed: 7 }).map(policyOf);
     expect(policies).toHaveLength(30);
     for (const policy of policies) expect(policyProblems(policy, POLICIES)).toEqual([]);
+  });
+
+  it("gives the policy of a scenario and good blocks from its strategy space", () => {
+    const parsed = parseScenarioPolicy({ id: "multiqueue", params: { agingHours: 6 } });
+    expect(parsed.policy).toEqual({ id: "multiqueue", params: { agingHours: 6, windowHours: 24 } });
+    const blocks = enumerateSpace(SCENARIO_POLICY_SPACE, { mode: "sample", n: 10, seed: 7 }).map(scenarioPolicyOf);
+    expect(blocks).toHaveLength(10);
+    for (const block of blocks) expect(parseScenarioPolicy(block).problems).toEqual([]);
   });
 
   it("gives the picks of the hybrid policy", () => {

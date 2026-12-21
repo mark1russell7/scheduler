@@ -28,6 +28,7 @@ The package is not on npm at this time. In this repository, use it with `workspa
 - **The share policies.** Fair share with decayed usage, stride, lottery and dominant resource fairness. Each one reads the tree of queues and the shares.
 - **The backfill policies.** EASY backfill gives a reservation to the first job that cannot start. Conservative backfill gives a reservation to each waiting job.
 - **Hybrid policies.** A term of the combinators `sequence`, `fallback`, `portfolio` and `dispatch` joins policies into one policy. A term is JSON data.
+- **The policies of a scenario.** `SCENARIO_POLICY_SPACE` is a strategy space of the policies that a scenario names. `parseScenarioPolicy` is its config check.
 
 Each value is plain JSON. A host can store a state, a policy, the events and the picks, and read them again.
 
@@ -327,6 +328,27 @@ import { enumerateSpace } from "@mark1russell7/strategy-space";
 const space = policySpace(POLICIES);
 const policies = enumerateSpace(space, { mode: "sample", n: 30, seed: 7 }).map(policyOf);
 ```
+
+## The policies of a scenario
+
+A scenario names one policy of a plan of work items: `multiqueue`, `priority`, `cost-of-delay`, `due-date`, `fair-share` or `worth-per-token`. These policies are a strategy space too. `SCENARIO_POLICY_SPACE` has one option for each policy, with the range and the default of each param.
+
+`parseScenarioPolicy(block)` reads the policy block of a scenario document. The config check of the space decides if the block is good. A param that the block leaves out gets its default. A block with a problem gives no policy, so the caller fails closed. `scenarioPolicyOf(config)` turns a config of a search back into a policy block:
+
+```ts
+import { SCENARIO_POLICY_SPACE, parseScenarioPolicy, scenarioPolicyOf } from "@mark1russell7/scheduler";
+import { enumerateSpace } from "@mark1russell7/strategy-space";
+
+const parsed = parseScenarioPolicy({ id: "multiqueue", params: { agingHours: 6 } });
+// parsed.policy is { id: "multiqueue", params: { agingHours: 6, windowHours: 24 } }
+const blocks = enumerateSpace(SCENARIO_POLICY_SPACE, { mode: "sample", n: 10, seed: 7 }).map(scenarioPolicyOf);
+```
+
+| Policy | Param | Range | Default |
+| --- | --- | --- | --- |
+| `multiqueue` | `agingHours` | 0 to 8760 | 24 |
+| `multiqueue` | `windowHours` | 0 to 8760 | 24 |
+| `worth-per-token` | `values` | `priors` or `measured` | `priors` |
 
 ## The multiqueue policy
 

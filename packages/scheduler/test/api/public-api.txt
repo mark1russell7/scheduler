@@ -44,6 +44,7 @@ POLICY_COMBINATORS: build/index.d.ts#POLICY_COMBINATORS
 POLICY_SPACE: build/policy.chunk.d.ts#POLICY_SPACE
 POLICY_STAGE: build/policy.chunk.d.ts#POLICY_STAGE
 PORTFOLIO_PICKS: build/index.d.ts#PORTFOLIO_PICKS
+type ParsedScenarioPolicy: build/index.d.ts#ParsedScenarioPolicy
 type PassReason: build/index.d.ts#PassReason
 type PassedJob: build/index.d.ts#PassedJob
 type PickDifference: build/index.d.ts#PickDifference
@@ -76,10 +77,17 @@ type ReservationRule: build/policy.chunk.d.ts#ReservationRule
 type ResolvedPolicy: build/policy.chunk.d.ts#ResolvedPolicy
 type Resource: build/policy.chunk.d.ts#Resource
 type RunningJob: build/policy.chunk.d.ts#RunningJob
+SCENARIO_PARAM_ABOUT: build/index.d.ts#SCENARIO_PARAM_ABOUT
+SCENARIO_POLICIES: build/index.d.ts#SCENARIO_POLICIES
+SCENARIO_POLICY_PARAMS: build/index.d.ts#SCENARIO_POLICY_PARAMS
+SCENARIO_POLICY_SPACE: build/index.d.ts#SCENARIO_POLICY_SPACE
+SCENARIO_POLICY_SPACE_NAME: build/index.d.ts#SCENARIO_POLICY_SPACE_NAME
 SHORTEST_JOB_POLICY: build/index.d.ts#SHORTEST_JOB_POLICY
 SHORTEST_REMAINING_POLICY: build/index.d.ts#SHORTEST_REMAINING_POLICY
 STRICT_PRIORITY_POLICY: build/index.d.ts#STRICT_PRIORITY_POLICY
 STRIDE_POLICY: build/index.d.ts#STRIDE_POLICY
+type ScenarioPolicy: build/index.d.ts#ScenarioPolicy
+type ScenarioPolicyId: build/index.d.ts#ScenarioPolicyId
 type SchedulerEvent: build/index.d.ts#SchedulerEvent
 type SchedulerState: build/policy.chunk.d.ts#SchedulerState
 type ShareEntry: build/kernel.chunk.d.ts#ShareEntry
@@ -100,7 +108,9 @@ explain: build/index.d.ts#explain
 forwardProblems: build/index.d.ts#forwardProblems
 forwardRun: build/index.d.ts#forwardRun
 hybridPolicy: build/index.d.ts#hybridPolicy
+isScenarioPolicyId: build/index.d.ts#isScenarioPolicyId
 numberParam: build/policy.chunk.d.ts#numberParam
+parseScenarioPolicy: build/index.d.ts#parseScenarioPolicy
 pickDifference: build/index.d.ts#pickDifference
 placeAt: build/state-at.d.ts#placeAt
 planPicks: build/index.d.ts#planPicks
@@ -117,6 +127,8 @@ recordTick: build/index.d.ts#recordTick
 replay: build/index.d.ts#replay
 resolvePolicy: build/policy.chunk.d.ts#resolvePolicy
 resolveTerm: build/index.d.ts#resolveTerm
+scenarioPolicyConfig: build/index.d.ts#scenarioPolicyConfig
+scenarioPolicyOf: build/index.d.ts#scenarioPolicyOf
 shareOrder: build/kernel.chunk.d.ts#shareOrder
 shareProblems: build/kernel.chunk.d.ts#shareProblems
 shareTargets: build/kernel.chunk.d.ts#shareTargets
@@ -381,6 +393,13 @@ export declare const POLICY_COMBINATORS: readonly Combinator[];
 ### build/index.d.ts#PORTFOLIO_PICKS
 export declare const PORTFOLIO_PICKS: readonly PortfolioPick[];
 
+### build/index.d.ts#ParsedScenarioPolicy
+interface ParsedScenarioPolicy {
+  readonly policy: ScenarioPolicy | null;
+  readonly id: ScenarioPolicyId | null;
+  readonly problems: readonly string[];
+}
+
 ### build/index.d.ts#PassReason
 type PassReason = Extract<WaitReason, {
   readonly kind: "capacity" | "room" | "safe-order" | "reservation" | "group" | "policy";
@@ -490,6 +509,21 @@ interface RecordedTick extends TickResult {
   readonly records: readonly PickRecord[];
 }
 
+### build/index.d.ts#SCENARIO_PARAM_ABOUT
+export declare const SCENARIO_PARAM_ABOUT: Readonly<Record<ScenarioPolicyId, Readonly<Record<string, string>>>>;
+
+### build/index.d.ts#SCENARIO_POLICIES
+export declare const SCENARIO_POLICIES: readonly ["multiqueue", "priority", "cost-of-delay", "due-date", "fair-share", "worth-per-token"];
+
+### build/index.d.ts#SCENARIO_POLICY_PARAMS
+export declare const SCENARIO_POLICY_PARAMS: Readonly<Record<ScenarioPolicyId, readonly SpaceParam[]>>;
+
+### build/index.d.ts#SCENARIO_POLICY_SPACE
+export declare const SCENARIO_POLICY_SPACE: StrategySpace;
+
+### build/index.d.ts#SCENARIO_POLICY_SPACE_NAME
+export declare const SCENARIO_POLICY_SPACE_NAME = "scheduler-scenario-policy";
+
 ### build/index.d.ts#SHORTEST_JOB_POLICY
 export declare const SHORTEST_JOB_POLICY: PolicyDefinition;
 
@@ -501,6 +535,15 @@ export declare const STRICT_PRIORITY_POLICY: PolicyDefinition;
 
 ### build/index.d.ts#STRIDE_POLICY
 export declare const STRIDE_POLICY: PolicyDefinition;
+
+### build/index.d.ts#ScenarioPolicy
+interface ScenarioPolicy {
+  readonly id: ScenarioPolicyId;
+  readonly params: Readonly<Record<string, ParamValue>>;
+}
+
+### build/index.d.ts#ScenarioPolicyId
+type ScenarioPolicyId = (typeof SCENARIO_POLICIES)[number];
 
 ### build/index.d.ts#SchedulerEvent
 type SchedulerEvent = FactEvent | {
@@ -598,6 +641,12 @@ export declare function forwardRun(input: ForwardInput, registry?: PolicyRegistr
 ### build/index.d.ts#hybridPolicy
 export declare function hybridPolicy(kind: string, term: PolicyTerm, registry?: PolicyRegistry): PolicyDefinition;
 
+### build/index.d.ts#isScenarioPolicyId
+export declare function isScenarioPolicyId(value: unknown): value is ScenarioPolicyId;
+
+### build/index.d.ts#parseScenarioPolicy
+export declare function parseScenarioPolicy(value: unknown): ParsedScenarioPolicy;
+
 ### build/index.d.ts#pickDifference
 export declare function pickDifference(expected: readonly JobPick[], actual: readonly JobPick[]): PickDifference | null;
 
@@ -621,6 +670,15 @@ export declare function replay(initial: SchedulerState, policy: PolicySpec, even
 
 ### build/index.d.ts#resolveTerm
 export declare function resolveTerm(term: PolicyTerm, registry?: PolicyRegistry): ResolvedPolicy;
+
+### build/index.d.ts#scenarioPolicyConfig
+export declare function scenarioPolicyConfig(policy: {
+  readonly id: string;
+  readonly params?: Readonly<Record<string, unknown>> | undefined;
+}): StrategyConfig;
+
+### build/index.d.ts#scenarioPolicyOf
+export declare function scenarioPolicyOf(config: StrategyConfig): ScenarioPolicy;
 
 ### build/index.d.ts#termProblems
 export declare function termProblems(term: unknown, registry?: PolicyRegistry): string[];
