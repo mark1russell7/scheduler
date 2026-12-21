@@ -164,6 +164,7 @@ type FittedSizeLaw: build/simulate/index.d.ts#FittedSizeLaw
 type GroupFinish: build/simulate/index.d.ts#GroupFinish
 type JobWorth: build/simulate/index.d.ts#JobWorth
 type MeanInterval: build/simulate/index.d.ts#MeanInterval
+type Replay: build/simulate/index.d.ts#Replay
 type ReviewStage: build/simulate/index.d.ts#ReviewStage
 type RunRecord: build/simulate/index.d.ts#RunRecord
 SIMULATION_DAY_MS: build/simulate/index.d.ts#SIMULATION_DAY_MS
@@ -184,6 +185,7 @@ type WorkerStep: build/simulate/index.d.ts#WorkerStep
 compareSimulations: build/simulate/index.d.ts#compareSimulations
 costOfDelayScores: build/simulate/index.d.ts#costOfDelayScores
 fitSizeLaws: build/simulate/index.d.ts#fitSizeLaws
+replaySimulation: build/simulate/index.d.ts#replaySimulation
 simulate: build/simulate/index.d.ts#simulate
 simulationProblems: build/simulate/index.d.ts#simulationProblems
 simulationSeeds: build/simulate/index.d.ts#simulationSeeds
@@ -1109,6 +1111,13 @@ interface MeanInterval {
   readonly n: number;
 }
 
+### build/simulate/index.d.ts#Replay
+interface Replay {
+  readonly same: boolean;
+  readonly record?: SimulationRecord | undefined;
+  readonly problems: readonly string[];
+}
+
 ### build/simulate/index.d.ts#ReviewStage
 interface ReviewStage {
   readonly delay: SizeLaw;
@@ -1188,6 +1197,9 @@ interface SimulationRecord {
   readonly seeds: readonly number[];
   readonly horizonDays: number;
   readonly worthDays: number;
+  readonly curve: ValueCurve;
+  readonly volume: MeanInterval;
+  readonly worth: readonly JobWorth[];
 }
 
 ### build/simulate/index.d.ts#SizeFit
@@ -1253,6 +1265,9 @@ export declare function costOfDelayScores(input: SimulationInput): Record<string
 
 ### build/simulate/index.d.ts#fitSizeLaws
 export declare function fitSizeLaws(records: readonly SizeRecord[]): SizeFit;
+
+### build/simulate/index.d.ts#replaySimulation
+export declare function replaySimulation(record: SimulationRecord, input: SimulationInput, registry?: PolicyRegistry): Replay;
 
 ### build/simulate/index.d.ts#simulate
 export declare function simulate(input: SimulationInput, registry?: PolicyRegistry): Simulation;

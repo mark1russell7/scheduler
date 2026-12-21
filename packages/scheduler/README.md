@@ -571,11 +571,14 @@ The result has these parts:
 - `groups`: the finish of each group at p50 and p80. Each group also has the share of the runs in which each job is on the longest chain to the finish.
 - `critical`: the critical index of each job. It is the share of the runs in which the job is on the longest chain to the finish of its group.
 - `worth`: the worth of each job of `worthOf`. It is the area between the curve with the job first and the curve without it, over 30 days, as an interval.
-- `record`: the content hash of the input, the policy and the seed of each run. With `keepRuns`, each run has its ship times too.
+- `record`: the record of the run as plain JSON data. It has the content hash of the input, the policy and the seed of each run. It also has the bands of the curve, the volume and the worth of each job.
+- `runs`: with `keepRuns`, the ship times of each run.
 
 In the run without the job, the job still takes its work time first. But it gives no value, it opens no dependent job and it starts no speedup. Thus the worth is the gain of the job, and its cost stays in its size. The job `b` of the example does not start without `a`, so the worth of `a` is the full volume.
 
 `compareSimulations(input, policies)` runs each policy on the same seeds. Each row has the paired difference of its volume from the first policy. `withPriorities(input, scores)` gives the rank of a score as priorities for the policy `strict-priority`. `costOfDelayScores(input)` gives the value for each day over the median work time, and `worthScores(input, result)` gives the worth over the median work time.
+
+`replaySimulation(record, input)` does the input of a stored record again. It gives `same: true` when the input has the hash of the record and the new record is the same. This holds also after a pass through JSON text. Otherwise `problems` names the fields that differ. An input with another hash does no run.
 
 ## The grants of a lease tree
 

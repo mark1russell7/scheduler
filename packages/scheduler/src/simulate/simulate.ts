@@ -79,7 +79,10 @@ export interface RunRecord {
   readonly volume: number;
 }
 
-/** The record of a simulation: the facts that let a reader run it again. */
+/**
+ * The record of a simulation: the facts that let a reader run it again, and the result of the run. It is plain JSON data.
+ * `replaySimulation` runs the input again and checks that the new record is the same.
+ */
 export interface SimulationRecord {
   readonly schema: typeof SIMULATION_SCHEMA;
   /** The content hash of the input, from `canonicalHash` of `@mark1russell7/rigor-generators`. */
@@ -90,6 +93,12 @@ export interface SimulationRecord {
   readonly seeds: readonly number[];
   readonly horizonDays: number;
   readonly worthDays: number;
+  /** The value curve with its bands, its velocity and its acceleration. */
+  readonly curve: ValueCurve;
+  /** The value volume over the runs. */
+  readonly volume: MeanInterval;
+  /** The worth of each job of `worthOf`, in the order of the list. */
+  readonly worth: readonly JobWorth[];
 }
 
 /** The result of a simulation. */
@@ -301,7 +310,9 @@ export function simulate(input: SimulationInput, registry: PolicyRegistry = POLI
   const volumes = outcomes.map((outcome) => runVolume(outcome, worthDays, {}));
   const { groups, critical } = finishes(plan, outcomes);
   const worth = (input.worthOf ?? plan.jobs.map((job) => job.id)).map((job) => worthOf(job, plan, policy, seeds, worthDays, base));
-  const record: SimulationRecord = { schema: SIMULATION_SCHEMA, input: canonicalHash(input), policy: input.policy, seed: input.seed, seeds, horizonDays: input.horizonDays, worthDays };
+  const curve: ValueCurve = { days: Array.from({ length: days + 1 }, (_, day) => day), value: bands(curves), velocity: bands(velocities), acceleration: bands(velocities.map((series) => slope(series, window))) };
+  const volume = meanInterval(volumes, base, "volume");
+  const record: SimulationRecord = { schema: SIMULATION_SCHEMA, input: canonicalHash(input), policy: input.policy, seed: input.seed, seeds, horizonDays: input.horizonDays, worthDays, curve, volume, worth };
   const runs = input.keepRuns === true
     ? outcomes.map((outcome, index): RunRecord => ({
         seed: seeds[index] as number,
@@ -310,14 +321,46 @@ export function simulate(input: SimulationInput, registry: PolicyRegistry = POLI
       }))
     : undefined;
   return {
-    curve: { days: Array.from({ length: days + 1 }, (_, day) => day), value: bands(curves), velocity: bands(velocities), acceleration: bands(velocities.map((series) => slope(series, window))) },
-    volume: meanInterval(volumes, base, "volume"),
+    curve,
+    volume,
     groups,
     critical,
     worth,
     record,
     ...(runs === undefined ? {} : { runs }),
   };
+}
+
+/** The result of `replaySimulation`. */
+export interface Replay {
+  /** `true` when the input has the hash of the record and a new run gives the same record. */
+  readonly same: boolean;
+  /** The new record. It is absent when the input does not have the hash of the record, because then no run is done. */
+  readonly record?: SimulationRecord | undefined;
+  /** The names of the fields of the record that differ, or the reason that no run was done. Empty when `same` is `true`. */
+  readonly problems: readonly string[];
+}
+
+/**
+ * This function runs the input of a stored record again, and checks that the new record is the same as the stored one.
+ * The check is by the content hash of each field, so a record that went through JSON text gives the same answer.
+ *
+ * - The input must have the content hash of the record. When it does not, no run is done and `same` is `false`.
+ * - The same input and the same seed give the same record, because the simulation is pure.
+ *
+ * @param record - The stored record, for example from the field `record` of a simulation.
+ * @param input - The input of the run. Check it first with `simulationProblems`.
+ * @param registry - The definitions of the policies. The default has the policies of the package.
+ * @throws RangeError when the input has a problem
+ */
+export function replaySimulation(record: SimulationRecord, input: SimulationInput, registry: PolicyRegistry = POLICIES): Replay {
+  if (record.schema !== SIMULATION_SCHEMA) return { same: false, problems: [`The schema ${String(record.schema)} is not ${SIMULATION_SCHEMA}.`] };
+  if (canonicalHash(input) !== record.input) return { same: false, problems: ["The input does not have the hash of the record."] };
+  const fresh = simulate(input, registry).record;
+  const fields = new Set<string>([...Object.keys(record), ...Object.keys(fresh)]);
+  const differs = (field: string): boolean => canonicalHash(Object.hasOwn(record, field) ? (record as unknown as Record<string, unknown>)[field] : null) !== canonicalHash(Object.hasOwn(fresh, field) ? (fresh as unknown as Record<string, unknown>)[field] : null);
+  const problems = [...fields].filter(differs).sort();
+  return { same: problems.length === 0, record: fresh, problems };
 }
 
 /** One policy of a compare, with its label. */
