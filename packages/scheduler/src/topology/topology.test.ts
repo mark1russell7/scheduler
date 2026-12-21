@@ -147,6 +147,17 @@ describe("the closed forms on the fixture with no variance", () => {
     }
   });
 
+  it("gives roots at which Δ(n) is 0, for each set of weights", () => {
+    fc.assert(
+      fc.property(fc.double({ min: 1e-9, max: 1, noNaN: true }), fc.double({ min: 1, max: 3, noNaN: true }), fc.double({ min: 0, max: 10, noNaN: true }), (read, write, output) => {
+        const form = freshClosedForm(CONTEXT, { read, write, output });
+        const scale = Math.abs(form.startExcess) + Math.abs(form.secondCall) + form.curvature;
+        for (const root of form.roots) expect(Math.abs(freshDelta(root, form))).toBeLessThanOrEqual(1e-9 * scale * Math.max(1, root * root));
+      }),
+      { numRuns: 300, seed: seedOf("topology closed form roots") },
+    );
+  });
+
   it("gives the windows of the exact sum: a fresh worker at 60k is cheaper from 11 to 84 calls and from 17 to 82 calls, and at each length in meter tokens", () => {
     const window = (weights: TokenWeights): [number, number] | null => {
       const cheaper = Array.from({ length: 300 }, (_, index) => index + 1).filter((calls) => freshCost(calls, CONTEXT, weights).total < continueCost(calls, CONTEXT, weights).total);

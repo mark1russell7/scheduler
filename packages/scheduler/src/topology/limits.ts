@@ -114,11 +114,11 @@ export function ciWorkers(budget: CiBudget): number {
   if (room <= 0 || budget.scaled === 0) return room <= 0 ? 0 : Number.POSITIVE_INFINITY;
   const each = budget.scaled / budget.workers;
   const x = budget.pairShare;
-  if (x === 0) return room / each;
   // spend(k) − D_fix = a·k² + b·k with a = each·x / (W − 1) and b = each·(1 − x) − a.
-  const a = (each * x) / (budget.workers - 1);
+  const a = x === 0 ? 0 : (each * x) / (budget.workers - 1);
   const b = each * (1 - x) - a;
-  return (-b + Math.sqrt(b * b + 4 * a * room)) / (2 * a);
+  // This form of the positive root does not divide by a, so a small pair share gives no loss of digits.
+  return (2 * room) / (b + Math.sqrt(b * b + 4 * a * room));
 }
 
 /** This function gives `N_pool = min(B / (168 h·p_w), min over accounts of B_5h,a / (5 h·p_w·s_a))`. */

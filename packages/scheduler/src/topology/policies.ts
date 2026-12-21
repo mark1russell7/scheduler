@@ -195,8 +195,9 @@ export function freshClosedForm(terms: ContextTerms, weights: TokenWeights): Fre
     const discriminant = b * b - 4 * a * c;
     if (discriminant < 0) roots = [];
     else {
-      const root = Math.sqrt(discriminant);
-      roots = [(-b - root) / (2 * a), (-b + root) / (2 * a)].sort((x, y) => x - y);
+      // The stable form: q = −(b + sign(b)·√disc) / 2, with the roots q / a and c / q. It has no loss of digits for a small a.
+      const q = -(b + (b < 0 ? -1 : 1) * Math.sqrt(discriminant)) / 2;
+      roots = (q === 0 ? [0, 0] : [q / a, c / q]).sort((x, y) => x - y);
     }
   }
   const validUpTo = start >= terms.cap.cap ? 0 : Math.ceil((terms.cap.cap - start) / growth);
