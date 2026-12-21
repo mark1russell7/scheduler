@@ -1,6 +1,7 @@
 /**
  * The procedures of the scheduler engine: `scheduler.tick`, `scheduler.replay`, `scheduler.explain`, `scheduler.forward`,
- * `scheduler.picks`, `scheduler.plan`, `scheduler.compare`, `scheduler.state`, `scheduler.table` and `scheduler.scenarioPolicy`.
+ * `scheduler.picks`, `scheduler.plan`, `scheduler.compare`, `scheduler.state`, `scheduler.table`, `scheduler.scenarioPolicy`,
+ * `scheduler.topology` and `scheduler.contextChoice`.
  *
  * Each procedure uses the plain function of `@mark1russell7/scheduler` with the policies of that package. The engine stays pure:
  * a procedure has no effect, and the time comes from the input. The telemetry is in the wrapper only.
@@ -29,10 +30,13 @@ import {
   type SchedulerState,
   type TickResult,
 } from "@mark1russell7/scheduler";
+import { contextChoice, simulateTopologies, type ContextChoice, type TopologySimulation } from "@mark1russell7/scheduler/topology";
 import { createProcedure, PURE_EFFECTS, type AnyProcedure } from "@procedures/client/browser";
 import {
   compareInputSchema,
   compareOutputSchema,
+  contextChoiceInputSchema,
+  contextChoiceOutputSchema,
   explainInputSchema,
   explainOutputSchema,
   forwardInputSchema,
@@ -49,7 +53,10 @@ import {
   tableOutputSchema,
   tickInputSchema,
   tickOutputSchema,
+  topologyInputSchema,
+  topologyOutputSchema,
   type CompareInput,
+  type ContextChoiceInput,
   type ExplainInput,
   type ReplayInput,
   type ScenarioPolicyInput,
@@ -57,6 +64,7 @@ import {
   type TableInput,
   type TickInput,
 } from "./schemas.ts";
+import type { TopologyInput } from "@mark1russell7/scheduler/topology";
 import { observed, type Counts } from "./telemetry.ts";
 
 /** This function gives the counts of a state for the telemetry. */
@@ -288,6 +296,52 @@ export const schedulerScenarioPolicy: AnyProcedure = createProcedure()
   )
   .build();
 
+/** The procedure `scheduler.topology`: a seeded simulation of each topology of the policy space on the same items. */
+export const schedulerTopology: AnyProcedure = createProcedure()
+  .path(["scheduler", "topology"])
+  .input(topologyInputSchema)
+  .output(topologyOutputSchema)
+  .meta({
+    description: "Run each topology of the policy space on the same items and draws, and give the cost in each unit, the workers, the finish, the peaks and the CI money, with bands and a run record",
+    output: "json",
+    effects: PURE_EFFECTS,
+  })
+  .handler(
+    async (input: TopologyInput): Promise<TopologySimulation> =>
+      observed(
+        {
+          path: ["scheduler", "topology"],
+          input: { "scheduler.items": input.items.length, "scheduler.policies": input.policies.length, "scheduler.runs": input.runs },
+          output: (result: TopologySimulation) => ({ "scheduler.rows": result.rows.length }),
+        },
+        () => simulateTopologies(input),
+      ),
+  )
+  .build();
+
+/** The procedure `scheduler.contextChoice`: the cost of each context policy for one item, and the policy of the rule. */
+export const schedulerContextChoice: AnyProcedure = createProcedure()
+  .path(["scheduler", "contextChoice"])
+  .input(contextChoiceInputSchema)
+  .output(contextChoiceOutputSchema)
+  .meta({
+    description: "Give the cost of continue, clear, fresh, fork and resume for one item, and the context policy that the rule chooses",
+    output: "json",
+    effects: PURE_EFFECTS,
+  })
+  .handler(
+    async (input: ContextChoiceInput): Promise<ContextChoice> =>
+      observed(
+        {
+          path: ["scheduler", "contextChoice"],
+          input: { "scheduler.item.calls": input.calls },
+          output: (result: ContextChoice) => ({ "scheduler.policies": Object.keys(result.costs).length }),
+        },
+        () => contextChoice(input.calls, input.context, input.weights, input.options),
+      ),
+  )
+  .build();
+
 /** The procedures of the package. */
 export const schedulerProcedures: readonly AnyProcedure[] = [
   schedulerTick,
@@ -300,4 +354,6 @@ export const schedulerProcedures: readonly AnyProcedure[] = [
   schedulerState,
   schedulerTable,
   schedulerScenarioPolicy,
+  schedulerTopology,
+  schedulerContextChoice,
 ];

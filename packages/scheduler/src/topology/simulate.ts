@@ -4,10 +4,9 @@
  * Each result has a record with the canonical hash of its input and of its output.
  */
 import { criticalPath } from "@mark1russell7/collections/graph";
-import { canonicalHash, deriveSeed, random } from "@mark1russell7/rigor-generators";
+import { canonicalHash, deriveSeed, random, seedOf } from "@mark1russell7/rigor-generators";
 import { quantileSorted, sorted } from "@mark1russell7/rigor-statistics";
 import { sizeProblem, sizeQuantile, type JobSize } from "../size.ts";
-import { simulationSeeds, type Band } from "../simulate/simulate.ts";
 import { mergeUps, prCiDollars, sessionConcurrency, type CiRunTerms, type MergeLaw, type PrLoad } from "./coordination.ts";
 import { COST_PARTS, NO_COST, addCosts, checkWeights, compactionCycle, costParts, scaleCost, type CostParts, type TokenWeights } from "./episode.ts";
 import { workerLimits, type LimitName, type LimitTerms } from "./limits.ts";
@@ -112,13 +111,20 @@ export interface TopologyInput {
   readonly seed: number;
 }
 
+/** The quantiles p10, p50 and p90 of one measure over the runs. It has the form of the band of the entry `/simulate`. */
+export interface TopologyBand {
+  readonly p10: number;
+  readonly p50: number;
+  readonly p90: number;
+}
+
 /** The smallest probability of a draw. A lognormal law gives a value above 0 at it. */
 const SMALLEST_P = 1e-12;
 
 /** The cost of a topology in one unit. */
 export interface UnitCost {
   /** The band of the total cost of the set. */
-  readonly total: Band;
+  readonly total: TopologyBand;
   /** The mean of each part of the cost over the runs. */
   readonly parts: CostParts;
 }
@@ -133,7 +139,7 @@ export interface TopologyRow {
   /** The count of the workers, the limit that gives it, and the count of each limit. A limit with no terms or no bound is `null`. */
   readonly workers: { readonly count: number; readonly first: LimitName; readonly limits: Readonly<Record<LimitName, number | null>> };
   /** The band of the hours to finish the set, or `null` when the topology has no worker. */
-  readonly finishHours: Band | null;
+  readonly finishHours: TopologyBand | null;
   /** The live sessions at the peak, with the sessions that are not workers. */
   readonly sessions: number;
   /** The memory of the sessions at the peak, in MB, or `null` with no memory terms. */
@@ -275,7 +281,7 @@ function drawsOf(input: TopologyInput, seed: number): Draws {
 }
 
 /** This function gives the band of a list of values. */
-function band(values: readonly number[]): Band {
+function band(values: readonly number[]): TopologyBand {
   const list = sorted(values);
   return { p10: quantileSorted(list, 0.1), p50: quantileSorted(list, 0.5), p90: quantileSorted(list, 0.9) };
 }
@@ -475,8 +481,8 @@ function meanParts(costs: readonly CostParts[]): CostParts {
  *   the cold-call ratios and the pace.
  * - The cost of an item comes from the episode model of its context policy. A topology with worker classes multiplies it by
  *   `m_c + e_c·m_next`. A headless worker adds the runner. A topology with subagents or forks adds the cost of its parents over the finish.
- * - The workers are the minimum of the limits. The finish of the set is the longest of the work of the pool, the longest chain of
- *   dependencies and the work of the busiest key.
+ * - The workers are the minimum of the limits. The finish of the set is the longest of three times.
+ *   These are the work of the pool, the longest chain of dependencies and the work of the busiest key.
  * - The record holds the canonical hash of the input and of the rows. The function is pure: the same input gives the same bytes.
  *
  * @throws RangeError when the input has a problem
@@ -484,7 +490,9 @@ function meanParts(costs: readonly CostParts[]): CostParts {
 export function simulateTopologies(input: TopologyInput): TopologySimulation {
   const problems = topologyInputProblems(input);
   if (problems.length > 0) throw new RangeError(problems.join(" "));
-  const seeds = simulationSeeds(input);
+  // Run `i` gets the seed of run `i` of the simulator of the entry `/simulate`, so the two simulators read the same seeds.
+  const base = seedOf(input.seed);
+  const seeds = Array.from({ length: input.runs }, (_, index) => deriveSeed(base, `run ${index}`));
   const draws = seeds.map((seed) => drawsOf(input, seed));
   const rows: TopologyRow[] = input.policies.map((policy) => {
     const resolved = resolve(policy);

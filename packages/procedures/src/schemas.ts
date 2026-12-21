@@ -34,6 +34,19 @@ import type {
   TimedPlan,
 } from "@mark1russell7/scheduler";
 import { SCENARIO_POLICIES } from "@mark1russell7/scheduler";
+import { LIMIT_NAMES, TOPOLOGY_AXES, TOPOLOGY_SCHEMA } from "@mark1russell7/scheduler/topology";
+import type {
+  ContextChoice,
+  ContextChoiceOptions,
+  ContextTerms,
+  CostParts,
+  GrowthTerms,
+  LimitTerms,
+  TokenWeights,
+  TopologyInput,
+  TopologyPoint,
+  TopologySimulation,
+} from "@mark1russell7/scheduler/topology";
 import * as z from "zod";
 
 /** The input of `scheduler.tick`. */
@@ -361,4 +374,140 @@ export const scenarioPolicyOutputSchema: z.ZodType<ParsedScenarioPolicy> = z.loo
   policy: z.looseObject({ id: scenarioPolicyId, params: policyParams }).nullable(),
   id: scenarioPolicyId.nullable(),
   problems: z.array(z.string()),
+});
+
+const weightsSchema: z.ZodType<TokenWeights> = z.looseObject({
+  read: z.number().describe("The weight of one token that a call reads from the cache"),
+  write: z.number().describe("The weight of one token that a call writes to the cache"),
+  output: z.number().describe("The weight of one output token"),
+});
+
+const head = z.looseObject({ calls: z.number(), growth: z.number() });
+const growthSchema: z.ZodType<GrowthTerms> = z.looseObject({ growth: z.number(), output: z.number(), head: head.optional() });
+
+const contextSchema: z.ZodType<ContextTerms> = z.looseObject({
+  cap: z.looseObject({ cap: z.number(), post: z.number(), expiry: z.number().optional(), summary: z.number().optional() }).describe("The context at which a session compacts, and the context after it"),
+  live: growthSchema.describe("The growth and the output of each call of a live session"),
+  worker: z.looseObject({ start: z.number(), cached: z.number(), growth: z.number(), output: z.number(), head: head.optional() }).describe("The start, the cached share, the growth and the output of a fresh worker"),
+  clear: z.looseObject({ fixed: z.number(), item: z.number() }).describe("The cached prefix and the item part of a clear"),
+  fork: z.looseObject({ parent: z.number(), item: z.number(), growth: growthSchema.optional() }).describe("The parent context and the item part of a fork"),
+  coldCalls: z.looseObject({ fresh: z.number().optional(), clear: z.number().optional(), fork: z.number().optional() }).optional(),
+});
+
+const sizeLaw = z.union([z.number(), law]);
+
+const pointSchema: z.ZodType<TopologyPoint> = z.looseObject({
+  sessionKey: z.enum(TOPOLOGY_AXES.sessionKey),
+  sessionsPerKey: z.enum(TOPOLOGY_AXES.sessionsPerKey),
+  sessionLife: z.enum(TOPOLOGY_AXES.sessionLife),
+  contextPolicy: z.enum(TOPOLOGY_AXES.contextPolicy),
+  workerKind: z.enum(TOPOLOGY_AXES.workerKind),
+  wipPerSession: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+  classes: z.enum(TOPOLOGY_AXES.classes),
+  pick: z.enum(TOPOLOGY_AXES.pick),
+});
+
+const limitsSchema: z.ZodType<LimitTerms> = z.looseObject({
+  pool: z.looseObject({ week: z.number(), workerHour: z.number(), accounts: z.array(z.looseObject({ window: z.number(), share: z.number() })).optional() }).optional(),
+  ci: z.looseObject({ day: z.number(), fixed: z.number(), scaled: z.number(), workers: z.number(), pairShare: z.number() }).optional(),
+  starts: z.looseObject({ cap: z.number(), base: z.number(), perSession: z.number() }).optional(),
+  memory: z.looseObject({ live: z.number(), free: z.number(), floor: z.number(), perSession: z.number() }).optional(),
+  nonWorkers: z.number().describe("The count of the sessions that are not workers"),
+});
+
+/** The schema of the input of `scheduler.topology`. It checks the shape only: `topologyInputProblems` of the engine gives the problems of the content. */
+export const topologyInputSchema: z.ZodType<TopologyInput> = z.strictObject({
+  items: z
+    .array(z.looseObject({ id: z.string(), size: z.string(), repository: z.string().optional(), initiative: z.string().optional(), deps: z.array(z.string()).optional() }))
+    .describe("The items of the set, each with its size class, repository, initiative and dependencies"),
+  calls: z.record(z.string(), sizeLaw).describe("The law of the calls of an item in a live session, for each size class"),
+  policies: z.array(z.union([z.string(), pointSchema])).min(1).describe("The topologies: the id of a preset, for example T3, or a point of the space"),
+  units: z.record(z.string(), weightsSchema).describe("The weights of each unit of cost, by the name of the unit"),
+  context: contextSchema,
+  coldCallLaws: z.looseObject({ fresh: sizeLaw.optional(), clear: sizeLaw.optional(), fork: sizeLaw.optional() }).optional(),
+  parents: z.looseObject({ callsPerHour: z.number(), resultTokens: z.number().optional(), keepWarmOutput: z.number().optional(), cacheLifeMinutes: z.number().optional() }).optional(),
+  runner: amounts.optional().describe("The cost of the runner of a headless worker for each item, by unit"),
+  classes: z.record(z.string(), z.looseObject({ weight: z.number(), escalation: z.number(), nextWeight: z.number() })).optional(),
+  speed: z.looseObject({ pace: sizeLaw, startHours: z.number().optional(), mergeWaitHours: z.number().optional(), idleShare: z.number().optional() }),
+  wip: z.number().describe("The items that a topology wants in progress"),
+  limits: limitsSchema,
+  headless: z.looseObject({ memory: z.number(), startsPerMinute: z.number() }).optional(),
+  coordination: z
+    .looseObject({
+      law: z.looseObject({ base: z.number(), perSharing: z.number(), overlap: z.number() }),
+      load: z.looseObject({ prsPerHour: z.number(), openHours: z.number() }),
+      prsPerItem: z.number(),
+      runs: z.looseObject({ firstRuns: z.number(), runMinutes: z.number(), dollarsPerMinute: z.number() }),
+    })
+    .optional(),
+  newShare: z.number().optional(),
+  runs: z.number().describe("The count of the runs"),
+  seed: z.number().describe("The seed of the simulation"),
+});
+
+const band = z.looseObject({ p10: z.number(), p50: z.number(), p90: z.number() });
+const costPartsSchema: z.ZodType<CostParts> = z.looseObject({
+  read: z.number(),
+  write: z.number(),
+  start: z.number(),
+  compaction: z.number(),
+  output: z.number(),
+  parent: z.number(),
+  runner: z.number(),
+  total: z.number(),
+});
+const limitName = z.enum(LIMIT_NAMES);
+
+/** The schema of the output of `scheduler.topology`. */
+export const topologyOutputSchema: z.ZodType<TopologySimulation> = z.looseObject({
+  rows: z.array(
+    z.looseObject({
+      policy: z.string(),
+      point: pointSchema,
+      cost: z.record(z.string(), z.looseObject({ total: band, parts: costPartsSchema })),
+      workers: z.looseObject({ count: z.number(), first: limitName, limits: z.record(limitName, z.number().nullable()) }),
+      finishHours: band.nullable(),
+      sessions: z.number(),
+      memory: z.number().nullable(),
+      starts: z.number().nullable(),
+      fits: z.boolean().nullable(),
+      coordination: z.looseObject({ mergeUps: z.number(), ciDollars: z.number() }).nullable(),
+    }),
+  ),
+  record: z.looseObject({ schema: z.literal(TOPOLOGY_SCHEMA), input: z.string(), output: z.string(), seed: z.number(), seeds: z.array(z.number()) }),
+});
+
+/** The input of `scheduler.contextChoice`: one item and the terms of the context policies. */
+export interface ContextChoiceInput {
+  /** The calls of the item in a live session. */
+  readonly calls: number;
+  readonly context: ContextTerms;
+  readonly weights: TokenWeights;
+  readonly options?: ContextChoiceOptions | undefined;
+}
+
+const contextPolicy = z.enum(TOPOLOGY_AXES.contextPolicy);
+
+/** The schema of the input of `scheduler.contextChoice`. */
+export const contextChoiceInputSchema: z.ZodType<ContextChoiceInput> = z.strictObject({
+  calls: z.number().describe("The calls of the item in a live session"),
+  context: contextSchema,
+  weights: weightsSchema.describe("The weights of the unit of cost"),
+  options: z
+    .looseObject({
+      gapMinutes: z.number().optional(),
+      cacheLifeMinutes: z.number().optional(),
+      resumeContext: z.number().optional(),
+      keepWarm: z.number().optional(),
+      policies: z.array(contextPolicy).optional(),
+    })
+    .optional()
+    .describe("The wait since the last call, the cache life, the keep-warm share of a fork and the policies that the choice can take"),
+});
+
+/** The schema of the output of `scheduler.contextChoice`. */
+export const contextChoiceOutputSchema: z.ZodType<ContextChoice> = z.looseObject({
+  live: z.enum(["continue", "resume"]),
+  costs: z.partialRecord(contextPolicy, z.number()),
+  choice: contextPolicy,
 });

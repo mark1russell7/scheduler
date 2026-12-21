@@ -18,7 +18,8 @@ import {
   type SchedulerEvent,
   type SchedulerState,
 } from "@mark1russell7/scheduler";
-import type { CompareInput, ExplainInput, ReplayInput, ScenarioPolicyInput, StateInput, TableInput, TickInput } from "../src/index.ts";
+import { contextChoice, simulateTopologies, type ContextTerms, type TopologyInput } from "@mark1russell7/scheduler/topology";
+import type { CompareInput, ContextChoiceInput, ExplainInput, ReplayInput, ScenarioPolicyInput, StateInput, TableInput, TickInput } from "../src/index.ts";
 
 /** A text of the input. The signals of a good call do not hold it. */
 export const PRIVATE_TEXT = "synthetic-private-text";
@@ -66,12 +67,39 @@ const tableInput: TableInput = { ...run, policies: tablePolicies };
 // The parse does not read a field of the block that it does not know, and no signal holds the text of the block.
 const scenarioPolicyInput: ScenarioPolicyInput = { policy: { id: "multiqueue", params: { agingHours: 6, speed: 2 }, note: PRIVATE_TEXT } };
 
+/** The terms of the context policies of a small synthetic example. */
+const context: ContextTerms = {
+  cap: { cap: 200_000, post: 100_000 },
+  live: { growth: 1_000, output: 500 },
+  worker: { start: 50_000, cached: 0.5, growth: 2_000, output: 700 },
+  clear: { fixed: 40_000, item: 5_000 },
+  fork: { parent: 50_000, item: 5_000 },
+};
+const weights = { read: 0.1, write: 1.25, output: 5 };
+const topologyInput: TopologyInput = {
+  items: [
+    { id: `${PRIVATE_TEXT}/i1`, size: "small", repository: PRIVATE_TEXT },
+    { id: `${PRIVATE_TEXT}/i2`, size: "large", repository: PRIVATE_TEXT, deps: [`${PRIVATE_TEXT}/i1`] },
+  ],
+  calls: { small: 20, large: 120 },
+  policies: ["T3", "T4", "T7"],
+  units: { price: weights, meter: { read: 1, write: 1, output: 1 } },
+  context,
+  speed: { pace: 1 },
+  wip: 2,
+  limits: { nonWorkers: 1 },
+  runs: 2,
+  seed: 1,
+};
+// The engine does not read a field of the context that it does not know, and no signal holds the text of the field.
+const contextChoiceInput: ContextChoiceInput = { calls: 40, context: { ...context, note: PRIVATE_TEXT } as ContextTerms, weights };
+
 /**
  * One procedure with a good input, the value of the plain function, an input that the engine refuses, and the counts of the good call.
  * The policy ids are the value of the attribute `scheduler.policy` of a good call, or `undefined` for a call with no policy.
  */
 export interface Case {
-  readonly name: "tick" | "replay" | "explain" | "forward" | "picks" | "plan" | "compare" | "state" | "table" | "scenarioPolicy";
+  readonly name: "tick" | "replay" | "explain" | "forward" | "picks" | "plan" | "compare" | "state" | "table" | "scenarioPolicy" | "topology" | "contextChoice";
   readonly policyIds?: string | readonly string[];
   readonly input: object;
   readonly expected: () => unknown;
@@ -159,6 +187,20 @@ export const CASES: readonly Case[] = [
     input: scenarioPolicyInput,
     expected: () => parseScenarioPolicy(scenarioPolicyInput.policy),
     counts: { "scheduler.problems": 1 },
+  },
+  {
+    name: "topology",
+    input: topologyInput,
+    expected: () => simulateTopologies(topologyInput),
+    refused: { ...topologyInput, policies: ["T0"] },
+    counts: { "scheduler.items": 2, "scheduler.policies": 3, "scheduler.runs": 2, "scheduler.rows": 3 },
+  },
+  {
+    name: "contextChoice",
+    input: contextChoiceInput,
+    expected: () => contextChoice(40, context, weights),
+    refused: { ...contextChoiceInput, calls: -1 },
+    counts: { "scheduler.item.calls": 40, "scheduler.policies": 4 },
   },
 ];
 

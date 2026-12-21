@@ -169,7 +169,7 @@ export const TOPOLOGY_SPACE: StrategySpace = {
 };
 
 /**
- * This function gives the problems of a point: a value that is not in the closed set of its axis, or a break of a constraint.
+ * This function gives the problems of a point. A problem is a value out of the closed set of its axis, or a break of a constraint.
  * An empty list tells that the point is good.
  */
 export function topologyProblems(value: unknown): string[] {

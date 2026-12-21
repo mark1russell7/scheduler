@@ -1,6 +1,6 @@
 /**
- * The topology policy space and its cost model: the ways to put work items into model sessions, the cost of each item in
- * each unit, the limits of the workers and a seeded simulator of each topology on the same items.
+ * The topology policy space and its cost model. The space holds the ways to put work items into model sessions.
+ * The model gives the cost of each item in each unit and the limits of the workers. A seeded simulator runs each topology on the same items.
  *
  * - The weights of the tokens are an input, so one model gives the cost in price units and in meter tokens.
  * - Each function is pure.
@@ -37,6 +37,7 @@ export type {
   TopologyItem,
   TopologyRecord,
   TopologyRecordCheck,
+  TopologyBand,
   TopologyRow,
   TopologySimulation,
   UnitCost,

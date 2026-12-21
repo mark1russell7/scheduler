@@ -1,6 +1,6 @@
 /**
- * The cost of each context policy for one item, the closed form of a fresh worker against a live session, and the rule that
- * chooses the cheapest policy.
+ * The cost of each context policy for one item, and the rule that chooses the cheapest policy.
+ * The closed form of a fresh worker against a live session is here too.
  *
  * - Each policy uses the one model of an episode of `episode.ts`.
  * - The cold-call ratios scale the calls of a policy that starts with a new context: a fresh worker, a clear and a fork.

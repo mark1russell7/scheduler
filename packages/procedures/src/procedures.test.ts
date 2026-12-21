@@ -156,6 +156,8 @@ describe("the procedures of the scheduler", () => {
       "scheduler.state",
       "scheduler.table",
       "scheduler.scenarioPolicy",
+      "scheduler.topology",
+      "scheduler.contextChoice",
     ]);
     for (const procedure of schedulerProcedures) expect(procedure.metadata).toMatchObject({ effects: { reads: [], writes: [] } });
   });

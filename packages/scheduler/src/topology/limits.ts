@@ -50,9 +50,9 @@ export interface StartTerms {
 
 /** The terms of the memory. */
 export interface MemoryTerms {
-  /** The count of the live sessions now `N_live`. Their memory is in use, so it is not in the free memory. */
+  /** The count of the live sessions `N_live`. Their memory is in use, so it is not in the free memory. */
   readonly live: number;
-  /** The free memory now `A`, in MB. */
+  /** The free memory `A`, in MB. */
   readonly free: number;
   /** The floor of the free memory, in MB. */
   readonly floor: number;
