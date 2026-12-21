@@ -14,6 +14,7 @@ PROCEDURE_ATTRIBUTE: build/index.d.ts#PROCEDURE_ATTRIBUTE
 type ReplayInput: build/index.d.ts#ReplayInput
 SCHEDULER_METRICS: build/index.d.ts#SCHEDULER_METRICS
 SCHEDULER_SCOPE: build/index.d.ts#SCHEDULER_SCOPE
+type ScenarioPolicyInput: build/index.d.ts#ScenarioPolicyInput
 type StateInput: build/index.d.ts#StateInput
 type TableInput: build/index.d.ts#TableInput
 type TickInput: build/index.d.ts#TickInput
@@ -27,6 +28,7 @@ schedulerPicks: build/index.d.ts#schedulerPicks
 schedulerPlan: build/index.d.ts#schedulerPlan
 schedulerProcedures: build/index.d.ts#schedulerProcedures
 schedulerReplay: build/index.d.ts#schedulerReplay
+schedulerScenarioPolicy: build/index.d.ts#schedulerScenarioPolicy
 schedulerState: build/index.d.ts#schedulerState
 schedulerTable: build/index.d.ts#schedulerTable
 schedulerTick: build/index.d.ts#schedulerTick
@@ -82,6 +84,11 @@ export declare const SCHEDULER_METRICS: {
 ### build/index.d.ts#SCHEDULER_SCOPE
 export declare const SCHEDULER_SCOPE = "@procedures/scheduler";
 
+### build/index.d.ts#ScenarioPolicyInput
+interface ScenarioPolicyInput {
+  readonly policy?: unknown;
+}
+
 ### build/index.d.ts#StateInput
 interface StateInput {
   readonly plan: TimedPlan;
@@ -123,6 +130,9 @@ export declare const schedulerProcedures: readonly AnyProcedure[];
 
 ### build/index.d.ts#schedulerReplay
 export declare const schedulerReplay: AnyProcedure;
+
+### build/index.d.ts#schedulerScenarioPolicy
+export declare const schedulerScenarioPolicy: AnyProcedure;
 
 ### build/index.d.ts#schedulerState
 export declare const schedulerState: AnyProcedure;

@@ -4,7 +4,7 @@ import { context, SpanKind, SpanStatusCode } from "@opentelemetry/api";
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
 import { Client, createRegistry, LocalTransport, pathToMethod } from "@procedures/client";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { CASES, PRIVATE_TEXT } from "../test/support.ts";
+import { CASES, PRIVATE_TEXT, REFUSED_CASES } from "../test/support.ts";
 import { OTHER_POLICY, policyId, schedulerModule, SCHEDULER_METRICS, SCHEDULER_SCOPE } from "./index.ts";
 
 const capture = captureTelemetry();
@@ -80,7 +80,7 @@ describe("the telemetry of a call", () => {
     expect(JSON.stringify(await capture.metricPoints())).not.toContain(PRIVATE_TEXT);
   });
 
-  it.each(CASES)("marks a refused call on the span, the metrics and an error record: scheduler.$name", async ({ name, refused, policyIds }) => {
+  it.each(REFUSED_CASES)("marks a refused call on the span, the metrics and an error record: scheduler.$name", async ({ name, refused, policyIds }) => {
     await expect(call(name, refused)).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
     const [span] = await engineSpans();
     expect(span?.status.code).toBe(SpanStatusCode.ERROR);

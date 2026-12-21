@@ -1,10 +1,10 @@
 /** The tests of the procedures: each one gives the value of the plain function of the engine, and refuses a bad input. */
-import { comparePlans, explain, forwardRun, planPicks, policyTable, recordTick, replay, stateAt, tick, type Job, type PolicySpec, type SchedulerEvent, type SchedulerState } from "@mark1russell7/scheduler";
+import { comparePlans, explain, forwardRun, parseScenarioPolicy, planPicks, policyTable, recordTick, replay, stateAt, tick, type Job, type PolicySpec, type SchedulerEvent, type SchedulerState } from "@mark1russell7/scheduler";
 import { seedOf } from "@mark1russell7/rigor-generators";
 import { createRegistry, invokePath, outputValue } from "@procedures/client";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { CASES } from "../test/support.ts";
+import { CASES, REFUSED_CASES } from "../test/support.ts";
 import { schedulerModule, schedulerProcedures } from "./index.ts";
 
 const registry = createRegistry(schedulerModule);
@@ -105,12 +105,14 @@ describe("the procedures of the scheduler", () => {
         const { policy: _policy, ...table } = run;
         const policies = [policy, { kind: "fifo" }];
         expect(await call("table", { ...table, policies })).toEqual(asJson(policyTable(table, policies)));
+        const block = { id: policy.kind === "fair-share" ? "fair-share" : "multiqueue", params: { agingHours: now / 10 } };
+        expect(await call("scenarioPolicy", { policy: block })).toEqual(asJson(parseScenarioPolicy(block)));
       }),
       { seed: seedOf("scheduler procedures: equal to the engine"), numRuns: 100 },
     );
   });
 
-  it.each(CASES)("gives VALIDATION_ERROR with the message of the engine: scheduler.$name", async ({ name, refused }) => {
+  it.each(REFUSED_CASES)("gives VALIDATION_ERROR with the message of the engine: scheduler.$name", async ({ name, refused }) => {
     await expect(call(name, refused)).rejects.toMatchObject({ code: "VALIDATION_ERROR", path: ["scheduler", name], cause: expect.any(RangeError) as unknown });
   });
 
@@ -136,6 +138,12 @@ describe("the procedures of the scheduler", () => {
     expect(out).toMatchObject({ changes: [{ job: "x", kind: "order", rankShift: 1 }, { job: "y", kind: "order", rankShift: -1 }], counts: { order: 2, same: 0 } });
   });
 
+  it("gives the problems of a bad scenario block as a value, not as an error", async () => {
+    expect(await call("scenarioPolicy", { policy: { id: "random" } })).toEqual({ policy: null, id: null, problems: [expect.stringContaining("policy.id needs one of")] });
+    expect(await call("scenarioPolicy", {})).toEqual({ policy: null, id: null, problems: ["policy needs an object with an id."] });
+    expect(await call("scenarioPolicy", { policy: { id: "worth-per-token" } })).toEqual({ policy: { id: "worth-per-token", params: { values: "priors" } }, id: "worth-per-token", problems: [] });
+  });
+
   it("declares no effect for each procedure", () => {
     expect(schedulerProcedures.map((procedure) => procedure.path.join("."))).toEqual([
       "scheduler.tick",
@@ -147,6 +155,7 @@ describe("the procedures of the scheduler", () => {
       "scheduler.compare",
       "scheduler.state",
       "scheduler.table",
+      "scheduler.scenarioPolicy",
     ]);
     for (const procedure of schedulerProcedures) expect(procedure.metadata).toMatchObject({ effects: { reads: [], writes: [] } });
   });

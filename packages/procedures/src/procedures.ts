@@ -1,6 +1,6 @@
 /**
  * The procedures of the scheduler engine: `scheduler.tick`, `scheduler.replay`, `scheduler.explain`, `scheduler.forward`,
- * `scheduler.picks`, `scheduler.plan`, `scheduler.compare`, `scheduler.state` and `scheduler.table`.
+ * `scheduler.picks`, `scheduler.plan`, `scheduler.compare`, `scheduler.state`, `scheduler.table` and `scheduler.scenarioPolicy`.
  *
  * Each procedure uses the plain function of `@mark1russell7/scheduler` with the policies of that package. The engine stays pure:
  * a procedure has no effect, and the time comes from the input. The telemetry is in the wrapper only.
@@ -9,6 +9,7 @@ import {
   comparePlans,
   explain,
   forwardRun,
+  parseScenarioPolicy,
   planPicks,
   policyTable,
   recordTick,
@@ -18,6 +19,7 @@ import {
   type Explanation,
   type ForwardInput,
   type ForwardRun,
+  type ParsedScenarioPolicy,
   type Plan,
   type PlanComparison,
   type PlanInput,
@@ -39,6 +41,8 @@ import {
   planInputSchema,
   planSchema,
   replayInputSchema,
+  scenarioPolicyInputSchema,
+  scenarioPolicyOutputSchema,
   stateInputSchema,
   stateOutputSchema,
   tableInputSchema,
@@ -48,6 +52,7 @@ import {
   type CompareInput,
   type ExplainInput,
   type ReplayInput,
+  type ScenarioPolicyInput,
   type StateInput,
   type TableInput,
   type TickInput,
@@ -260,6 +265,29 @@ export const schedulerTable: AnyProcedure = createProcedure()
   })
   .build();
 
+/** The procedure `scheduler.scenarioPolicy`: the policy of a scenario block, with each param, or the problems of the block. */
+export const schedulerScenarioPolicy: AnyProcedure = createProcedure()
+  .path(["scheduler", "scenarioPolicy"])
+  .input(scenarioPolicyInputSchema)
+  .output(scenarioPolicyOutputSchema)
+  .meta({
+    description: "Read the policy block of a scenario by the config check of its strategy space, and give the policy with each param or the problems",
+    output: "json",
+    effects: PURE_EFFECTS,
+  })
+  .handler(
+    async (input: ScenarioPolicyInput): Promise<ParsedScenarioPolicy> =>
+      observed(
+        {
+          path: ["scheduler", "scenarioPolicy"],
+          input: {},
+          output: (result: ParsedScenarioPolicy) => ({ "scheduler.problems": result.problems.length }),
+        },
+        () => parseScenarioPolicy(input.policy),
+      ),
+  )
+  .build();
+
 /** The procedures of the package. */
 export const schedulerProcedures: readonly AnyProcedure[] = [
   schedulerTick,
@@ -271,4 +299,5 @@ export const schedulerProcedures: readonly AnyProcedure[] = [
   schedulerCompare,
   schedulerState,
   schedulerTable,
+  schedulerScenarioPolicy,
 ];

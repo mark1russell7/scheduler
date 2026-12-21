@@ -1,0 +1,360 @@
+{
+  "about": "The policy blocks of sample scenarios and edge cases, with the policy and the problems that the first copy of the parse gave. The parse of this package must give the same record.",
+  "cases": [
+    {
+      "input": {
+        "id": "cost-of-delay"
+      },
+      "policy": {
+        "id": "cost-of-delay",
+        "params": {}
+      },
+      "problems": []
+    },
+    {
+      "input": {
+        "id": "due-date"
+      },
+      "policy": {
+        "id": "due-date",
+        "params": {}
+      },
+      "problems": []
+    },
+    {
+      "input": {
+        "id": "fair-share"
+      },
+      "policy": {
+        "id": "fair-share",
+        "params": {}
+      },
+      "problems": []
+    },
+    {
+      "input": {
+        "id": "multiqueue"
+      },
+      "policy": {
+        "id": "multiqueue",
+        "params": {
+          "agingHours": 24,
+          "windowHours": 24
+        }
+      },
+      "problems": []
+    },
+    {
+      "input": {
+        "id": "worth-per-token",
+        "params": {
+          "values": "priors"
+        }
+      },
+      "policy": {
+        "id": "worth-per-token",
+        "params": {
+          "values": "priors"
+        }
+      },
+      "problems": []
+    },
+    {
+      "input": {
+        "id": "priority"
+      },
+      "policy": {
+        "id": "priority",
+        "params": {}
+      },
+      "problems": []
+    },
+    {
+      "policy": null,
+      "problems": [
+        "policy needs an object with an id."
+      ]
+    },
+    {
+      "input": null,
+      "policy": null,
+      "problems": [
+        "policy needs an object with an id."
+      ]
+    },
+    {
+      "input": 7,
+      "policy": null,
+      "problems": [
+        "policy needs an object with an id."
+      ]
+    },
+    {
+      "input": "multiqueue",
+      "policy": null,
+      "problems": [
+        "policy needs an object with an id."
+      ]
+    },
+    {
+      "input": [],
+      "policy": null,
+      "problems": [
+        "policy needs an object with an id."
+      ]
+    },
+    {
+      "input": {},
+      "policy": null,
+      "problems": [
+        "policy.id needs one of multiqueue, priority, cost-of-delay, due-date, fair-share, worth-per-token."
+      ]
+    },
+    {
+      "input": {
+        "id": 3
+      },
+      "policy": null,
+      "problems": [
+        "policy.id needs one of multiqueue, priority, cost-of-delay, due-date, fair-share, worth-per-token."
+      ]
+    },
+    {
+      "input": {
+        "id": "random"
+      },
+      "policy": null,
+      "problems": [
+        "policy.id needs one of multiqueue, priority, cost-of-delay, due-date, fair-share, worth-per-token."
+      ]
+    },
+    {
+      "input": {
+        "id": "priority",
+        "params": []
+      },
+      "policy": null,
+      "problems": [
+        "policy.params needs an object."
+      ]
+    },
+    {
+      "input": {
+        "id": "priority",
+        "params": "x"
+      },
+      "policy": null,
+      "problems": [
+        "policy.params needs an object."
+      ]
+    },
+    {
+      "input": {
+        "id": "priority",
+        "params": null
+      },
+      "policy": null,
+      "problems": [
+        "policy.params needs an object."
+      ]
+    },
+    {
+      "input": {
+        "id": "priority",
+        "params": {
+          "x": 1
+        }
+      },
+      "policy": null,
+      "problems": [
+        "The policy priority has no parameter x."
+      ]
+    },
+    {
+      "input": {
+        "id": "multiqueue",
+        "params": {}
+      },
+      "policy": {
+        "id": "multiqueue",
+        "params": {
+          "agingHours": 24,
+          "windowHours": 24
+        }
+      },
+      "problems": []
+    },
+    {
+      "input": {
+        "id": "multiqueue",
+        "params": {
+          "agingHours": 0,
+          "windowHours": 8760
+        }
+      },
+      "policy": {
+        "id": "multiqueue",
+        "params": {
+          "agingHours": 0,
+          "windowHours": 8760
+        }
+      },
+      "problems": []
+    },
+    {
+      "input": {
+        "id": "multiqueue",
+        "params": {
+          "agingHours": -1,
+          "speed": 2
+        }
+      },
+      "policy": null,
+      "problems": [
+        "The policy multiqueue has no parameter speed.",
+        "policy.params.agingHours needs a number from 0 to 8760."
+      ]
+    },
+    {
+      "input": {
+        "id": "multiqueue",
+        "params": {
+          "agingHours": 8760.5
+        }
+      },
+      "policy": null,
+      "problems": [
+        "policy.params.agingHours needs a number from 0 to 8760."
+      ]
+    },
+    {
+      "input": {
+        "id": "multiqueue",
+        "params": {
+          "agingHours": "6"
+        }
+      },
+      "policy": null,
+      "problems": [
+        "policy.params.agingHours needs a number from 0 to 8760."
+      ]
+    },
+    {
+      "input": {
+        "id": "multiqueue",
+        "params": {
+          "windowHours": null
+        }
+      },
+      "policy": null,
+      "problems": [
+        "policy.params.windowHours needs a number from 0 to 8760."
+      ]
+    },
+    {
+      "input": {
+        "id": "multiqueue",
+        "params": {
+          "agingHours": 1.25,
+          "windowHours": 0.5
+        }
+      },
+      "policy": {
+        "id": "multiqueue",
+        "params": {
+          "agingHours": 1.25,
+          "windowHours": 0.5
+        }
+      },
+      "problems": []
+    },
+    {
+      "input": {
+        "id": "fair-share",
+        "params": {
+          "windowHours": 3
+        }
+      },
+      "policy": null,
+      "problems": [
+        "The policy fair-share has no parameter windowHours."
+      ]
+    },
+    {
+      "input": {
+        "id": "worth-per-token"
+      },
+      "policy": {
+        "id": "worth-per-token",
+        "params": {
+          "values": "priors"
+        }
+      },
+      "problems": []
+    },
+    {
+      "input": {
+        "id": "worth-per-token",
+        "params": {
+          "values": "measured"
+        }
+      },
+      "policy": {
+        "id": "worth-per-token",
+        "params": {
+          "values": "measured"
+        }
+      },
+      "problems": []
+    },
+    {
+      "input": {
+        "id": "worth-per-token",
+        "params": {
+          "values": "guess"
+        }
+      },
+      "policy": null,
+      "problems": [
+        "policy.params.values needs one of priors, measured."
+      ]
+    },
+    {
+      "input": {
+        "id": "worth-per-token",
+        "params": {
+          "values": 1
+        }
+      },
+      "policy": null,
+      "problems": [
+        "policy.params.values needs one of priors, measured."
+      ]
+    },
+    {
+      "input": {
+        "id": "due-date",
+        "extra": 1
+      },
+      "policy": {
+        "id": "due-date",
+        "params": {}
+      },
+      "problems": []
+    },
+    {
+      "input": {
+        "id": "cost-of-delay",
+        "params": {
+          "a": 1,
+          "b": 2
+        }
+      },
+      "policy": null,
+      "problems": [
+        "The policy cost-of-delay has no parameter a.",
+        "The policy cost-of-delay has no parameter b."
+      ]
+    }
+  ]
+}
