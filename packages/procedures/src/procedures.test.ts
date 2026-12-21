@@ -156,6 +156,9 @@ describe("the procedures of the scheduler", () => {
       "scheduler.state",
       "scheduler.table",
       "scheduler.scenarioPolicy",
+      "scheduler.contextPlan",
+      "scheduler.affinity",
+      "scheduler.parents",
     ]);
     for (const procedure of schedulerProcedures) expect(procedure.metadata).toMatchObject({ effects: { reads: [], writes: [] } });
   });
