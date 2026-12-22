@@ -1,10 +1,24 @@
 /**
  * The scheduler engine as procedures: the tick, the replay, the explain query, the forward run, the pick records and the plan.
  * One procedure gives the state of a plan at a time, and one gives the replay table of a list of policies.
- * One procedure reads the policy block of a scenario.
+ * One procedure reads the policy block of a scenario. Three procedures give the context plan of a job, the affinity term of a pick
+ * and the parent sessions of a group of jobs.
  * Each call has a span, metrics and a log record. The import registers nothing: a host gives `schedulerModule` to its registry.
  */
 export { registerSchedulerProcedures, schedulerModule } from "./module.ts";
 export { schedulerCompare, schedulerExplain, schedulerForward, schedulerPicks, schedulerPlan, schedulerProcedures, schedulerReplay, schedulerScenarioPolicy, schedulerState, schedulerTable, schedulerTick } from "./procedures.ts";
+export {
+  affinityInputSchema,
+  affinityOutputSchema,
+  contextPlanInputSchema,
+  contextPlanOutputSchema,
+  contextProcedures,
+  parentsInputSchema,
+  parentsOutputSchema,
+  schedulerAffinity,
+  schedulerContextPlan,
+  schedulerParents,
+} from "./context.ts";
+export type { AffinityInput, ParentsInput } from "./context.ts";
 export type { CompareInput, ExplainInput, ReplayInput, ScenarioPolicyInput, StateInput, TableInput, TickInput } from "./schemas.ts";
 export { OTHER_POLICY, POLICY_ATTRIBUTE, PROCEDURE_ATTRIBUTE, SCHEDULER_METRICS, SCHEDULER_SCOPE, policyId } from "./telemetry.ts";

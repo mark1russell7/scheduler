@@ -18,7 +18,8 @@ import {
   type SchedulerEvent,
   type SchedulerState,
 } from "@mark1russell7/scheduler";
-import type { CompareInput, ExplainInput, ReplayInput, ScenarioPolicyInput, StateInput, TableInput, TickInput } from "../src/index.ts";
+import { affinityOrder, contextPlan, parentPlans, type ContextPlanInput } from "@mark1russell7/scheduler/context";
+import type { AffinityInput, CompareInput, ExplainInput, ParentsInput, ReplayInput, ScenarioPolicyInput, StateInput, TableInput, TickInput } from "../src/index.ts";
 
 /** A text of the input. The signals of a good call do not hold it. */
 export const PRIVATE_TEXT = "synthetic-private-text";
@@ -66,12 +67,45 @@ const tableInput: TableInput = { ...run, policies: tablePolicies };
 // The parse does not read a field of the block that it does not know, and no signal holds the text of the block.
 const scenarioPolicyInput: ScenarioPolicyInput = { policy: { id: "multiqueue", params: { agingHours: 6, speed: 2 }, note: PRIVATE_TEXT } };
 
+// The inputs of the context plan. The ids and the files hold the private text, and no signal holds them.
+const weights = { read: 0.05, write: 1.25, output: 5 };
+const live = { growth: 1388, output: 618, compaction: { max: 217_000, after: 105_000 } };
+const contextPlanInput: ContextPlanInput = {
+  calls: 30,
+  weights,
+  live,
+  cacheLifeMinutes: 5,
+  // A nested record keeps a field that its schema does not know, and no signal holds it.
+  session: { idleMinutes: 1, label: PRIVATE_TEXT } as ContextPlanInput["session"],
+  clear: { fixed: 55_000, job: 5_000 },
+  fresh: { context: 60_000, cached: 0.34, terms: { ...live, growth: 2125, output: 793 } },
+};
+const affinityInput: AffinityInput = {
+  candidates: [
+    { id: `${PRIVATE_TEXT}/cold`, band: 0, calls: 30, files: [`${PRIVATE_TEXT}/x`] },
+    { id: `${PRIVATE_TEXT}/warm`, band: 0, calls: 30, files: [`${PRIVATE_TEXT}/a`, `${PRIVATE_TEXT}/b`] },
+  ],
+  session: { context: 100_000, files: [`${PRIVATE_TEXT}/a`, `${PRIVATE_TEXT}/b`] },
+  weights: { read: 1, write: 40, output: 0 },
+  spread: 1,
+};
+const parentsInput: ParentsInput = {
+  jobs: [
+    { id: `${PRIVATE_TEXT}/p1`, calls: 20, files: [`${PRIVATE_TEXT}/design`, `${PRIVATE_TEXT}/p1`] },
+    { id: `${PRIVATE_TEXT}/p2`, calls: 20, files: [`${PRIVATE_TEXT}/design`, `${PRIVATE_TEXT}/p2`] },
+    { id: `${PRIVATE_TEXT}/alone`, calls: 20, files: [`${PRIVATE_TEXT}/other`] },
+  ],
+  weights: { read: 1, write: 40, output: 0 },
+  spread: 1,
+  fileTokens: 20_000,
+};
+
 /**
  * One procedure with a good input, the value of the plain function, an input that the engine refuses, and the counts of the good call.
  * The policy ids are the value of the attribute `scheduler.policy` of a good call, or `undefined` for a call with no policy.
  */
 export interface Case {
-  readonly name: "tick" | "replay" | "explain" | "forward" | "picks" | "plan" | "compare" | "state" | "table" | "scenarioPolicy";
+  readonly name: "tick" | "replay" | "explain" | "forward" | "picks" | "plan" | "compare" | "state" | "table" | "scenarioPolicy" | "contextPlan" | "affinity" | "parents";
   readonly policyIds?: string | readonly string[];
   readonly input: object;
   readonly expected: () => unknown;
@@ -159,6 +193,27 @@ export const CASES: readonly Case[] = [
     input: scenarioPolicyInput,
     expected: () => parseScenarioPolicy(scenarioPolicyInput.policy),
     counts: { "scheduler.problems": 1 },
+  },
+  {
+    name: "contextPlan",
+    input: contextPlanInput,
+    expected: () => contextPlan(contextPlanInput),
+    refused: { ...contextPlanInput, calls: -1 },
+    counts: { "scheduler.context.calls": 30, "scheduler.context.policies": 3, "scheduler.context.choice": 2, "scheduler.context.margin": contextPlan(contextPlanInput).margin },
+  },
+  {
+    name: "affinity",
+    input: affinityInput,
+    expected: () => affinityOrder(affinityInput.candidates, affinityInput.session, affinityInput),
+    refused: { ...affinityInput, spread: 2 },
+    counts: { "scheduler.jobs.candidates": 2, "scheduler.jobs.moved": 1 },
+  },
+  {
+    name: "parents",
+    input: parentsInput,
+    expected: () => parentPlans(parentsInput.jobs, parentsInput),
+    refused: { ...parentsInput, jobs: [...parentsInput.jobs, ...parentsInput.jobs] },
+    counts: { "scheduler.jobs": 3, "scheduler.groups": 1, "scheduler.groups.parent": 1 },
   },
 ];
 

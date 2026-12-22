@@ -20,6 +20,9 @@ The package is not on npm at this time. In this repository, use it with `workspa
 | `scheduler.state` | `plan`: a plan, `at`: a time | The place of each job of the plan at the time, and the count of each place: the value of `stateAt`. |
 | `scheduler.table` | The input of `scheduler.forward`, with a list `policies` in place of `policy` | For each policy, the started jobs, the waits and the use of each resource: the value of `policyTable`. |
 | `scheduler.scenarioPolicy` | `policy`: the policy block of a scenario | The policy with each param, the id and the problems of the block: the value of `parseScenarioPolicy`. A bad block is not an error: the call gives its problems. |
+| `scheduler.contextPlan` | `calls`, `weights`, `live`, `cacheLifeMinutes`, and an optional `session`, `clear`, `fresh`, `fork` and `compaction` | The cost of each context policy for one job and the policy with the lowest cost: the value of `contextPlan` of the entry `/context`. |
+| `scheduler.affinity` | `candidates`, `session`, `weights`, `spread` and an optional `window` | The candidates in the order of the affinity term, with the gain of each: the value of `affinityOrder`. |
+| `scheduler.parents` | `jobs`, `weights`, `spread`, `fileTokens`, and an optional `tokens`, `minShared` and `budget` | The groups of jobs that share files, with the context, the gain and the decision of a parent: the value of `parentPlans`. |
 
 Each time is in milliseconds and comes from the input, because the engine has no clock.
 
@@ -64,6 +67,8 @@ The metrics have three attributes: `scheduler.procedure`, `scheduler.policy` and
 The policy id in `scheduler.policy` is the kind of the policy, for example `fifo`. A kind that the package does not know has the id `_OTHER`, so the metrics keep a low cardinality. A call with no policy has no policy id. The span and the log record of `scheduler.table` have the list of the ids of its policies, and its metric points have no policy id.
 
 The span and the log record of `scheduler.scenarioPolicy` have the count of the problems of the block in `scheduler.problems`, and no policy id. The counts of a pick record and a plan are numbers only. The signals of a failed call have the message of the engine, and that message can name a job or a queue.
+
+The procedures of the context plan have no policy id. The span and the log record of `scheduler.contextPlan` have the calls and the count of the policies. They also have the index of the choice in `CONTEXT_POLICIES` and the margin. Those of `scheduler.affinity` have the count of the candidates and of the moved candidates. Those of `scheduler.parents` have the count of the jobs, of the groups and of the groups with a parent.
 
 The package registers no provider. A host starts OpenTelemetry, for example with `@mark1russell7/otel-ts/node`. With no provider, the signals do nothing.
 

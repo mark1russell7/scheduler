@@ -1,6 +1,7 @@
 /**
  * The procedures of the scheduler engine: `scheduler.tick`, `scheduler.replay`, `scheduler.explain`, `scheduler.forward`,
  * `scheduler.picks`, `scheduler.plan`, `scheduler.compare`, `scheduler.state`, `scheduler.table` and `scheduler.scenarioPolicy`.
+ * The procedures of the context plan are in `context.ts`, and the list `schedulerProcedures` holds them too.
  *
  * Each procedure uses the plain function of `@mark1russell7/scheduler` with the policies of that package. The engine stays pure:
  * a procedure has no effect, and the time comes from the input. The telemetry is in the wrapper only.
@@ -57,6 +58,7 @@ import {
   type TableInput,
   type TickInput,
 } from "./schemas.ts";
+import { contextProcedures } from "./context.ts";
 import { observed, type Counts } from "./telemetry.ts";
 
 /** This function gives the counts of a state for the telemetry. */
@@ -300,4 +302,5 @@ export const schedulerProcedures: readonly AnyProcedure[] = [
   schedulerState,
   schedulerTable,
   schedulerScenarioPolicy,
+  ...contextProcedures,
 ];
