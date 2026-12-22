@@ -88,6 +88,8 @@ The package registers no provider. A host starts OpenTelemetry, for example with
 ## What the tests prove
 
 - Each procedure gives the value of the plain function, on examples and on 100 seeded states with 8 policies and 6 laws of sizes.
+- Each schema takes a document with each of its fields, and refuses a wrong value at each place of that document.
+- Each description of a field and of a procedure has a text for the client.
 - Each call gives one span, one point of each metric and one log record, in the trace of the caller. Without the span, the test fails.
 - Each signal of a call with a policy has the policy id. Without the policy id on the span, 16 tests fail.
 - The propagation gate passes for a call of each procedure over a message port. The copy of the gate that loses the context fails.

@@ -1,11 +1,12 @@
 /** The tests of the telemetry: each call gives one span, the metrics and one log record. A good call writes no text of its input. */
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
-import { context, SpanKind, SpanStatusCode } from "@opentelemetry/api";
+import { context, metrics, SpanKind, SpanStatusCode } from "@opentelemetry/api";
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
 import { Client, createRegistry, LocalTransport, pathToMethod } from "@procedures/client";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { CASES, PRIVATE_TEXT, REFUSED_CASES } from "../test/support.ts";
 import { OTHER_POLICY, policyId, schedulerModule, SCHEDULER_METRICS, SCHEDULER_SCOPE } from "./index.ts";
+import { observed } from "./telemetry.ts";
 
 const capture = captureTelemetry();
 const client = new Client({ transport: new LocalTransport({ registry: createRegistry(schedulerModule) }) });
@@ -32,6 +33,8 @@ beforeAll(() => {
 });
 
 beforeEach(() => capture.reset());
+
+afterEach(() => vi.restoreAllMocks());
 
 afterAll(async () => {
   unregister();
@@ -123,5 +126,110 @@ describe("the policy id of a call", () => {
     expect(policyId({ kind: "fifo" })).toBe("fifo");
     expect(policyId({ kind: "toString" })).toBe(OTHER_POLICY);
     expect(policyId({ kind: 7 } as unknown as { kind: string })).toBe(OTHER_POLICY);
+    // The README names this id, and a query of the metrics uses it.
+    expect(OTHER_POLICY).toBe("_OTHER");
+  });
+});
+
+describe("the instruments of the metrics", () => {
+  // Each test has a new meter provider, so it does not get the instruments that an earlier test made.
+  const setProvider = (provider: Parameters<typeof metrics.setGlobalMeterProvider>[0]): void => {
+    metrics.disable();
+    metrics.setGlobalMeterProvider(provider);
+  };
+  let own = captureTelemetry();
+
+  beforeEach(() => {
+    own = captureTelemetry();
+    setProvider(own.meterProvider);
+  });
+
+  afterEach(async () => {
+    setProvider(capture.meterProvider);
+    await own.shutdown();
+  });
+
+  it("have a unit, a text and buckets from 0.1 ms to 10 s, and the duration is in seconds", async () => {
+    let clock = 1000;
+    vi.spyOn(performance, "now").mockImplementation(() => clock);
+    const result = observed({ path: ["scheduler", "test"], input: {}, output: () => ({}) }, () => {
+      clock += 2500;
+      return "done";
+    });
+    expect(result).toBe("done");
+    const [duration, calls] = (await own.metricReader.collect()).resourceMetrics.scopeMetrics.flatMap((scope) => scope.metrics).sort((a, b) => a.descriptor.name.localeCompare(b.descriptor.name));
+    expect(calls?.descriptor).toMatchObject({ name: "scheduler.calls", unit: "{call}", description: "The calls of the scheduler engine, by procedure and type of error" });
+    expect(calls?.dataPoints.map((point) => point.value)).toEqual([1]);
+    expect(duration?.descriptor).toMatchObject({ name: "scheduler.call.duration", unit: "s", description: "The time of one call of the scheduler engine, by procedure and type of error" });
+    expect(duration?.dataPoints.map((point) => point.value)).toMatchObject([{ count: 1, sum: 2.5, buckets: { boundaries: [0.0001, 0.0005, 0.001, 0.005, 0.01, 0.05, 0.1, 0.5, 1, 5, 10] } }]);
+  });
+
+  it("are made one time for each meter provider", () => {
+    const getMeter = vi.spyOn(own.meterProvider, "getMeter");
+    const run = (): number => observed({ path: ["scheduler", "test"], input: {}, output: () => ({}) }, () => 1);
+    run();
+    run();
+    expect(getMeter.mock.calls).toEqual([[SCHEDULER_SCOPE]]);
+  });
+});
+
+describe("the error of an observed call", () => {
+  const failing = (cause: unknown) => () =>
+    observed({ path: ["scheduler", "test"], input: {}, output: () => ({}) }, () => {
+      throw cause;
+    });
+
+  it.each([
+    { title: "an error that is not a refusal of the engine", cause: new TypeError("a fault"), type: "TypeError", message: "a fault" },
+    { title: "a thrown text", cause: "a text", type: "_OTHER", message: "a text" },
+  ])("goes to the caller unchanged, with its type on each signal: $title", async ({ cause, type, message }) => {
+    let thrown: unknown;
+    try {
+      failing(cause)();
+    } catch (error) {
+      thrown = error;
+    }
+    expect(thrown).toBe(cause);
+    const [span] = await engineSpans();
+    expect(span?.attributes).toEqual({ "scheduler.procedure": "scheduler.test", "error.type": type });
+    expect(span?.status).toEqual({ code: SpanStatusCode.ERROR, message });
+    expect((await enginePoints()).map((point) => point.attributes["error.type"])).toEqual([type, type]);
+    const [record] = await engineRecords();
+    expect(record?.attributes).toMatchObject({ "scheduler.procedure": "scheduler.test", "error.type": type });
+  });
+
+  it("is a VALIDATION_ERROR with the message, the path and the cause for a refusal of the engine", () => {
+    const cause = new RangeError("The capacity is not good.");
+    expect(failing(cause)).toThrow(expect.objectContaining({ code: "VALIDATION_ERROR", message: "The capacity is not good.", path: ["scheduler", "test"], cause }) as Error);
+  });
+});
+
+describe("the counts of a call", () => {
+  const machine = { capacity: { memory: 8 }, free: { memory: 8 }, roomMs: null, copyMs: 0 };
+  const small = { ...machine, capacity: { memory: 1 }, free: { memory: 1 } };
+
+  it.each([
+    { title: "a job that stays at home", machines: [{ id: "one", ...machine }, { id: "two", ...small }], refused: 1, moved: 0, unplaced: 0 },
+    { title: "a job that moves", machines: [{ id: "one", ...small }, { id: "two", ...machine }], refused: 1, moved: 1, unplaced: 0 },
+    { title: "a job with no machine", machines: [{ id: "one", ...small }, { id: "two", ...small }], refused: 2, moved: 0, unplaced: 1 },
+  ])("tell the machine of a job in scheduler.place: $title", async ({ machines, refused, moved, unplaced }) => {
+    await call("place", { job: { home: "one", needs: { memory: 4 } }, machines });
+    const [span] = await engineSpans();
+    expect(span?.attributes).toMatchObject({ "scheduler.machines": 2, "scheduler.machines.room": 2 - refused, "scheduler.machines.refused": refused, "scheduler.jobs.moved": moved, "scheduler.jobs.unplaced": unplaced });
+  });
+
+  it("do not count a clear with no warm session in scheduler.contextPlan", async () => {
+    const input = CASES.find((each) => each.name === "contextPlan")?.input as { session?: unknown };
+    const { session: _session, ...cold } = input;
+    await call("contextPlan", cold);
+    const [span] = await engineSpans();
+    expect(span?.attributes["scheduler.context.policies"]).toBe(1);
+  });
+
+  it("count a group with no parent apart in scheduler.parents", async () => {
+    const input = CASES.find((each) => each.name === "parents")?.input ?? {};
+    await call("parents", { ...input, budget: 1 });
+    const [span] = await engineSpans();
+    expect(span?.attributes).toMatchObject({ "scheduler.groups": 1, "scheduler.groups.parent": 0 });
   });
 });
