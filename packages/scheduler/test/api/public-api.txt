@@ -30,7 +30,7 @@ JOB_PLACES: build/state-at.d.ts#JOB_PLACES
 type Job: build/policy.chunk.d.ts#Job
 type JobPick: build/index.d.ts#JobPick
 type JobPlace: build/state-at.d.ts#JobPlace
-type JobSize: build/policy.chunk.d.ts#JobSize
+type JobSize: build/size.chunk.d.ts#JobSize
 type JobTimes: build/state-at.d.ts#JobTimes
 type JobWait: build/index.d.ts#JobWait
 LOTTERY_POLICY: build/index.d.ts#LOTTERY_POLICY
@@ -132,9 +132,9 @@ scenarioPolicyOf: build/index.d.ts#scenarioPolicyOf
 shareOrder: build/kernel.chunk.d.ts#shareOrder
 shareProblems: build/kernel.chunk.d.ts#shareProblems
 shareTargets: build/kernel.chunk.d.ts#shareTargets
-sizeProblem: build/policy.chunk.d.ts#sizeProblem
-sizeQuantile: build/policy.chunk.d.ts#sizeQuantile
-sizeRemaining: build/policy.chunk.d.ts#sizeRemaining
+sizeProblem: build/size.chunk.d.ts#sizeProblem
+sizeQuantile: build/size.chunk.d.ts#sizeQuantile
+sizeRemaining: build/size.chunk.d.ts#sizeRemaining
 stateAt: build/state-at.d.ts#stateAt
 stateProblems: build/policy.chunk.d.ts#stateProblems
 termProblems: build/index.d.ts#termProblems
@@ -233,43 +233,134 @@ type AffinityRank: build/context/index.d.ts#AffinityRank
 type AffinitySession: build/context/index.d.ts#AffinitySession
 CONTEXT_POLICIES: build/context/index.d.ts#CONTEXT_POLICIES
 type ClearTerms: build/context/index.d.ts#ClearTerms
-type Compaction: build/context/index.d.ts#Compaction
-type CompactionMode: build/context/index.d.ts#CompactionMode
-type ContextGrowth: build/context/index.d.ts#ContextGrowth
+type Compaction: build/episode.chunk.d.ts#Compaction
+type CompactionMode: build/episode.chunk.d.ts#CompactionMode
+type ContextGrowth: build/episode.chunk.d.ts#ContextGrowth
 type ContextPlan: build/context/index.d.ts#ContextPlan
 type ContextPlanInput: build/context/index.d.ts#ContextPlanInput
 type ContextPolicy: build/context/index.d.ts#ContextPolicy
-type ContextWeights: build/context/index.d.ts#ContextWeights
+type ContextWeights: build/episode.chunk.d.ts#ContextWeights
 type ContinueTerms: build/context/index.d.ts#ContinueTerms
-type CycleCost: build/context/index.d.ts#CycleCost
-type EpisodeStart: build/context/index.d.ts#EpisodeStart
-type EpisodeTerms: build/context/index.d.ts#EpisodeTerms
+type CycleCost: build/episode.chunk.d.ts#CycleCost
+type EpisodeStart: build/episode.chunk.d.ts#EpisodeStart
+type EpisodeTerms: build/episode.chunk.d.ts#EpisodeTerms
 type FileOverlap: build/context/index.d.ts#FileOverlap
 type ForkChild: build/context/index.d.ts#ForkChild
 type ForkTerms: build/context/index.d.ts#ForkTerms
 type FreshClosedForm: build/context/index.d.ts#FreshClosedForm
 type FreshTerms: build/context/index.d.ts#FreshTerms
 type GroupJob: build/context/index.d.ts#GroupJob
-MAX_EPISODE_CALLS: build/context/index.d.ts#MAX_EPISODE_CALLS
+MAX_EPISODE_CALLS: build/episode.chunk.d.ts#MAX_EPISODE_CALLS
 type ParentOptions: build/context/index.d.ts#ParentOptions
 type ParentPlan: build/context/index.d.ts#ParentPlan
 type PolicyCost: build/context/index.d.ts#PolicyCost
 type UnitPlans: build/context/index.d.ts#UnitPlans
 type WarmSession: build/context/index.d.ts#WarmSession
 affinityOrder: build/context/index.d.ts#affinityOrder
-callCost: build/context/index.d.ts#callCost
-checkWeights: build/context/index.d.ts#checkWeights
+callCost: build/episode.chunk.d.ts#callCost
+checkWeights: build/episode.chunk.d.ts#checkWeights
 contextPlan: build/context/index.d.ts#contextPlan
 contextPlanByUnit: build/context/index.d.ts#contextPlanByUnit
 continueGain: build/context/index.d.ts#continueGain
 continueThreshold: build/context/index.d.ts#continueThreshold
-cycleCost: build/context/index.d.ts#cycleCost
-episodeCost: build/context/index.d.ts#episodeCost
+cycleCost: build/episode.chunk.d.ts#cycleCost
+episodeCost: build/episode.chunk.d.ts#episodeCost
 fileOverlap: build/context/index.d.ts#fileOverlap
 forkGain: build/context/index.d.ts#forkGain
 forkThreshold: build/context/index.d.ts#forkThreshold
 freshClosedForm: build/context/index.d.ts#freshClosedForm
 parentPlans: build/context/index.d.ts#parentPlans
+
+## ./topology (build/topology/index.d.ts): names
+
+COST_PARTS: build/topology/index.d.ts#COST_PARTS
+type CiBudget: build/topology/index.d.ts#CiBudget
+type CiRunTerms: build/topology/index.d.ts#CiRunTerms
+type ClassTerms: build/topology/index.d.ts#ClassTerms
+type ColdCalls: build/topology/index.d.ts#ColdCalls
+type CompactionCycle: build/topology/index.d.ts#CompactionCycle
+type ContextCap: build/topology/index.d.ts#ContextCap
+type ContextChoice: build/topology/index.d.ts#ContextChoice
+type ContextChoiceOptions: build/topology/index.d.ts#ContextChoiceOptions
+type ContextPolicy: build/topology/index.d.ts#ContextPolicy
+type ContextTerms: build/topology/index.d.ts#ContextTerms
+type CoordinationTerms: build/topology/index.d.ts#CoordinationTerms
+type CostParts: build/topology/index.d.ts#CostParts
+type EpisodeCost: build/topology/index.d.ts#EpisodeCost
+type EpisodeStart: build/topology/index.d.ts#EpisodeStart
+type FreshClosedForm: build/topology/index.d.ts#FreshClosedForm
+type GrowthTerms: build/topology/index.d.ts#GrowthTerms
+type HeadlessTerms: build/topology/index.d.ts#HeadlessTerms
+LIMIT_NAMES: build/topology/index.d.ts#LIMIT_NAMES
+type LimitName: build/topology/index.d.ts#LimitName
+type LimitTerms: build/topology/index.d.ts#LimitTerms
+type MemoryTerms: build/topology/index.d.ts#MemoryTerms
+type MergeLaw: build/topology/index.d.ts#MergeLaw
+type MergeUpCost: build/topology/index.d.ts#MergeUpCost
+NO_COST: build/topology/index.d.ts#NO_COST
+type ParentTerms: build/topology/index.d.ts#ParentTerms
+type PoolTerms: build/topology/index.d.ts#PoolTerms
+type PrLoad: build/topology/index.d.ts#PrLoad
+type SpeedTerms: build/topology/index.d.ts#SpeedTerms
+type StartTerms: build/topology/index.d.ts#StartTerms
+TOPOLOGY_AXES: build/topology/index.d.ts#TOPOLOGY_AXES
+TOPOLOGY_AXIS_NAMES: build/topology/index.d.ts#TOPOLOGY_AXIS_NAMES
+TOPOLOGY_CONSTRAINTS: build/topology/index.d.ts#TOPOLOGY_CONSTRAINTS
+TOPOLOGY_MAX_RUNS: build/topology/index.d.ts#TOPOLOGY_MAX_RUNS
+TOPOLOGY_PRESETS: build/topology/index.d.ts#TOPOLOGY_PRESETS
+TOPOLOGY_SCHEMA: build/topology/index.d.ts#TOPOLOGY_SCHEMA
+TOPOLOGY_SPACE: build/topology/index.d.ts#TOPOLOGY_SPACE
+TOPOLOGY_SPACE_NAME: build/topology/index.d.ts#TOPOLOGY_SPACE_NAME
+type TokenWeights: build/topology/index.d.ts#TokenWeights
+type TopologyAxis: build/topology/index.d.ts#TopologyAxis
+type TopologyBand: build/topology/index.d.ts#TopologyBand
+type TopologyInput: build/topology/index.d.ts#TopologyInput
+type TopologyItem: build/topology/index.d.ts#TopologyItem
+type TopologyPoint: build/topology/index.d.ts#TopologyPoint
+type TopologyPreset: build/topology/index.d.ts#TopologyPreset
+type TopologyRecord: build/topology/index.d.ts#TopologyRecord
+type TopologyRecordCheck: build/topology/index.d.ts#TopologyRecordCheck
+type TopologyRow: build/topology/index.d.ts#TopologyRow
+type TopologySimulation: build/topology/index.d.ts#TopologySimulation
+type UnitCost: build/topology/index.d.ts#UnitCost
+type WorkerKind: build/topology/index.d.ts#WorkerKind
+type WorkerLimits: build/topology/index.d.ts#WorkerLimits
+type WorkerTerms: build/topology/index.d.ts#WorkerTerms
+addCosts: build/topology/index.d.ts#addCosts
+checkTopologyRecord: build/topology/index.d.ts#checkTopologyRecord
+ciSpend: build/topology/index.d.ts#ciSpend
+ciWorkers: build/topology/index.d.ts#ciWorkers
+clearCost: build/topology/index.d.ts#clearCost
+compactionCycle: build/topology/index.d.ts#compactionCycle
+contextChoice: build/topology/index.d.ts#contextChoice
+continueCost: build/topology/index.d.ts#continueCost
+continueFromCost: build/topology/index.d.ts#continueFromCost
+costParts: build/topology/index.d.ts#costParts
+countPairMergeUps: build/topology/index.d.ts#countPairMergeUps
+episodeCalls: build/topology/index.d.ts#episodeCalls
+episodeCost: build/topology/index.d.ts#episodeCost
+forkCost: build/topology/index.d.ts#forkCost
+freshClosedForm: build/topology/index.d.ts#freshClosedForm
+freshCost: build/topology/index.d.ts#freshCost
+freshDelta: build/topology/index.d.ts#freshDelta
+keepWarmCall: build/topology/index.d.ts#keepWarmCall
+memoryWorkers: build/topology/index.d.ts#memoryWorkers
+mergeUps: build/topology/index.d.ts#mergeUps
+pairCost: build/topology/index.d.ts#pairCost
+pairMergeUpsPerHour: build/topology/index.d.ts#pairMergeUpsPerHour
+poolWorkers: build/topology/index.d.ts#poolWorkers
+prCiDollars: build/topology/index.d.ts#prCiDollars
+resumeCost: build/topology/index.d.ts#resumeCost
+scaleCost: build/topology/index.d.ts#scaleCost
+sessionConcurrency: build/topology/index.d.ts#sessionConcurrency
+simulateTopologies: build/topology/index.d.ts#simulateTopologies
+startsWorkers: build/topology/index.d.ts#startsWorkers
+topologyConfig: build/topology/index.d.ts#topologyConfig
+topologyInputProblems: build/topology/index.d.ts#topologyInputProblems
+topologyOf: build/topology/index.d.ts#topologyOf
+topologyPreset: build/topology/index.d.ts#topologyPreset
+topologyProblems: build/topology/index.d.ts#topologyProblems
+workerLimits: build/topology/index.d.ts#workerLimits
 
 ## Declarations
 
@@ -315,23 +406,6 @@ interface ClearTerms {
   readonly callRatio?: number | undefined;
 }
 
-### build/context/index.d.ts#Compaction
-interface Compaction {
-  readonly max: number;
-  readonly after: number;
-  readonly expiry?: number | undefined;
-}
-
-### build/context/index.d.ts#CompactionMode
-type CompactionMode = "cycle" | "event";
-
-### build/context/index.d.ts#ContextGrowth
-type ContextGrowth = number | {
-  readonly head: number;
-  readonly headCalls: number;
-  readonly tail: number;
-};
-
 ### build/context/index.d.ts#ContextPlan
 interface ContextPlan {
   readonly choice: ContextPolicy;
@@ -356,13 +430,6 @@ interface ContextPlanInput {
 ### build/context/index.d.ts#ContextPolicy
 type ContextPolicy = (typeof CONTEXT_POLICIES)[number];
 
-### build/context/index.d.ts#ContextWeights
-interface ContextWeights {
-  readonly read: number;
-  readonly write: number;
-  readonly output: number;
-}
-
 ### build/context/index.d.ts#ContinueTerms
 interface ContinueTerms {
   readonly weights: ContextWeights;
@@ -370,27 +437,6 @@ interface ContinueTerms {
   readonly held: number;
   readonly needed: number;
   readonly spread: number;
-}
-
-### build/context/index.d.ts#CycleCost
-interface CycleCost {
-  readonly context: number;
-  readonly write: number;
-  readonly calls: number;
-  readonly cost: number;
-}
-
-### build/context/index.d.ts#EpisodeStart
-interface EpisodeStart {
-  readonly context: number;
-  readonly cached: number;
-}
-
-### build/context/index.d.ts#EpisodeTerms
-interface EpisodeTerms {
-  readonly growth: ContextGrowth;
-  readonly output: number;
-  readonly compaction: Compaction;
 }
 
 ### build/context/index.d.ts#FileOverlap
@@ -442,9 +488,6 @@ interface GroupJob {
   readonly files: readonly string[];
 }
 
-### build/context/index.d.ts#MAX_EPISODE_CALLS
-export declare const MAX_EPISODE_CALLS = 1e6;
-
 ### build/context/index.d.ts#ParentOptions
 interface ParentOptions {
   readonly weights: ContextWeights;
@@ -486,12 +529,6 @@ interface WarmSession {
 ### build/context/index.d.ts#affinityOrder
 export declare function affinityOrder(candidates: readonly AffinityCandidate[], session: AffinitySession, options: AffinityOptions): AffinityRank[];
 
-### build/context/index.d.ts#callCost
-export declare function callCost(context: number, write: number, output: number, weights: ContextWeights): number;
-
-### build/context/index.d.ts#checkWeights
-export declare function checkWeights(weights: ContextWeights): void;
-
 ### build/context/index.d.ts#contextPlan
 export declare function contextPlan(input: ContextPlanInput): ContextPlan;
 
@@ -503,12 +540,6 @@ export declare function continueGain(terms: ContinueTerms): number;
 
 ### build/context/index.d.ts#continueThreshold
 export declare function continueThreshold(weights: ContextWeights, calls: number, spread: number): number;
-
-### build/context/index.d.ts#cycleCost
-export declare function cycleCost(terms: EpisodeTerms, weights: ContextWeights): CycleCost;
-
-### build/context/index.d.ts#episodeCost
-export declare function episodeCost(calls: number, start: EpisodeStart, terms: EpisodeTerms, weights: ContextWeights, mode?: CompactionMode): number;
 
 ### build/context/index.d.ts#fileOverlap
 export declare function fileOverlap(held: Iterable<string>, needed: Iterable<string>): FileOverlap;
@@ -524,6 +555,66 @@ export declare function freshClosedForm(fresh: FreshTerms, live: EpisodeTerms, w
 
 ### build/context/index.d.ts#parentPlans
 export declare function parentPlans(jobs: readonly GroupJob[], options: ParentOptions): ParentPlan[];
+
+### build/episode.chunk.d.ts#Compaction
+interface Compaction {
+  readonly max: number;
+  readonly after: number;
+  readonly expiry?: number | undefined;
+}
+
+### build/episode.chunk.d.ts#CompactionMode
+type CompactionMode = "cycle" | "event";
+
+### build/episode.chunk.d.ts#ContextGrowth
+type ContextGrowth = number | {
+  readonly head: number;
+  readonly headCalls: number;
+  readonly tail: number;
+};
+
+### build/episode.chunk.d.ts#ContextWeights
+interface ContextWeights {
+  readonly read: number;
+  readonly write: number;
+  readonly output: number;
+}
+
+### build/episode.chunk.d.ts#CycleCost
+interface CycleCost {
+  readonly context: number;
+  readonly write: number;
+  readonly calls: number;
+  readonly cost: number;
+}
+
+### build/episode.chunk.d.ts#EpisodeStart
+interface EpisodeStart {
+  readonly context: number;
+  readonly cached: number;
+}
+
+### build/episode.chunk.d.ts#EpisodeTerms
+interface EpisodeTerms {
+  readonly growth: ContextGrowth;
+  readonly output: number;
+  readonly compaction: Compaction;
+}
+
+### build/episode.chunk.d.ts#MAX_EPISODE_CALLS
+declare const MAX_EPISODE_CALLS = 1e6;
+
+### build/episode.chunk.d.ts#callCost
+declare function callCost(context: number, write: number, output: number, weights: ContextWeights): number;
+
+### build/episode.chunk.d.ts#checkWeights
+declare function checkWeights(weights: ContextWeights): void;
+
+### build/episode.chunk.d.ts#cycleCost
+declare function cycleCost(terms: EpisodeTerms, weights: ContextWeights): CycleCost;
+
+### build/episode.chunk.d.ts#episodeCost
+declare function episodeCost(calls: number, start: EpisodeStart, terms: EpisodeTerms, weights: ContextWeights, mode?: CompactionMode): number;
 
 ### build/index.d.ts#BACKFILL_POLICY
 export declare const BACKFILL_POLICY: PolicyDefinition;
@@ -1206,9 +1297,6 @@ interface Job {
   readonly group?: string | undefined;
 }
 
-### build/policy.chunk.d.ts#JobSize
-type JobSize = number | DistributionSpec;
-
 ### build/policy.chunk.d.ts#POLICY_SPACE
 declare const POLICY_SPACE = "scheduler-policy";
 
@@ -1337,15 +1425,6 @@ declare function queuePaths(tree: QueueTree): Map<string, readonly string[]>;
 
 ### build/policy.chunk.d.ts#resolvePolicy
 declare function resolvePolicy(policy: PolicySpec, registry: PolicyRegistry): ResolvedPolicy;
-
-### build/policy.chunk.d.ts#sizeProblem
-declare function sizeProblem(size: JobSize): string | undefined;
-
-### build/policy.chunk.d.ts#sizeQuantile
-declare function sizeQuantile(size: JobSize, p: number, seed?: number): number;
-
-### build/policy.chunk.d.ts#sizeRemaining
-declare function sizeRemaining(size: JobSize, done: number, p: number, seed?: number): number;
 
 ### build/policy.chunk.d.ts#stateProblems
 declare function stateProblems(state: SchedulerState): string[];
@@ -1582,6 +1661,18 @@ export declare function withPriorities(input: SimulationInput, scores: Readonly<
 ### build/simulate/index.d.ts#worthScores
 export declare function worthScores(input: SimulationInput, simulation: Pick<Simulation, "worth">): Record<string, number>;
 
+### build/size.chunk.d.ts#JobSize
+type JobSize = number | DistributionSpec;
+
+### build/size.chunk.d.ts#sizeProblem
+declare function sizeProblem(size: JobSize): string | undefined;
+
+### build/size.chunk.d.ts#sizeQuantile
+declare function sizeQuantile(size: JobSize, p: number, seed?: number): number;
+
+### build/size.chunk.d.ts#sizeRemaining
+declare function sizeRemaining(size: JobSize, done: number, p: number, seed?: number): number;
+
 ### build/state-at.d.ts#JOB_PLACES
 export declare const JOB_PLACES: readonly ["backlog", "queue", "worker", "done"];
 
@@ -1628,3 +1719,497 @@ export declare function placeAt(times: Pick<JobTimes, "since" | "at" | "end">, a
 
 ### build/state-at.d.ts#stateAt
 export declare function stateAt(plan: TimedPlan, at: number): PlanState;
+
+### build/topology/index.d.ts#COST_PARTS
+export declare const COST_PARTS: readonly (keyof Omit<CostParts, "total">)[];
+
+### build/topology/index.d.ts#CiBudget
+interface CiBudget {
+  readonly day: number;
+  readonly fixed: number;
+  readonly scaled: number;
+  readonly workers: number;
+  readonly pairShare: number;
+}
+
+### build/topology/index.d.ts#CiRunTerms
+interface CiRunTerms {
+  readonly firstRuns: number;
+  readonly runMinutes: number;
+  readonly dollarsPerMinute: number;
+}
+
+### build/topology/index.d.ts#ClassTerms
+interface ClassTerms {
+  readonly weight: number;
+  readonly escalation: number;
+  readonly nextWeight: number;
+}
+
+### build/topology/index.d.ts#ColdCalls
+interface ColdCalls {
+  readonly fresh?: number | undefined;
+  readonly clear?: number | undefined;
+  readonly fork?: number | undefined;
+}
+
+### build/topology/index.d.ts#CompactionCycle
+interface CompactionCycle {
+  readonly calls: number;
+  readonly meanContext: number;
+  readonly write: number;
+  readonly call: CostParts;
+  readonly compaction: number;
+}
+
+### build/topology/index.d.ts#ContextCap
+interface ContextCap {
+  readonly cap: number;
+  readonly post: number;
+  readonly expiry?: number | undefined;
+  readonly summary?: number | undefined;
+}
+
+### build/topology/index.d.ts#ContextChoice
+interface ContextChoice {
+  readonly live: "continue" | "resume";
+  readonly costs: Readonly<Partial<Record<ContextPolicy, number>>>;
+  readonly choice: ContextPolicy;
+}
+
+### build/topology/index.d.ts#ContextChoiceOptions
+interface ContextChoiceOptions {
+  readonly gapMinutes?: number | undefined;
+  readonly cacheLifeMinutes?: number | undefined;
+  readonly resumeContext?: number | undefined;
+  readonly keepWarm?: number | undefined;
+  readonly policies?: readonly ContextPolicy[] | undefined;
+}
+
+### build/topology/index.d.ts#ContextPolicy
+type ContextPolicy = (typeof TOPOLOGY_AXES.contextPolicy)[number];
+
+### build/topology/index.d.ts#ContextTerms
+interface ContextTerms {
+  readonly cap: ContextCap;
+  readonly live: GrowthTerms;
+  readonly worker: WorkerTerms;
+  readonly clear: {
+    readonly fixed: number;
+    readonly item: number;
+  };
+  readonly fork: {
+    readonly parent: number;
+    readonly item: number;
+    readonly growth?: GrowthTerms | undefined;
+  };
+  readonly coldCalls?: ColdCalls | undefined;
+}
+
+### build/topology/index.d.ts#CoordinationTerms
+interface CoordinationTerms {
+  readonly law: MergeLaw;
+  readonly load: PrLoad;
+  readonly prsPerItem: number;
+  readonly runs: CiRunTerms;
+}
+
+### build/topology/index.d.ts#CostParts
+interface CostParts {
+  readonly read: number;
+  readonly write: number;
+  readonly start: number;
+  readonly compaction: number;
+  readonly output: number;
+  readonly parent: number;
+  readonly runner: number;
+  readonly total: number;
+}
+
+### build/topology/index.d.ts#EpisodeCost
+interface EpisodeCost {
+  readonly calls: number;
+  readonly beforeCap: number;
+  readonly cost: CostParts;
+}
+
+### build/topology/index.d.ts#EpisodeStart
+interface EpisodeStart {
+  readonly context: number;
+  readonly cached: number;
+}
+
+### build/topology/index.d.ts#FreshClosedForm
+interface FreshClosedForm {
+  readonly startExcess: number;
+  readonly secondCall: number;
+  readonly curvature: number;
+  readonly roots: readonly number[];
+  readonly validUpTo: number;
+}
+
+### build/topology/index.d.ts#GrowthTerms
+interface GrowthTerms {
+  readonly growth: number;
+  readonly output: number;
+  readonly head?: {
+    readonly calls: number;
+    readonly growth: number;
+  } | undefined;
+}
+
+### build/topology/index.d.ts#HeadlessTerms
+interface HeadlessTerms {
+  readonly memory: number;
+  readonly startsPerMinute: number;
+}
+
+### build/topology/index.d.ts#LIMIT_NAMES
+export declare const LIMIT_NAMES: readonly ["demand", "pool", "ci", "starts", "memory"];
+
+### build/topology/index.d.ts#LimitName
+type LimitName = (typeof LIMIT_NAMES)[number];
+
+### build/topology/index.d.ts#LimitTerms
+interface LimitTerms {
+  readonly pool?: PoolTerms | undefined;
+  readonly ci?: CiBudget | undefined;
+  readonly starts?: StartTerms | undefined;
+  readonly memory?: MemoryTerms | undefined;
+  readonly nonWorkers: number;
+}
+
+### build/topology/index.d.ts#MemoryTerms
+interface MemoryTerms {
+  readonly live: number;
+  readonly free: number;
+  readonly floor: number;
+  readonly perSession: number;
+}
+
+### build/topology/index.d.ts#MergeLaw
+interface MergeLaw {
+  readonly base: number;
+  readonly perSharing: number;
+  readonly overlap: number;
+}
+
+### build/topology/index.d.ts#MergeUpCost
+interface MergeUpCost {
+  readonly dollars: number;
+  readonly tokens: number;
+}
+
+### build/topology/index.d.ts#NO_COST
+export declare const NO_COST: CostParts;
+
+### build/topology/index.d.ts#ParentTerms
+interface ParentTerms {
+  readonly callsPerHour: number;
+  readonly resultTokens?: number | undefined;
+  readonly keepWarmOutput?: number | undefined;
+  readonly cacheLifeMinutes?: number | undefined;
+}
+
+### build/topology/index.d.ts#PoolTerms
+interface PoolTerms {
+  readonly week: number;
+  readonly workerHour: number;
+  readonly accounts?: readonly {
+    readonly window: number;
+    readonly share: number;
+  }[] | undefined;
+}
+
+### build/topology/index.d.ts#PrLoad
+interface PrLoad {
+  readonly prsPerHour: number;
+  readonly openHours: number;
+}
+
+### build/topology/index.d.ts#SpeedTerms
+interface SpeedTerms {
+  readonly pace: JobSize;
+  readonly startHours?: number | undefined;
+  readonly mergeWaitHours?: number | undefined;
+  readonly idleShare?: number | undefined;
+}
+
+### build/topology/index.d.ts#StartTerms
+interface StartTerms {
+  readonly cap: number;
+  readonly base: number;
+  readonly perSession: number;
+}
+
+### build/topology/index.d.ts#TOPOLOGY_AXES
+export declare const TOPOLOGY_AXES: {
+  readonly sessionKey: readonly ["none", "repository", "initiative", "item"];
+  readonly sessionsPerKey: readonly ["one", "by-open-work"];
+  readonly sessionLife: readonly ["long", "item"];
+  readonly contextPolicy: readonly ["continue", "clear", "fork", "resume", "fresh"];
+  readonly workerKind: readonly ["none", "subagent", "headless"];
+  readonly wipPerSession: readonly ["1", "2", "3"];
+  readonly classes: readonly ["one", "worker-classes"];
+  readonly pick: readonly ["key-queue", "multiqueue", "multiqueue-warm"];
+};
+
+### build/topology/index.d.ts#TOPOLOGY_AXIS_NAMES
+export declare const TOPOLOGY_AXIS_NAMES: readonly TopologyAxis[];
+
+### build/topology/index.d.ts#TOPOLOGY_CONSTRAINTS
+export declare const TOPOLOGY_CONSTRAINTS: readonly SpaceConstraint[];
+
+### build/topology/index.d.ts#TOPOLOGY_MAX_RUNS
+export declare const TOPOLOGY_MAX_RUNS = 1e4;
+
+### build/topology/index.d.ts#TOPOLOGY_PRESETS
+export declare const TOPOLOGY_PRESETS: readonly TopologyPreset[];
+
+### build/topology/index.d.ts#TOPOLOGY_SCHEMA
+export declare const TOPOLOGY_SCHEMA = "scheduler-topology/1";
+
+### build/topology/index.d.ts#TOPOLOGY_SPACE
+export declare const TOPOLOGY_SPACE: StrategySpace;
+
+### build/topology/index.d.ts#TOPOLOGY_SPACE_NAME
+export declare const TOPOLOGY_SPACE_NAME = "scheduler-topology";
+
+### build/topology/index.d.ts#TokenWeights
+type TokenWeights = ContextWeights;
+
+### build/topology/index.d.ts#TopologyAxis
+type TopologyAxis = keyof typeof TOPOLOGY_AXES;
+
+### build/topology/index.d.ts#TopologyBand
+interface TopologyBand {
+  readonly p10: number;
+  readonly p50: number;
+  readonly p90: number;
+}
+
+### build/topology/index.d.ts#TopologyInput
+interface TopologyInput {
+  readonly items: readonly TopologyItem[];
+  readonly calls: Readonly<Record<string, JobSize>>;
+  readonly policies: readonly (string | TopologyPoint)[];
+  readonly units: Readonly<Record<string, TokenWeights>>;
+  readonly context: ContextTerms;
+  readonly coldCallLaws?: {
+    readonly fresh?: JobSize | undefined;
+    readonly clear?: JobSize | undefined;
+    readonly fork?: JobSize | undefined;
+  } | undefined;
+  readonly parents?: ParentTerms | undefined;
+  readonly runner?: Readonly<Record<string, number>> | undefined;
+  readonly classes?: Readonly<Record<string, ClassTerms>> | undefined;
+  readonly speed: SpeedTerms;
+  readonly wip: number;
+  readonly limits: LimitTerms;
+  readonly headless?: HeadlessTerms | undefined;
+  readonly coordination?: CoordinationTerms | undefined;
+  readonly newShare?: number | undefined;
+  readonly runs: number;
+  readonly seed: number;
+}
+
+### build/topology/index.d.ts#TopologyItem
+interface TopologyItem {
+  readonly id: string;
+  readonly size: string;
+  readonly repository?: string | undefined;
+  readonly initiative?: string | undefined;
+  readonly deps?: readonly string[] | undefined;
+}
+
+### build/topology/index.d.ts#TopologyPoint
+interface TopologyPoint {
+  readonly sessionKey: (typeof TOPOLOGY_AXES.sessionKey)[number];
+  readonly sessionsPerKey: (typeof TOPOLOGY_AXES.sessionsPerKey)[number];
+  readonly sessionLife: (typeof TOPOLOGY_AXES.sessionLife)[number];
+  readonly contextPolicy: ContextPolicy;
+  readonly workerKind: WorkerKind;
+  readonly wipPerSession: 1 | 2 | 3;
+  readonly classes: (typeof TOPOLOGY_AXES.classes)[number];
+  readonly pick: (typeof TOPOLOGY_AXES.pick)[number];
+}
+
+### build/topology/index.d.ts#TopologyPreset
+interface TopologyPreset {
+  readonly id: string;
+  readonly name: string;
+  readonly point: TopologyPoint;
+}
+
+### build/topology/index.d.ts#TopologyRecord
+interface TopologyRecord {
+  readonly schema: typeof TOPOLOGY_SCHEMA;
+  readonly input: string;
+  readonly output: string;
+  readonly seed: number;
+  readonly seeds: readonly number[];
+}
+
+### build/topology/index.d.ts#TopologyRecordCheck
+interface TopologyRecordCheck {
+  readonly same: boolean;
+  readonly problems: readonly string[];
+}
+
+### build/topology/index.d.ts#TopologyRow
+interface TopologyRow {
+  readonly policy: string;
+  readonly point: TopologyPoint;
+  readonly cost: Readonly<Record<string, UnitCost>>;
+  readonly workers: {
+    readonly count: number;
+    readonly first: LimitName;
+    readonly limits: Readonly<Record<LimitName, number | null>>;
+  };
+  readonly finishHours: TopologyBand | null;
+  readonly sessions: number;
+  readonly memory: number | null;
+  readonly starts: number | null;
+  readonly fits: boolean | null;
+  readonly coordination: {
+    readonly mergeUps: number;
+    readonly ciDollars: number;
+  } | null;
+}
+
+### build/topology/index.d.ts#TopologySimulation
+interface TopologySimulation {
+  readonly rows: readonly TopologyRow[];
+  readonly record: TopologyRecord;
+}
+
+### build/topology/index.d.ts#UnitCost
+interface UnitCost {
+  readonly total: TopologyBand;
+  readonly parts: CostParts;
+}
+
+### build/topology/index.d.ts#WorkerKind
+type WorkerKind = (typeof TOPOLOGY_AXES.workerKind)[number];
+
+### build/topology/index.d.ts#WorkerLimits
+interface WorkerLimits {
+  readonly demand: number;
+  readonly pool: number | null;
+  readonly ci: number | null;
+  readonly starts: number | null;
+  readonly memory: number | null;
+  readonly workers: number;
+  readonly first: LimitName;
+}
+
+### build/topology/index.d.ts#WorkerTerms
+interface WorkerTerms extends GrowthTerms {
+  readonly start: number;
+  readonly cached: number;
+}
+
+### build/topology/index.d.ts#addCosts
+export declare function addCosts(a: CostParts, b: CostParts): CostParts;
+
+### build/topology/index.d.ts#checkTopologyRecord
+export declare function checkTopologyRecord(input: TopologyInput, record: TopologyRecord): TopologyRecordCheck;
+
+### build/topology/index.d.ts#ciSpend
+export declare function ciSpend(workers: number, budget: CiBudget): number;
+
+### build/topology/index.d.ts#ciWorkers
+export declare function ciWorkers(budget: CiBudget): number;
+
+### build/topology/index.d.ts#clearCost
+export declare function clearCost(calls: number, terms: ContextTerms, weights: TokenWeights): CostParts;
+
+### build/topology/index.d.ts#compactionCycle
+export declare function compactionCycle(growth: Pick<GrowthTerms, "growth" | "output">, cap: ContextCap, weights: TokenWeights): CompactionCycle;
+
+### build/topology/index.d.ts#contextChoice
+export declare function contextChoice(calls: number, terms: ContextTerms, weights: TokenWeights, options?: ContextChoiceOptions): ContextChoice;
+
+### build/topology/index.d.ts#continueCost
+export declare function continueCost(calls: number, terms: ContextTerms, weights: TokenWeights): CostParts;
+
+### build/topology/index.d.ts#continueFromCost
+export declare function continueFromCost(calls: number, context: number, terms: ContextTerms, weights: TokenWeights): CostParts;
+
+### build/topology/index.d.ts#costParts
+export declare function costParts(parts: Partial<Omit<CostParts, "total">>): CostParts;
+
+### build/topology/index.d.ts#countPairMergeUps
+export declare function countPairMergeUps(sessions: number, law: MergeLaw, load: PrLoad, hours: number): number;
+
+### build/topology/index.d.ts#episodeCalls
+export declare function episodeCalls(calls: number, start: EpisodeStart, growth: GrowthTerms, cap: ContextCap, weights: TokenWeights): number[];
+
+### build/topology/index.d.ts#episodeCost
+export declare function episodeCost(calls: number, start: EpisodeStart, growth: GrowthTerms, cap: ContextCap, weights: TokenWeights): EpisodeCost;
+
+### build/topology/index.d.ts#forkCost
+export declare function forkCost(calls: number, terms: ContextTerms, weights: TokenWeights): CostParts;
+
+### build/topology/index.d.ts#freshClosedForm
+export declare function freshClosedForm(terms: ContextTerms, weights: TokenWeights): FreshClosedForm;
+
+### build/topology/index.d.ts#freshCost
+export declare function freshCost(calls: number, terms: ContextTerms, weights: TokenWeights): CostParts;
+
+### build/topology/index.d.ts#freshDelta
+export declare function freshDelta(calls: number, form: FreshClosedForm): number;
+
+### build/topology/index.d.ts#keepWarmCall
+export declare function keepWarmCall(parent: number, output: number, weights: TokenWeights): number;
+
+### build/topology/index.d.ts#memoryWorkers
+export declare function memoryWorkers(memory: MemoryTerms, nonWorkers: number): number;
+
+### build/topology/index.d.ts#mergeUps
+export declare function mergeUps(sharing: number, law: MergeLaw): number;
+
+### build/topology/index.d.ts#pairCost
+export declare function pairCost(law: MergeLaw, load: PrLoad, cost: MergeUpCost): MergeUpCost;
+
+### build/topology/index.d.ts#pairMergeUpsPerHour
+export declare function pairMergeUpsPerHour(sessions: number, law: MergeLaw, load: PrLoad): number;
+
+### build/topology/index.d.ts#poolWorkers
+export declare function poolWorkers(pool: PoolTerms): number;
+
+### build/topology/index.d.ts#prCiDollars
+export declare function prCiDollars(mergeUpCount: number, runs: CiRunTerms): number;
+
+### build/topology/index.d.ts#resumeCost
+export declare function resumeCost(calls: number, context: number, terms: ContextTerms, weights: TokenWeights): CostParts;
+
+### build/topology/index.d.ts#scaleCost
+export declare function scaleCost(cost: CostParts, factor: number): CostParts;
+
+### build/topology/index.d.ts#sessionConcurrency
+export declare function sessionConcurrency(load: PrLoad): number;
+
+### build/topology/index.d.ts#simulateTopologies
+export declare function simulateTopologies(input: TopologyInput): TopologySimulation;
+
+### build/topology/index.d.ts#startsWorkers
+export declare function startsWorkers(starts: StartTerms, nonWorkers: number): number;
+
+### build/topology/index.d.ts#topologyConfig
+export declare function topologyConfig(value: TopologyPoint): StrategyConfig;
+
+### build/topology/index.d.ts#topologyInputProblems
+export declare function topologyInputProblems(input: TopologyInput): string[];
+
+### build/topology/index.d.ts#topologyOf
+export declare function topologyOf(config: StrategyConfig): TopologyPoint;
+
+### build/topology/index.d.ts#topologyPreset
+export declare function topologyPreset(id: string): TopologyPreset | undefined;
+
+### build/topology/index.d.ts#topologyProblems
+export declare function topologyProblems(value: unknown): string[];
+
+### build/topology/index.d.ts#workerLimits
+export declare function workerLimits(wip: number, wipPerSession: number, limits: LimitTerms): WorkerLimits;

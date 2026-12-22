@@ -35,6 +35,7 @@
     "./lease-tree": "./src/lease-tree.ts",
     "./state-at": "./src/state-at.ts",
     "./context": "./src/context/index.ts",
+    "./topology": "./src/topology/index.ts",
     "./package.json": "./package.json"
   },
   "files": [
@@ -73,6 +74,10 @@
       "./context": {
         "types": "./build/context/index.d.ts",
         "default": "./build/context/index.js"
+      },
+      "./topology": {
+        "types": "./build/topology/index.d.ts",
+        "default": "./build/topology/index.js"
       },
       "./package.json": "./package.json"
     }

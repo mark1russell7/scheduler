@@ -23,6 +23,8 @@ The package is not on npm at this time. In this repository, use it with `workspa
 | `scheduler.contextPlan` | `calls`, `weights`, `live`, `cacheLifeMinutes`, and an optional `session`, `clear`, `fresh`, `fork` and `compaction` | The cost of each context policy for one job and the policy with the lowest cost: the value of `contextPlan` of the entry `/context`. |
 | `scheduler.affinity` | `candidates`, `session`, `weights`, `spread` and an optional `window` | The candidates in the order of the affinity term, with the gain of each: the value of `affinityOrder`. |
 | `scheduler.parents` | `jobs`, `weights`, `spread`, `fileTokens`, and an optional `tokens`, `minShared` and `budget` | The groups of jobs that share files, with the context, the gain and the decision of a parent: the value of `parentPlans`. |
+| `scheduler.topology` | The input of `simulateTopologies`: the items, the laws of the calls, the topologies, the units, the context terms, the speed, the limits, the runs and the seed | For each topology, the cost in each unit with bands, the workers, the finish, the peaks and the CI money, and a record with the canonical hashes: the value of `simulateTopologies`. |
+| `scheduler.contextChoice` | `calls`, `context`, `weights` and the optional `options` of `contextChoice` | The cost of each context policy for one item and the choice of the rule: the value of `contextChoice`. |
 
 Each time is in milliseconds and comes from the input, because the engine has no clock.
 
@@ -66,7 +68,7 @@ The metrics have three attributes: `scheduler.procedure`, `scheduler.policy` and
 
 The policy id in `scheduler.policy` is the kind of the policy, for example `fifo`. A kind that the package does not know has the id `_OTHER`, so the metrics keep a low cardinality. A call with no policy has no policy id. The span and the log record of `scheduler.table` have the list of the ids of its policies, and its metric points have no policy id.
 
-The span and the log record of `scheduler.scenarioPolicy` have the count of the problems of the block in `scheduler.problems`, and no policy id. The counts of a pick record and a plan are numbers only. The signals of a failed call have the message of the engine, and that message can name a job or a queue.
+The span and the log record of `scheduler.scenarioPolicy` have the count of the problems of the block in `scheduler.problems`, and no policy id. The span and the log record of `scheduler.topology` have the counts of the items, the topologies, the runs and the rows. Those of `scheduler.contextChoice` have the calls of the item and the count of the policies. The counts of a pick record and a plan are numbers only. The signals of a failed call have the message of the engine, and that message can name a job or a queue.
 
 The procedures of the context plan have no policy id. The span and the log record of `scheduler.contextPlan` have the calls and the count of the policies. They also have the index of the choice in `CONTEXT_POLICIES` and the margin. Those of `scheduler.affinity` have the count of the candidates and of the moved candidates. Those of `scheduler.parents` have the count of the jobs, of the groups and of the groups with a parent.
 

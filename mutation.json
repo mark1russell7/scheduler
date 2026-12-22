@@ -62,7 +62,8 @@
         "src/*/**/*.ts",
         "!src/**/*.test.ts",
         "!src/simulate/**",
-        "!src/context/**"
+        "!src/context/**",
+        "!src/topology/**"
       ],
       "stryker": {
         "inPlace": true,
@@ -93,6 +94,20 @@
         "src/context/**/*.ts",
         "!src/**/*.test.ts",
         "!src/context/index.ts"
+      ],
+      "stryker": {
+        "inPlace": true,
+        "vitest": {
+          "related": false
+        }
+      }
+    },
+    "topology": {
+      "dir": "packages/scheduler",
+      "mutate": [
+        "src/topology/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/topology/index.ts"
       ],
       "stryker": {
         "inPlace": true,

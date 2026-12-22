@@ -8,6 +8,7 @@
 
 type AffinityInput: build/index.d.ts#AffinityInput
 type CompareInput: build/index.d.ts#CompareInput
+type ContextChoiceInput: build/index.d.ts#ContextChoiceInput
 type ExplainInput: build/index.d.ts#ExplainInput
 OTHER_POLICY: build/index.d.ts#OTHER_POLICY
 POLICY_ATTRIBUTE: build/index.d.ts#POLICY_ATTRIBUTE
@@ -31,6 +32,7 @@ policyId: build/index.d.ts#policyId
 registerSchedulerProcedures: build/module.d.ts#registerSchedulerProcedures
 schedulerAffinity: build/index.d.ts#schedulerAffinity
 schedulerCompare: build/index.d.ts#schedulerCompare
+schedulerContextChoice: build/index.d.ts#schedulerContextChoice
 schedulerContextPlan: build/index.d.ts#schedulerContextPlan
 schedulerExplain: build/index.d.ts#schedulerExplain
 schedulerForward: build/index.d.ts#schedulerForward
@@ -44,6 +46,7 @@ schedulerScenarioPolicy: build/index.d.ts#schedulerScenarioPolicy
 schedulerState: build/index.d.ts#schedulerState
 schedulerTable: build/index.d.ts#schedulerTable
 schedulerTick: build/index.d.ts#schedulerTick
+schedulerTopology: build/index.d.ts#schedulerTopology
 
 ## ./module (build/module.d.ts): names
 
@@ -68,6 +71,14 @@ interface AffinityInput extends AffinityOptions {
 interface CompareInput {
   readonly base: ComparedPlan;
   readonly other: ComparedPlan;
+}
+
+### build/index.d.ts#ContextChoiceInput
+interface ContextChoiceInput {
+  readonly calls: number;
+  readonly context: ContextTerms;
+  readonly weights: TokenWeights;
+  readonly options?: ContextChoiceOptions | undefined;
 }
 
 ### build/index.d.ts#ExplainInput
@@ -160,6 +171,9 @@ export declare const schedulerAffinity: AnyProcedure;
 ### build/index.d.ts#schedulerCompare
 export declare const schedulerCompare: AnyProcedure;
 
+### build/index.d.ts#schedulerContextChoice
+export declare const schedulerContextChoice: AnyProcedure;
+
 ### build/index.d.ts#schedulerContextPlan
 export declare const schedulerContextPlan: AnyProcedure;
 
@@ -195,6 +209,9 @@ export declare const schedulerTable: AnyProcedure;
 
 ### build/index.d.ts#schedulerTick
 export declare const schedulerTick: AnyProcedure;
+
+### build/index.d.ts#schedulerTopology
+export declare const schedulerTopology: AnyProcedure;
 
 ### build/module.d.ts#registerSchedulerProcedures
 export declare const registerSchedulerProcedures: PackageDefinition["register"];

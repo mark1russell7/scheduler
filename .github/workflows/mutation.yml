@@ -32,7 +32,7 @@ defaults:
     shell: bash
 
 env:
-  STATED_JOBS: 9
+  STATED_JOBS: 10
   STATED_JOB_MINUTES: 150
   STATED_REASON: one runner for each group of the engine and one for the procedures
 

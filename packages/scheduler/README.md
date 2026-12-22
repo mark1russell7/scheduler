@@ -614,6 +614,68 @@ In the run without the job, the job still takes its work time first. But it give
 `compareSimulations(input, policies)` runs each policy on the same seeds. Each row has the paired difference of its volume from the first policy. `withPriorities(input, scores)` gives the rank of a score as priorities for the policy `strict-priority`. `costOfDelayScores(input)` gives the value for each day over the median work time, and `worthScores(input, result)` gives the worth over the median work time.
 
 `replaySimulation(record, input)` does the input of a stored record again. It gives `same: true` when the input has the hash of the record and the new record is the same. This holds also after a pass through JSON text. Otherwise `problems` names the fields that differ. An input with another hash does no run.
+## The topology policy space
+
+The entry `@mark1russell7/scheduler/topology` holds the ways to put work items into model sessions, and a cost model for each way.
+
+- `TOPOLOGY_SPACE` is a strategy space with eight axes, and each axis has a closed set of values. The axes are the session key, the sessions for each key and the session life. The context policy, the worker kind, the work in progress, the classes and the pick are axes too.
+- The context policy is `continue`, `clear`, `fork`, `resume` or `fresh`. The worker kind is `none`, `subagent` or `headless`.
+- The constraints of the space hold the rules between the axes. For example, `fresh` and `fork` need a worker, and `clear` needs one item in progress.
+- The presets `T1` to `T9` are the named configs of the space. `topologyProblems(point)` gives the problems of a point, and `topologyOf(config)` turns a config of a search back into a point.
+
+The check of the weights and the cost of one call come from the entry `/context`. The episode of this entry gives the parts of the cost in closed form, and its total is the total of `/context`.
+
+The weights of the tokens are an input, and the engine holds no weight as a constant. Thus one model gives the cost in price units and in meter tokens:
+
+- `episodeCost(calls, start, growth, cap, weights)` gives the cost of the calls of one episode. The context grows at each call. At the cap, the session compacts. Then each call has the mean cost of the compaction cycle. The parts of the cost are the reads, the writes, the start, the compaction and the output.
+- `continueCost`, `clearCost`, `freshCost`, `forkCost` and `resumeCost` give the cost of one item for each context policy. The cold-call ratios scale the calls of a fresh worker, a clear and a fork.
+- `contextChoice(calls, context, weights)` gives the cost of each policy and the choice of the rule. The rule keeps continue when the live session is the cheapest. Else it takes the cheapest of the other policies. After a wait longer than the cache life, a resume takes the place of continue.
+- `freshClosedForm(context, weights)` gives the closed form of a fresh worker against continue, before its first compaction. The form has the excess of the first call, the difference of the second call, the curvature and the roots.
+- `pairMergeUpsPerHour`, `countPairMergeUps` and `prCiDollars` give the merge-ups between sessions on one repository and the CI dollars of a pull request.
+- `workerLimits(wip, wipPerSession, limits)` gives the workers of each limit and the minimum. The limits are the demand, the plan pool, the CI money of a day, the process starts and the memory.
+
+```ts
+import { contextChoice, simulateTopologies, type ContextTerms } from "@mark1russell7/scheduler/topology";
+
+const price = { read: 0.05, write: 1.25, output: 5 };
+const meter = { read: 1, write: 1, output: 1 };
+const context: ContextTerms = {
+  cap: { cap: 217_000, post: 105_000 },
+  live: { growth: 1_388, output: 618 },
+  worker: { start: 60_000, cached: 0.34, growth: 2_125, output: 793 },
+  clear: { fixed: 55_000, item: 5_000 },
+  fork: { parent: 60_000, item: 5_000 },
+};
+
+contextChoice(30, context, price); // { live: "continue", costs: { continue: 431013, clear: 267191.4, fresh: 376638.75, fork: 342618.75 }, choice: "clear" }
+
+const result = simulateTopologies({
+  items: [
+    { id: "a", size: "S", repository: "web" },
+    { id: "b", size: "M", repository: "web", deps: ["a"] },
+    { id: "c", size: "M", repository: "api" },
+  ],
+  calls: { S: 30, M: 67 },
+  policies: ["T3", "T4", "T7"],
+  units: { price, meter },
+  context,
+  speed: { pace: 1, startHours: 0.1 },
+  wip: 3,
+  limits: { nonWorkers: 0 },
+  runs: 1,
+  seed: 1,
+});
+result.rows.map((row) => [row.policy, Math.round(row.cost["price"]?.total.p50 ?? 0), row.finishHours?.p50]);
+// [["T3", 2356204, 3], ["T4", 2211426, 2.2], ["T7", 1621997, 2]]
+```
+
+`simulateTopologies(input)` runs each topology on the same items and the same draws:
+
+- Each item has a size class. The calls of a size class are a number or a law of `@mark1russell7/rigor-generators`. The cold-call ratios and the pace of a worker can be laws too.
+- A topology with worker classes multiplies the cost of each item by `m_c + e_c·m_next`. A headless worker adds the cost of its runner. A topology with subagents or forks adds the cost of its parents over the finish.
+- The workers are the minimum of the limits. The finish of the set is the longest of three times. These are the work of the pool, the longest chain of dependencies and the work of the busiest key.
+- Each row has the cost in each unit with p10, p50 and p90 bands, and the mean of each part. It also has the workers, the finish, the peak sessions, the memory, the starts and the CI money.
+- The record holds the canonical hash (RFC 8785, SHA-256) of the input and of the rows. `checkTopologyRecord(input, record)` runs the input again and compares the hashes.
 
 ## The grants of a lease tree
 

@@ -32,6 +32,7 @@ import { coreOf, tickOrder } from "../test/support.ts";
 import { multiqueueOrder } from "./multiqueue/index.ts";
 import { simulate, type SimulationInput } from "./simulate/index.ts";
 import { drawOf, footOf, type TreeFacts } from "./lease-tree.ts";
+import { contextChoice, simulateTopologies, type ContextTerms } from "./topology/index.ts";
 
 // These tests hold the examples of the README. Change the README and this file together.
 describe("the examples of the README", () => {
@@ -235,6 +236,43 @@ describe("the examples of the README", () => {
     expect(footOf("worker", facts)).toBe(1900);
     const draw = drawOf(1500, [{ id: "worker", unused: 600 }, { id: "driver", unused: 1500 }], 0);
     expect(draw.chain).toEqual([{ id: "worker", amount: 600 }, { id: "driver", amount: 900 }]);
+  });
+  it("gives the context choice and the rows of the topology example", () => {
+    const price = { read: 0.05, write: 1.25, output: 5 };
+    const meter = { read: 1, write: 1, output: 1 };
+    const context: ContextTerms = {
+      cap: { cap: 217_000, post: 105_000 },
+      live: { growth: 1_388, output: 618 },
+      worker: { start: 60_000, cached: 0.34, growth: 2_125, output: 793 },
+      clear: { fixed: 55_000, item: 5_000 },
+      fork: { parent: 60_000, item: 5_000 },
+    };
+    const choice = contextChoice(30, context, price);
+    expect(choice.live).toBe("continue");
+    expect(choice.choice).toBe("clear");
+    expect(choice.costs.continue).toBeCloseTo(431013, 6);
+    expect(choice.costs.clear).toBeCloseTo(267191.4, 6);
+    expect(choice.costs.fresh).toBeCloseTo(376638.75, 6);
+    expect(choice.costs.fork).toBeCloseTo(342618.75, 6);
+    const result = simulateTopologies({
+      items: [
+        { id: "a", size: "S", repository: "web" },
+        { id: "b", size: "M", repository: "web", deps: ["a"] },
+        { id: "c", size: "M", repository: "api" },
+      ],
+      calls: { S: 30, M: 67 },
+      policies: ["T3", "T4", "T7"],
+      units: { price, meter },
+      context,
+      speed: { pace: 1, startHours: 0.1 },
+      wip: 3,
+      limits: { nonWorkers: 0 },
+      runs: 1,
+      seed: 1,
+    });
+    const rows = result.rows.map((row) => [row.policy, Math.round(row.cost["price"]?.total.p50 ?? 0), row.finishHours?.p50]);
+    expect(rows.map(([policy, cost]) => [policy, cost])).toEqual([["T3", 2356204], ["T4", 2211426], ["T7", 1621997]]);
+    expect(rows.map(([, , finish]) => finish)).toEqual([3, expect.closeTo(2.2, 9), 2]);
   });
 });
 
