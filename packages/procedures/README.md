@@ -18,6 +18,7 @@ The package is not on npm at this time. In this repository, use it with `workspa
 | `scheduler.plan` | The input of `scheduler.forward`, with an optional `horizonMs` | The plan of the next hour as pick records: the value of `planPicks`. |
 | `scheduler.compare` | `base`, `other`: two plans, or rows with the job, the rank, the worker and the times | The change of each job between the two plans: the value of `comparePlans`. |
 | `scheduler.state` | `plan`: a plan, `at`: a time | The place of each job of the plan at the time, and the count of each place: the value of `stateAt`. |
+| `scheduler.place` | `job`: its home, needs and an optional zone, `machines`: the room and the times of each machine | The machine of the job, the rule that chose it and the state of each machine: the value of `placeJob`. |
 | `scheduler.table` | The input of `scheduler.forward`, with a list `policies` in place of `policy` | For each policy, the started jobs, the waits and the use of each resource: the value of `policyTable`. |
 | `scheduler.scenarioPolicy` | `policy`: the policy block of a scenario | The policy with each param, the id and the problems of the block: the value of `parseScenarioPolicy`. A bad block is not an error: the call gives its problems. |
 | `scheduler.contextPlan` | `calls`, `weights`, `live`, `cacheLifeMinutes`, and an optional `session`, `clear`, `fresh`, `fork` and `compaction` | The cost of each context policy for one job and the policy with the lowest cost: the value of `contextPlan` of the entry `/context`. |
@@ -73,6 +74,8 @@ The metrics have three attributes: `scheduler.procedure`, `scheduler.policy` and
 The policy id in `scheduler.policy` is the kind of the policy, for example `fifo`. A kind that the package does not know has the id `_OTHER`, so the metrics keep a low cardinality. A call with no policy has no policy id. The span and the log record of `scheduler.table` have the list of the ids of its policies, and its metric points have no policy id.
 
 The span and the log record of `scheduler.scenarioPolicy` have the count of the problems of the block in `scheduler.problems`, and no policy id. The span and the log record of `scheduler.topology` have the counts of the items, the topologies, the runs and the rows. Those of `scheduler.contextChoice` have the calls of the item and the count of the policies. The counts of a pick record and a plan are numbers only. The signals of a failed call have the message of the engine, and that message can name a job or a queue.
+
+The span and the log record of `scheduler.place` have three counts: the machines, those with the room and those that cannot take the job. `scheduler.jobs.moved` is 1 when the job leaves its home, and `scheduler.jobs.unplaced` is 1 when it has no machine. No signal of a good call holds the id of a machine.
 
 The procedures of the context plan have no policy id. The span and the log record of `scheduler.contextPlan` have the calls and the count of the policies. They also have the index of the choice in `CONTEXT_POLICIES` and the margin. Those of `scheduler.affinity` have the count of the candidates and of the moved candidates. Those of `scheduler.parents` have the count of the jobs, of the groups and of the groups with a parent.
 

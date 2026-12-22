@@ -1,7 +1,7 @@
 /**
  * The procedures of the scheduler engine: `scheduler.tick`, `scheduler.replay`, `scheduler.explain`, `scheduler.forward`,
- * `scheduler.picks`, `scheduler.plan`, `scheduler.compare`, `scheduler.state`, `scheduler.table`, `scheduler.scenarioPolicy`,
- * `scheduler.topology` and `scheduler.contextChoice`.
+ * `scheduler.picks`, `scheduler.plan`, `scheduler.compare`, `scheduler.state`, `scheduler.place`, `scheduler.table`,
+ * `scheduler.scenarioPolicy`, `scheduler.topology` and `scheduler.contextChoice`.
  * The procedures of the context plan are in `context.ts`, and `scheduler.pace` is in `pace.ts`.
  * `scheduler.levelCheck` and `scheduler.levelReorg` are in `levels.ts`, and `scheduler.scenarioRun` is in `scenario-run.ts`.
  * The list `schedulerProcedures` holds each of them.
@@ -14,6 +14,7 @@ import {
   explain,
   forwardRun,
   parseScenarioPolicy,
+  placeJob,
   planPicks,
   policyTable,
   recordTick,
@@ -24,6 +25,8 @@ import {
   type ForwardInput,
   type ForwardRun,
   type ParsedScenarioPolicy,
+  type Placement,
+  type PlacementInput,
   type Plan,
   type PlanComparison,
   type PlanInput,
@@ -45,6 +48,8 @@ import {
   forwardInputSchema,
   forwardOutputSchema,
   picksOutputSchema,
+  placeInputSchema,
+  placeOutputSchema,
   planInputSchema,
   planSchema,
   replayInputSchema,
@@ -251,6 +256,30 @@ export const schedulerState: AnyProcedure = createProcedure()
   )
   .build();
 
+/** The procedure `scheduler.place`: the machine of a job in a pool of machines. */
+export const schedulerPlace: AnyProcedure = createProcedure()
+  .path(["scheduler", "place"])
+  .input(placeInputSchema)
+  .output(placeOutputSchema)
+  .meta({ description: "Give the machine of a pool where a job is ready first, with the time to copy its files, and the state of each machine", output: "json", effects: PURE_EFFECTS })
+  .handler(
+    async (input: PlacementInput): Promise<Placement> =>
+      observed(
+        {
+          path: ["scheduler", "place"],
+          input: { "scheduler.machines": input.machines.length },
+          output: ({ machine, options }: Placement) => ({
+            "scheduler.machines.room": options.filter(({ fit }) => fit === "room").length,
+            "scheduler.machines.refused": options.filter(({ fit }) => fit === "zone" || fit === "small").length,
+            "scheduler.jobs.moved": machine === null || machine === input.job.home ? 0 : 1,
+            "scheduler.jobs.unplaced": machine === null ? 1 : 0,
+          }),
+        },
+        () => placeJob(input),
+      ),
+  )
+  .build();
+
 /** This function gives the count of the jobs that start in all rows of a table. */
 function startedCount(rows: readonly PolicyRow[]): number {
   return rows.reduce((sum, row) => sum + row.started, 0);
@@ -359,6 +388,7 @@ export const schedulerProcedures: readonly AnyProcedure[] = [
   schedulerPlan,
   schedulerCompare,
   schedulerState,
+  schedulerPlace,
   schedulerTable,
   schedulerScenarioPolicy,
   ...contextProcedures,

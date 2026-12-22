@@ -76,6 +76,14 @@ type PickRecord: build/index.d.ts#PickRecord
 type PickRule: build/index.d.ts#PickRule
 type PickTier: build/kernel.chunk.d.ts#PickTier
 type PlacedJob: build/state-at.d.ts#PlacedJob
+type Placement: build/index.d.ts#Placement
+type PlacementAmounts: build/index.d.ts#PlacementAmounts
+type PlacementCause: build/index.d.ts#PlacementCause
+type PlacementFit: build/index.d.ts#PlacementFit
+type PlacementInput: build/index.d.ts#PlacementInput
+type PlacementJob: build/index.d.ts#PlacementJob
+type PlacementMachine: build/index.d.ts#PlacementMachine
+type PlacementOption: build/index.d.ts#PlacementOption
 type Plan: build/index.d.ts#Plan
 type PlanChange: build/index.d.ts#PlanChange
 type PlanChangeKind: build/index.d.ts#PlanChangeKind
@@ -148,6 +156,7 @@ paceProblems: build/index.d.ts#paceProblems
 parseScenarioPolicy: build/index.d.ts#parseScenarioPolicy
 pickDifference: build/index.d.ts#pickDifference
 placeAt: build/state-at.d.ts#placeAt
+placeJob: build/index.d.ts#placeJob
 planPicks: build/index.d.ts#planPicks
 policyConfig: build/policy.chunk.d.ts#policyConfig
 policyOf: build/policy.chunk.d.ts#policyOf
@@ -998,6 +1007,53 @@ interface PickRule {
   readonly choices: number;
 }
 
+### build/index.d.ts#Placement
+interface Placement {
+  readonly machine: string | null;
+  readonly cause: PlacementCause;
+  readonly readyMs: number | null;
+  readonly options: readonly PlacementOption[];
+}
+
+### build/index.d.ts#PlacementAmounts
+type PlacementAmounts = Readonly<Record<string, number>>;
+
+### build/index.d.ts#PlacementCause
+type PlacementCause = "home-room" | "home-wait" | "earlier" | "none";
+
+### build/index.d.ts#PlacementFit
+type PlacementFit = "room" | "wait" | "unknown" | "zone" | "small";
+
+### build/index.d.ts#PlacementInput
+interface PlacementInput {
+  readonly job: PlacementJob;
+  readonly machines: readonly PlacementMachine[];
+}
+
+### build/index.d.ts#PlacementJob
+interface PlacementJob {
+  readonly home: string;
+  readonly needs: PlacementAmounts;
+  readonly zone?: string | undefined;
+}
+
+### build/index.d.ts#PlacementMachine
+interface PlacementMachine {
+  readonly id: string;
+  readonly zone?: string | undefined;
+  readonly capacity: PlacementAmounts;
+  readonly free: PlacementAmounts;
+  readonly roomMs: number | null;
+  readonly copyMs: number;
+}
+
+### build/index.d.ts#PlacementOption
+interface PlacementOption {
+  readonly machine: string;
+  readonly fit: PlacementFit;
+  readonly readyMs: number | null;
+}
+
 ### build/index.d.ts#Plan
 interface Plan {
   readonly start: number;
@@ -1243,6 +1299,9 @@ export declare function parseScenarioPolicy(value: unknown): ParsedScenarioPolic
 
 ### build/index.d.ts#pickDifference
 export declare function pickDifference(expected: readonly JobPick[], actual: readonly JobPick[]): PickDifference | null;
+
+### build/index.d.ts#placeJob
+export declare function placeJob(input: PlacementInput): Placement;
 
 ### build/index.d.ts#planPicks
 export declare function planPicks(input: PlanInput, registry?: PolicyRegistry): Plan;

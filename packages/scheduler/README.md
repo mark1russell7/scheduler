@@ -24,6 +24,7 @@ The package is not on npm at this time. In this repository, use it with `workspa
 - **The replay table.** `policyTable(input, policies)` gives the waits and the use of each resource for each policy on one input.
 - **The records of the picks.** `recordTick` gives the rule of each pick and the jobs that it passed. `planPicks` gives the plan of the next hour as pick records.
 - **The state of a plan at a time.** `stateAt(plan, at)` gives the place of each job: in the backlog, in its queue, on its worker or done.
+- **The machine of a job.** `placeJob(input)` gives the machine of a pool where a job starts first. The copy of its files counts.
 - **The multiqueue policy.** It is the first policy: each queue gets its share of the workers.
 - **The single-queue policies.** First in first out, strict priority with aging, the shortest job first, the shortest remaining time and the earliest deadline first.
 - **The share policies.** Fair share with decayed usage, stride, lottery and dominant resource fairness. Each one reads the tree of queues and the shares.
@@ -302,6 +303,35 @@ const day = planPicks({ ...input, horizonMs: 24 * 3_600_000 });
 - A time before the start is fine: each job is in the backlog until its `since`. Only a time that is not a finite number is refused.
 - `placeAt(times, at)` gives the place of one job.
 - The entry `@mark1russell7/scheduler/state-at` has only these functions, and it imports no module. Thus a page in a browser loads it alone.
+
+## The machine of a job
+
+A pool can have more than one machine, and the files of a job are on one of them: its home. `placeJob(input)` gives the machine of the job:
+
+1. The home wins when it has the room.
+2. If not, another machine wins when the job is ready there strictly before it is ready at home. The time to copy the files counts.
+3. If no other machine is earlier, the job waits at home.
+
+```ts
+import { placeJob } from "@mark1russell7/scheduler";
+
+const placement = placeJob({
+  job: { home: "one", needs: { memory: 4 } },
+  machines: [
+    { id: "one", capacity: { memory: 8 }, free: { memory: 1 }, roomMs: 60_000, copyMs: 0 },
+    { id: "two", capacity: { memory: 8 }, free: { memory: 6 }, roomMs: 0, copyMs: 5_000 },
+  ],
+});
+placement.machine; // "two"
+placement.cause; // "earlier"
+placement.readyMs; // 5000
+```
+
+- A job with a `zone` goes only to a machine of that zone. Thus its files do not leave the zone.
+- `options` gives the state of each machine: `room`, `wait`, `unknown`, `zone` or `small`.
+- A machine with `roomMs: null` has no known time. Such a machine wins only when it is the home and no other machine has a known time.
+- The answer takes no room. A host takes the room on the machine, and it asks again when the machine refuses.
+- The function reads no clock and no machine. The expected times come from the host, for example from a forward run of each machine.
 
 ## Events and the replay
 

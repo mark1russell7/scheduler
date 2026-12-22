@@ -31,6 +31,7 @@
           "src/level-policy.ts",
           "src/model.ts",
           "src/pace.ts",
+          "src/placement.ts",
           "src/policies.ts",
           "src/policy.ts",
           "src/rank.ts",
