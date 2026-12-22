@@ -50,6 +50,14 @@ describe("simulate on fixed sizes", () => {
     expect(got["b"]).toBeCloseTo(6);
   });
 
+  it("gives the start of each job in the run record, also of a job that ships after the horizon", () => {
+    const review = { delay: { median: 2, spread: 0 }, fixChance: 0, fixDelay: { median: 1, spread: 0 } };
+    const run = simulate({ ...input([{ id: "a", size: 1 }, { id: "b", size: 1, deps: ["a"] }, { id: "c", size: 1 }, { id: "d", size: 9 }, { id: "e", size: 1 }], { review }), keepRuns: true }).runs?.[0];
+    // One worker takes a, c and d. The dependency on a holds b until day 3, and d holds the worker until the horizon.
+    expect(run?.starts).toEqual({ a: 0, b: null, c: 1, d: 2, e: null });
+    expect(run?.ships["d"]).toBeNull();
+  });
+
   it("adds a fix round with the chance 1 up to the most rounds", () => {
     const review = { delay: { median: 1, spread: 0 }, fixChance: 1, fixDelay: { median: 0.5, spread: 0 }, maxRounds: 2 };
     expect(ships(input([{ id: "a", size: 1 }], { review }))["a"]).toBeCloseTo(3);

@@ -766,7 +766,7 @@ The result has these parts:
 - `critical`: the critical index of each job. It is the share of the runs in which the job is on the longest chain to the finish of its group.
 - `worth`: the worth of each job of `worthOf`. It is the area between the curve with the job first and the curve without it, over 30 days, as an interval.
 - `record`: the record of the run as plain JSON data. It has the content hash of the input, the policy and the seed of each run. It also has the bands of the curve, the volume and the worth of each job.
-- `runs`: with `keepRuns`, the ship times of each run.
+- `runs`: with `keepRuns`, the start and the ship time of each job in each run.
 
 In the run without the job, the job still takes its work time first. But it gives no value, it opens no dependent job and it starts no speedup. Thus the worth is the gain of the job, and its cost stays in its size. The job `b` of the example does not start without `a`, so the worth of `a` is the full volume.
 
