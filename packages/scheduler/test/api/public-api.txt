@@ -1052,19 +1052,19 @@ export declare function tick(state: SchedulerState, policy: PolicySpec, now: num
 export declare function viewMeasure(view: PolicyView, measure: DispatchMeasure): number;
 
 ### build/kernel.chunk.d.ts#OverdueRule
-interface OverdueRule {
+export interface OverdueRule {
   readonly afterMs: number;
   readonly maxPriority: number;
 }
 
 ### build/kernel.chunk.d.ts#QueueShare
-interface QueueShare {
+export interface QueueShare {
   readonly id: string;
   readonly share: number;
 }
 
 ### build/kernel.chunk.d.ts#ShareEntry
-interface ShareEntry {
+export interface ShareEntry {
   readonly queue: string;
   readonly priority: number;
   readonly affinity: string | null;
@@ -1072,7 +1072,7 @@ interface ShareEntry {
 }
 
 ### build/kernel.chunk.d.ts#ShareInput
-interface ShareInput<E extends ShareEntry> {
+export interface ShareInput<E extends ShareEntry> {
   readonly queues: readonly QueueShare[];
   readonly spill: string | null;
   readonly entries: readonly E[];
@@ -1085,7 +1085,7 @@ interface ShareInput<E extends ShareEntry> {
 }
 
 ### build/kernel.chunk.d.ts#SharePick
-interface SharePick<E> {
+export interface SharePick<E> {
   readonly entry: E;
   readonly target: number;
   readonly load: number;
@@ -1093,13 +1093,13 @@ interface SharePick<E> {
 }
 
 ### build/kernel.chunk.d.ts#shareOrder
-declare function shareOrder<E extends ShareEntry>(input: ShareInput<E>, limit?: number): SharePick<E>[];
+export declare function shareOrder<E extends ShareEntry>(input: ShareInput<E>, limit?: number): SharePick<E>[];
 
 ### build/kernel.chunk.d.ts#shareProblems
-declare function shareProblems(queues: readonly QueueShare[], spill: string | null): string[];
+export declare function shareProblems(queues: readonly QueueShare[], spill: string | null): string[];
 
 ### build/kernel.chunk.d.ts#shareTargets
-declare function shareTargets(queues: readonly QueueShare[], spill: string | null, running: Readonly<Record<string, number>>, hasWork: (id: string) => boolean, workers: number): Map<string, number>;
+export declare function shareTargets(queues: readonly QueueShare[], spill: string | null, running: Readonly<Record<string, number>>, hasWork: (id: string) => boolean, workers: number): Map<string, number>;
 
 ### build/lease-tree.d.ts#DeadlockStep
 export interface DeadlockStep {
@@ -1241,7 +1241,7 @@ export declare function multiqueueProblems(queues: readonly QueueShare[], spill:
 export declare function multiqueueTargets(queues: readonly QueueShare[], spill: string | null, claims: Readonly<Record<string, number>>, hasWork: (id: string) => boolean, workers: number): Map<string, number>;
 
 ### build/policy.chunk.d.ts#EndedJob
-interface EndedJob {
+export interface EndedJob {
   readonly id: string;
   readonly queue: string;
   readonly start: number;
@@ -1250,7 +1250,7 @@ interface EndedJob {
 }
 
 ### build/policy.chunk.d.ts#Job
-interface Job {
+export interface Job {
   readonly id: string;
   readonly queue: string;
   readonly size: JobSize;
@@ -1266,16 +1266,16 @@ interface Job {
 }
 
 ### build/policy.chunk.d.ts#JobSize
-type JobSize = number | DistributionSpec;
+export type JobSize = number | DistributionSpec;
 
 ### build/policy.chunk.d.ts#POLICY_SPACE
-declare const POLICY_SPACE = "scheduler-policy";
+export declare const POLICY_SPACE = "scheduler-policy";
 
 ### build/policy.chunk.d.ts#POLICY_STAGE
-declare const POLICY_STAGE = "policy";
+export declare const POLICY_STAGE = "policy";
 
 ### build/policy.chunk.d.ts#PickLevel
-interface PickLevel {
+export interface PickLevel {
   readonly queue: string;
   readonly target: number;
   readonly load: number;
@@ -1283,32 +1283,32 @@ interface PickLevel {
 }
 
 ### build/policy.chunk.d.ts#PolicyChoice
-interface PolicyChoice {
+export interface PolicyChoice {
   readonly job: string;
   readonly levels?: readonly PickLevel[] | undefined;
 }
 
 ### build/policy.chunk.d.ts#PolicyDefinition
-interface PolicyDefinition {
+export interface PolicyDefinition {
   readonly kind: string;
   readonly params: readonly SpaceParam[];
   readonly next: (view: PolicyView, params: PolicyParams) => PolicyChoice | null;
 }
 
 ### build/policy.chunk.d.ts#PolicyParams
-type PolicyParams = Readonly<Record<string, ParamValue>>;
+export type PolicyParams = Readonly<Record<string, ParamValue>>;
 
 ### build/policy.chunk.d.ts#PolicyRegistry
-type PolicyRegistry = ReadonlyMap<string, PolicyDefinition>;
+export type PolicyRegistry = ReadonlyMap<string, PolicyDefinition>;
 
 ### build/policy.chunk.d.ts#PolicySpec
-interface PolicySpec {
+export interface PolicySpec {
   readonly kind: string;
   readonly params?: PolicyParams | undefined;
 }
 
 ### build/policy.chunk.d.ts#PolicyView
-interface PolicyView {
+export interface PolicyView {
   readonly now: number;
   readonly tree: QueueTree;
   readonly ready: readonly Job[];
@@ -1323,42 +1323,42 @@ interface PolicyView {
 }
 
 ### build/policy.chunk.d.ts#Queue
-interface Queue extends QueueShare {
+export interface Queue extends QueueShare {
   readonly queues?: readonly Queue[] | undefined;
   readonly spill?: string | null | undefined;
 }
 
 ### build/policy.chunk.d.ts#QueueTree
-interface QueueTree {
+export interface QueueTree {
   readonly queues: readonly Queue[];
   readonly spill: string | null;
 }
 
 ### build/policy.chunk.d.ts#ReservationRule
-interface ReservationRule {
+export interface ReservationRule {
   readonly afterMs: number;
 }
 
 ### build/policy.chunk.d.ts#ResolvedPolicy
-interface ResolvedPolicy {
+export interface ResolvedPolicy {
   readonly definition: PolicyDefinition;
   readonly params: PolicyParams;
 }
 
 ### build/policy.chunk.d.ts#Resource
-interface Resource {
+export interface Resource {
   readonly id: string;
   readonly capacity: number;
 }
 
 ### build/policy.chunk.d.ts#RunningJob
-interface RunningJob {
+export interface RunningJob {
   readonly job: Job;
   readonly start: number;
 }
 
 ### build/policy.chunk.d.ts#SchedulerState
-interface SchedulerState {
+export interface SchedulerState {
   readonly resources: readonly Resource[];
   readonly tree: QueueTree;
   readonly waiting: readonly Job[];
@@ -1371,43 +1371,43 @@ interface SchedulerState {
 }
 
 ### build/policy.chunk.d.ts#emptyState
-declare function emptyState(tree: QueueTree, resources: readonly Resource[], seed?: number): SchedulerState;
+export declare function emptyState(tree: QueueTree, resources: readonly Resource[], seed?: number): SchedulerState;
 
 ### build/policy.chunk.d.ts#numberParam
-declare function numberParam(params: PolicyParams, name: string): number;
+export declare function numberParam(params: PolicyParams, name: string): number;
 
 ### build/policy.chunk.d.ts#policyConfig
-declare function policyConfig(policy: PolicySpec): StrategyConfig;
+export declare function policyConfig(policy: PolicySpec): StrategyConfig;
 
 ### build/policy.chunk.d.ts#policyOf
-declare function policyOf(config: StrategyConfig): PolicySpec;
+export declare function policyOf(config: StrategyConfig): PolicySpec;
 
 ### build/policy.chunk.d.ts#policyProblems
-declare function policyProblems(policy: PolicySpec, registry: PolicyRegistry): string[];
+export declare function policyProblems(policy: PolicySpec, registry: PolicyRegistry): string[];
 
 ### build/policy.chunk.d.ts#policyRegistry
-declare function policyRegistry(definitions: readonly PolicyDefinition[]): PolicyRegistry;
+export declare function policyRegistry(definitions: readonly PolicyDefinition[]): PolicyRegistry;
 
 ### build/policy.chunk.d.ts#policySpace
-declare function policySpace(registry: PolicyRegistry): StrategySpace;
+export declare function policySpace(registry: PolicyRegistry): StrategySpace;
 
 ### build/policy.chunk.d.ts#queuePaths
-declare function queuePaths(tree: QueueTree): Map<string, readonly string[]>;
+export declare function queuePaths(tree: QueueTree): Map<string, readonly string[]>;
 
 ### build/policy.chunk.d.ts#resolvePolicy
-declare function resolvePolicy(policy: PolicySpec, registry: PolicyRegistry): ResolvedPolicy;
+export declare function resolvePolicy(policy: PolicySpec, registry: PolicyRegistry): ResolvedPolicy;
 
 ### build/policy.chunk.d.ts#sizeProblem
-declare function sizeProblem(size: JobSize): string | undefined;
+export declare function sizeProblem(size: JobSize): string | undefined;
 
 ### build/policy.chunk.d.ts#sizeQuantile
-declare function sizeQuantile(size: JobSize, p: number, seed?: number): number;
+export declare function sizeQuantile(size: JobSize, p: number, seed?: number): number;
 
 ### build/policy.chunk.d.ts#sizeRemaining
-declare function sizeRemaining(size: JobSize, done: number, p: number, seed?: number): number;
+export declare function sizeRemaining(size: JobSize, done: number, p: number, seed?: number): number;
 
 ### build/policy.chunk.d.ts#stateProblems
-declare function stateProblems(state: SchedulerState): string[];
+export declare function stateProblems(state: SchedulerState): string[];
 
 ### build/simulate/index.d.ts#ArrivalStream
 interface ArrivalStream {
