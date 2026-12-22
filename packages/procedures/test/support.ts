@@ -4,6 +4,7 @@ import {
   emptyState,
   explain,
   forwardRun,
+  pacePlan,
   parseScenarioPolicy,
   planPicks,
   policyTable,
@@ -13,6 +14,7 @@ import {
   tick,
   type ForwardInput,
   type Job,
+  type PaceInput,
   type PlanInput,
   type PolicySpec,
   type SchedulerEvent,
@@ -131,7 +133,7 @@ const contextChoiceInput: ContextChoiceInput = { calls: 40, context: { ...contex
  * The policy ids are the value of the attribute `scheduler.policy` of a good call, or `undefined` for a call with no policy.
  */
 export interface Case {
-  readonly name: "tick" | "replay" | "explain" | "forward" | "picks" | "plan" | "compare" | "state" | "table" | "scenarioPolicy" | "contextPlan" | "affinity" | "parents" | "topology" | "contextChoice";
+  readonly name: "tick" | "replay" | "explain" | "forward" | "picks" | "plan" | "compare" | "state" | "table" | "scenarioPolicy" | "contextPlan" | "affinity" | "parents" | "topology" | "contextChoice" | "pace";
   readonly policyIds?: string | readonly string[];
   readonly input: object;
   readonly expected: () => unknown;
@@ -141,6 +143,15 @@ export interface Case {
 }
 
 const unknownPolicy: PolicySpec = { kind: "no-such-policy" };
+
+/** The input of a pace plan with a measure. The extra field shows that no signal holds a text of a reading. */
+const paceInput: PaceInput = {
+  window: { start: 0, end: 604_800_000 },
+  now: 86_400_000,
+  readings: [{ at: 0, used: 0, units: 0 }, Object.assign({ at: 86_400_000, used: 12, units: 2 }, { note: PRIVATE_TEXT })],
+  units: 2,
+  rule: { max: 6 },
+};
 
 /** One case for each procedure. */
 export const CASES: readonly Case[] = [
@@ -254,6 +265,13 @@ export const CASES: readonly Case[] = [
     expected: () => contextChoice(40, context, weights),
     refused: { ...contextChoiceInput, calls: -1 },
     counts: { "scheduler.item.calls": 40, "scheduler.policies": 4 },
+  },
+  {
+    name: "pace",
+    input: paceInput,
+    expected: () => pacePlan(paceInput),
+    refused: { ...paceInput, now: 604_800_000 },
+    counts: { "scheduler.pace.readings": 2, "scheduler.pace.count": 2, "scheduler.pace.used": 12, "scheduler.pace.lead": pacePlan(paceInput).lead },
   },
 ];
 

@@ -20,6 +20,8 @@ export { readyJobs, tick } from "./tick.ts";
 export type { JobPick, TickResult } from "./tick.ts";
 export { applyEvent, pickDifference, replay } from "./replay.ts";
 export type { FactEvent, PickDifference, SchedulerEvent } from "./replay.ts";
+export { PACE_PARAMS, paceEvent, pacePlan, paceProblems } from "./pace.ts";
+export type { PaceBasis, PaceInput, PacePlan, PaceReading, PaceRule } from "./pace.ts";
 export { forwardProblems, forwardRun } from "./forward.ts";
 export type { ForwardDurations, ForwardInput, ForwardLane, ForwardLanes, ForwardPick, ForwardRun, Unplanned, UnplannedReason } from "./forward.ts";
 export { policyTable } from "./table.ts";

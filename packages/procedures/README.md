@@ -25,6 +25,7 @@ The package is not on npm at this time. In this repository, use it with `workspa
 | `scheduler.parents` | `jobs`, `weights`, `spread`, `fileTokens`, and an optional `tokens`, `minShared` and `budget` | The groups of jobs that share files, with the context, the gain and the decision of a parent: the value of `parentPlans`. |
 | `scheduler.topology` | The input of `simulateTopologies`: the items, the laws of the calls, the topologies, the units, the context terms, the speed, the limits, the runs and the seed | For each topology, the cost in each unit with bands, the workers, the finish, the peaks and the CI money, and a record with the canonical hashes: the value of `simulateTopologies`. |
 | `scheduler.contextChoice` | `calls`, `context`, `weights` and the optional `options` of `contextChoice` | The cost of each context policy for one item and the choice of the rule: the value of `contextChoice`. |
+| `scheduler.pace` | `window`, `now`, `readings`, `units` and an optional `rule` | The count of units that lets an account with a meter last its window: the value of `pacePlan`. |
 
 Each time is in milliseconds and comes from the input, because the engine has no clock.
 
@@ -71,6 +72,8 @@ The policy id in `scheduler.policy` is the kind of the policy, for example `fifo
 The span and the log record of `scheduler.scenarioPolicy` have the count of the problems of the block in `scheduler.problems`, and no policy id. The span and the log record of `scheduler.topology` have the counts of the items, the topologies, the runs and the rows. Those of `scheduler.contextChoice` have the calls of the item and the count of the policies. The counts of a pick record and a plan are numbers only. The signals of a failed call have the message of the engine, and that message can name a job or a queue.
 
 The procedures of the context plan have no policy id. The span and the log record of `scheduler.contextPlan` have the calls and the count of the policies. They also have the index of the choice in `CONTEXT_POLICIES` and the margin. Those of `scheduler.affinity` have the count of the candidates and of the moved candidates. Those of `scheduler.parents` have the count of the jobs, of the groups and of the groups with a parent.
+
+The span and the log record of `scheduler.pace` have the count of the readings, the count of the units, the use and the lead.
 
 The package registers no provider. A host starts OpenTelemetry, for example with `@mark1russell7/otel-ts/node`. With no provider, the signals do nothing.
 

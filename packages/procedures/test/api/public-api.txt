@@ -26,6 +26,8 @@ affinityOutputSchema: build/index.d.ts#affinityOutputSchema
 contextPlanInputSchema: build/index.d.ts#contextPlanInputSchema
 contextPlanOutputSchema: build/index.d.ts#contextPlanOutputSchema
 contextProcedures: build/index.d.ts#contextProcedures
+paceInputSchema: build/index.d.ts#paceInputSchema
+paceOutputSchema: build/index.d.ts#paceOutputSchema
 parentsInputSchema: build/index.d.ts#parentsInputSchema
 parentsOutputSchema: build/index.d.ts#parentsOutputSchema
 policyId: build/index.d.ts#policyId
@@ -37,6 +39,7 @@ schedulerContextPlan: build/index.d.ts#schedulerContextPlan
 schedulerExplain: build/index.d.ts#schedulerExplain
 schedulerForward: build/index.d.ts#schedulerForward
 schedulerModule: build/module.d.ts#schedulerModule
+schedulerPace: build/index.d.ts#schedulerPace
 schedulerParents: build/index.d.ts#schedulerParents
 schedulerPicks: build/index.d.ts#schedulerPicks
 schedulerPlan: build/index.d.ts#schedulerPlan
@@ -156,6 +159,12 @@ export declare const contextPlanOutputSchema: z.ZodType<ContextPlan>;
 ### build/index.d.ts#contextProcedures
 export declare const contextProcedures: readonly AnyProcedure[];
 
+### build/index.d.ts#paceInputSchema
+export declare const paceInputSchema: z.ZodType<PaceInput>;
+
+### build/index.d.ts#paceOutputSchema
+export declare const paceOutputSchema: z.ZodType<PacePlan>;
+
 ### build/index.d.ts#parentsInputSchema
 export declare const parentsInputSchema: z.ZodType<ParentsInput>;
 
@@ -182,6 +191,9 @@ export declare const schedulerExplain: AnyProcedure;
 
 ### build/index.d.ts#schedulerForward
 export declare const schedulerForward: AnyProcedure;
+
+### build/index.d.ts#schedulerPace
+export declare const schedulerPace: AnyProcedure;
 
 ### build/index.d.ts#schedulerParents
 export declare const schedulerParents: AnyProcedure;

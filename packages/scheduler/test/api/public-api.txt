@@ -38,12 +38,18 @@ MAX_TERM_DEPTH: build/index.d.ts#MAX_TERM_DEPTH
 MULTIQUEUE_PARAMS: build/index.d.ts#MULTIQUEUE_PARAMS
 MULTIQUEUE_POLICY: build/index.d.ts#MULTIQUEUE_POLICY
 type OverdueRule: build/kernel.chunk.d.ts#OverdueRule
+PACE_PARAMS: build/index.d.ts#PACE_PARAMS
 PLAN_HORIZON_MS: build/index.d.ts#PLAN_HORIZON_MS
 POLICIES: build/index.d.ts#POLICIES
 POLICY_COMBINATORS: build/index.d.ts#POLICY_COMBINATORS
 POLICY_SPACE: build/policy.chunk.d.ts#POLICY_SPACE
 POLICY_STAGE: build/policy.chunk.d.ts#POLICY_STAGE
 PORTFOLIO_PICKS: build/index.d.ts#PORTFOLIO_PICKS
+type PaceBasis: build/index.d.ts#PaceBasis
+type PaceInput: build/index.d.ts#PaceInput
+type PacePlan: build/index.d.ts#PacePlan
+type PaceReading: build/index.d.ts#PaceReading
+type PaceRule: build/index.d.ts#PaceRule
 type ParsedScenarioPolicy: build/index.d.ts#ParsedScenarioPolicy
 type PassReason: build/index.d.ts#PassReason
 type PassedJob: build/index.d.ts#PassedJob
@@ -110,6 +116,9 @@ forwardRun: build/index.d.ts#forwardRun
 hybridPolicy: build/index.d.ts#hybridPolicy
 isScenarioPolicyId: build/index.d.ts#isScenarioPolicyId
 numberParam: build/policy.chunk.d.ts#numberParam
+paceEvent: build/index.d.ts#paceEvent
+pacePlan: build/index.d.ts#pacePlan
+paceProblems: build/index.d.ts#paceProblems
 parseScenarioPolicy: build/index.d.ts#parseScenarioPolicy
 pickDifference: build/index.d.ts#pickDifference
 placeAt: build/state-at.d.ts#placeAt
@@ -772,6 +781,9 @@ export declare const MULTIQUEUE_PARAMS: readonly SpaceParam[];
 ### build/index.d.ts#MULTIQUEUE_POLICY
 export declare const MULTIQUEUE_POLICY: PolicyDefinition;
 
+### build/index.d.ts#PACE_PARAMS
+export declare const PACE_PARAMS: readonly SpaceParam[];
+
 ### build/index.d.ts#PLAN_HORIZON_MS
 export declare const PLAN_HORIZON_MS = 36e5;
 
@@ -783,6 +795,49 @@ export declare const POLICY_COMBINATORS: readonly Combinator[];
 
 ### build/index.d.ts#PORTFOLIO_PICKS
 export declare const PORTFOLIO_PICKS: readonly PortfolioPick[];
+
+### build/index.d.ts#PaceBasis
+type PaceBasis = "stop" | "measure" | "band";
+
+### build/index.d.ts#PaceInput
+interface PaceInput {
+  readonly window: {
+    readonly start: number;
+    readonly end: number;
+  };
+  readonly now: number;
+  readonly readings: readonly PaceReading[];
+  readonly units: number | null;
+  readonly rule?: Partial<PaceRule> | undefined;
+}
+
+### build/index.d.ts#PacePlan
+interface PacePlan {
+  readonly count: number;
+  readonly basis: PaceBasis;
+  readonly used: number;
+  readonly gone: number;
+  readonly lead: number;
+  readonly perUnitHour: number | null;
+  readonly forecast: number | null;
+}
+
+### build/index.d.ts#PaceReading
+interface PaceReading {
+  readonly at: number;
+  readonly used: number;
+  readonly units: number;
+}
+
+### build/index.d.ts#PaceRule
+interface PaceRule {
+  readonly start: number;
+  readonly min: number;
+  readonly max: number;
+  readonly stopAt: number;
+  readonly band: number;
+  readonly measureHours: number;
+}
 
 ### build/index.d.ts#ParsedScenarioPolicy
 interface ParsedScenarioPolicy {
@@ -1034,6 +1089,15 @@ export declare function hybridPolicy(kind: string, term: PolicyTerm, registry?: 
 
 ### build/index.d.ts#isScenarioPolicyId
 export declare function isScenarioPolicyId(value: unknown): value is ScenarioPolicyId;
+
+### build/index.d.ts#paceEvent
+export declare function paceEvent(plan: PacePlan, resource: string, at: number): FactEvent;
+
+### build/index.d.ts#pacePlan
+export declare function pacePlan(input: PaceInput): PacePlan;
+
+### build/index.d.ts#paceProblems
+export declare function paceProblems(input: PaceInput): string[];
 
 ### build/index.d.ts#parseScenarioPolicy
 export declare function parseScenarioPolicy(value: unknown): ParsedScenarioPolicy;

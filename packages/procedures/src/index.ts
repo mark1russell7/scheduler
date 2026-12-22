@@ -4,6 +4,7 @@
  * One procedure reads the policy block of a scenario. Three procedures give the context plan of a job, the affinity term of a pick
  * and the parent sessions of a group of jobs.
  * One procedure runs the topologies of the policy space on the same items, and one gives the context policy of one item.
+ * One procedure gives the count of units that lets an account with a meter last its window.
  * Each call has a span, metrics and a log record. The import registers nothing: a host gives `schedulerModule` to its registry.
  */
 export { registerSchedulerProcedures, schedulerModule } from "./module.ts";
@@ -21,5 +22,6 @@ export {
   schedulerParents,
 } from "./context.ts";
 export type { AffinityInput, ParentsInput } from "./context.ts";
+export { paceInputSchema, paceOutputSchema, schedulerPace } from "./pace.ts";
 export type { CompareInput, ContextChoiceInput, ExplainInput, ReplayInput, ScenarioPolicyInput, StateInput, TableInput, TickInput } from "./schemas.ts";
 export { OTHER_POLICY, POLICY_ATTRIBUTE, PROCEDURE_ATTRIBUTE, SCHEDULER_METRICS, SCHEDULER_SCOPE, policyId } from "./telemetry.ts";

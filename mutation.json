@@ -28,6 +28,7 @@
         "rest": [
           "src/hybrid.ts",
           "src/model.ts",
+          "src/pace.ts",
           "src/policies.ts",
           "src/policy.ts",
           "src/rank.ts",

@@ -8,6 +8,8 @@ import {
   forwardProblems,
   forwardRun,
   hybridPolicy,
+  paceEvent,
+  pacePlan,
   parseScenarioPolicy,
   pickDifference,
   planPicks,
@@ -222,6 +224,13 @@ describe("the examples of the README", () => {
     expect(result.worth[0]?.estimate).toBe(39);
   });
 
+  it("gives the count and the event of the pace example", () => {
+    const HOURS = 3_600_000;
+    const readings = [{ at: 0, used: 0, units: 0 }, { at: 24 * HOURS, used: 24, units: 2 }];
+    const plan = pacePlan({ window: { start: 0, end: 168 * HOURS }, now: 24 * HOURS, readings, units: 2 });
+    expect(plan).toMatchObject({ count: 1, perUnitHour: 0.5, used: 24 });
+    expect(paceEvent(plan, "sessions", 24 * HOURS)).toEqual({ type: "capacity", at: 86_400_000, resource: "sessions", capacity: 1 });
+  });
   it("gives the room and the draw of the lease tree", () => {
     const nodes = [
       { id: "driver", parent: null, hold: 3000, used: 500 },

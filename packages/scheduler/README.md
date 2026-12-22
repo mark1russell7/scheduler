@@ -351,6 +351,35 @@ const blocks = enumerateSpace(SCENARIO_POLICY_SPACE, { mode: "sample", n: 10, se
 | `multiqueue` | `windowHours` | 0 to 8760 | 24 |
 | `worth-per-token` | `values` | `priors` or `measured` | `priors` |
 
+## The pace of a meter
+
+An account has a meter that goes from 0 to 100 points in a window, for example a week. `pacePlan` gives the count of units that can run at once, so that the account lasts its window. The count is the capacity of a resource of the engine, and no caller counts again:
+
+```ts
+import { paceEvent, pacePlan } from "@mark1russell7/scheduler";
+
+const HOUR = 3_600_000;
+const readings = [{ at: 0, used: 0, units: 0 }, { at: 24 * HOUR, used: 24, units: 2 }];
+const plan = pacePlan({ window: { start: 0, end: 168 * HOUR }, now: 24 * HOUR, readings, units: 2 });
+// plan.count is 1: one unit uses 0.5 points in one hour, and 73 points are left for 144 hours
+const event = paceEvent(plan, "sessions", 24 * HOUR);
+// event is { type: "capacity", at: 86_400_000, resource: "sessions", capacity: 1 }
+```
+
+- With no measure, the count starts at `start`. It goes one step down when the use is more than `band` points ahead of the pace. It goes one step up when the use is behind by more than `band` points.
+- The readings measure the points that one unit uses in one hour. After `measureHours` unit hours, the count is the largest whole count that lasts to the end of the window.
+- At `stopAt` points, the count is 0. A running job is not stopped.
+- A reading that is lower than the reading before it tells that a new window started. That pair measures nothing, so the readings of an earlier window stay useful.
+
+| Param | Range | Default |
+| --- | --- | --- |
+| `start` | 0 to 1000 | 2 |
+| `min` | 0 to 1000 | 1 |
+| `max` | 0 to 1000 | 8 |
+| `stopAt` | 1 to 100 | 97 |
+| `band` | 0 to 50 | 3 |
+| `measureHours` | 0 to 8760 | 24 |
+
 ## The multiqueue policy
 
 Each queue has a share of the workers. The queue that is furthest below its target gets the next pick.
@@ -794,6 +823,7 @@ plan.costs.map((cost) => [cost.policy, cost.ratio]); // continue 1, clear 0.62, 
 - On a tie, the context plan takes continue, resume, clear, fork and fresh in that order.
 - The context plan takes the policy with the lowest cost on a seeded set of inputs. The sign of the gain of a continue and of a parent agrees with its threshold.
 - The affinity order is a permutation that keeps each candidate after the first run of the first band in its place.
+- The pace of a meter does not give a larger count for a higher meter. A simulated week with one plan each day stays below 100 points on 200 seeded weeks.
 
 ## Limits
 
