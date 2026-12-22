@@ -1486,6 +1486,7 @@ interface ReviewStage {
 ### build/simulate/index.d.ts#RunRecord
 interface RunRecord {
   readonly seed: number;
+  readonly starts: Readonly<Record<string, number | null>>;
   readonly ships: Readonly<Record<string, number | null>>;
   readonly volume: number;
 }

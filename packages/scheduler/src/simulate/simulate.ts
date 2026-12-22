@@ -73,6 +73,8 @@ export interface JobWorth extends MeanInterval {
 /** The record of one run. */
 export interface RunRecord {
   readonly seed: number;
+  /** The day at which a worker took each job of the run, or `null` for a job that no worker took before the horizon. */
+  readonly starts: Readonly<Record<string, number | null>>;
   /** The ship day of each job of the run, or `null` for a job that does not ship before the horizon. */
   readonly ships: Readonly<Record<string, number | null>>;
   /** The value volume: the area under `V(t)` over the worth days, in value days. */
@@ -141,6 +143,16 @@ function meanInterval(values: readonly number[], seed: number, label: string): M
 /** This function gives the value of a job in a run. A job that is inert in the run has no value. */
 function valueOf(job: PlannedJob, mode: RunMode): number {
   return job.id === mode.inert ? 0 : job.value;
+}
+
+/** This function gives the day of each job of a run in a map of times. A job that is not in the map gets `null`. */
+function daysOf(outcome: RunOutcome, times: ReadonlyMap<string, number>): Record<string, number | null> {
+  return Object.fromEntries(
+    outcome.jobs.map((job): [string, number | null] => {
+      const at = times.get(job.id);
+      return [job.id, at === undefined ? null : at / SIMULATION_DAY_MS];
+    }),
+  );
 }
 
 /** This function gives the value curve of one run on the grid of whole days. */
@@ -316,7 +328,8 @@ export function simulate(input: SimulationInput, registry: PolicyRegistry = POLI
   const runs = input.keepRuns === true
     ? outcomes.map((outcome, index): RunRecord => ({
         seed: seeds[index] as number,
-        ships: Object.fromEntries(outcome.jobs.map((job) => [job.id, outcome.ships.has(job.id) ? (outcome.ships.get(job.id) as number) / SIMULATION_DAY_MS : null])),
+        starts: daysOf(outcome, outcome.starts),
+        ships: daysOf(outcome, outcome.ships),
         volume: volumes[index] as number,
       }))
     : undefined;

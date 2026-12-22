@@ -39,6 +39,8 @@ export interface RunMode {
 
 /** The result of one run. */
 export interface RunOutcome {
+  /** The start of the work of each job that a worker took before the horizon, in milliseconds from the start. */
+  readonly starts: ReadonlyMap<string, number>;
   /** The ship time of each job that ships before the horizon, in milliseconds from the start. */
   readonly ships: ReadonlyMap<string, number>;
   /** Each job of the run: the jobs of the start, then the new jobs in the order of their arrival. */
@@ -140,6 +142,7 @@ export function runOnce(plan: RunPlan, seed: number, policy: ResolvedPolicy, mod
   const jobs: PlannedJob[] = [...plan.jobs];
   const byId = new Map(plan.jobs.map((job) => [job.id, job]));
   const ends = new Map<string, number>();
+  const starts = new Map<string, number>();
   const ships = new Map<string, number>();
   const outside = new Map<string, number>();
   const factor = (now: number, test: (edge: Speedup) => boolean): number =>
@@ -161,7 +164,9 @@ export function runOnce(plan: RunPlan, seed: number, policy: ResolvedPolicy, mod
   const start = (picked: readonly { readonly job: string }[], now: number): void => {
     for (const pick of picked) {
       const job = byId.get(pick.job);
-      if (job !== undefined) ends.set(job.id, now + workMs(job, now));
+      if (job === undefined) continue;
+      starts.set(job.id, now);
+      ends.set(job.id, now + workMs(job, now));
     }
   };
   let state: SchedulerState = {
@@ -219,5 +224,5 @@ export function runOnce(plan: RunPlan, seed: number, policy: ResolvedPolicy, mod
     now = later;
   }
   const shipped = new Map([...ships].filter(([, ship]) => ship < plan.horizonEnd));
-  return { ships: shipped, jobs };
+  return { starts, ships: shipped, jobs };
 }
