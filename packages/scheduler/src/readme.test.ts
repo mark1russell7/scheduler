@@ -11,6 +11,7 @@ import {
   parseScenarioPolicy,
   pickDifference,
   planPicks,
+  placeJob,
   stateAt,
   policyOf,
   policyProblems,
@@ -111,6 +112,17 @@ describe("the examples of the README", () => {
     expect([0, 1, 4].map((hour) => stateAt(day, day.start + hour * 3_600_000).counts.done)).toEqual([0, 1, 4]);
     expect(comparePlans(plan, fifo).counts.same).toBe(1);
     expect(comparePlans(plan, fifo).changes.map((change) => `${change.job} ${change.kind}`)).toEqual(["b1 same", "d1 dropped", "b2 added"]);
+  });
+
+  it("gives the machine of the job", () => {
+    const placement = placeJob({
+      job: { home: "one", needs: { memory: 4 } },
+      machines: [
+        { id: "one", capacity: { memory: 8 }, free: { memory: 1 }, roomMs: 60_000, copyMs: 0 },
+        { id: "two", capacity: { memory: 8 }, free: { memory: 6 }, roomMs: 0, copyMs: 5_000 },
+      ],
+    });
+    expect(placement).toMatchObject({ machine: "two", cause: "earlier", readyMs: 5000 });
   });
 
   it("gives the picks of the flat entry", () => {

@@ -154,6 +154,7 @@ describe("the procedures of the scheduler", () => {
       "scheduler.plan",
       "scheduler.compare",
       "scheduler.state",
+      "scheduler.place",
       "scheduler.table",
       "scheduler.scenarioPolicy",
       "scheduler.contextPlan",
