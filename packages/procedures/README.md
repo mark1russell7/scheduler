@@ -26,6 +26,8 @@ The package is not on npm at this time. In this repository, use it with `workspa
 | `scheduler.topology` | The input of `simulateTopologies`: the items, the laws of the calls, the topologies, the units, the context terms, the speed, the limits, the runs and the seed | For each topology, the cost in each unit with bands, the workers, the finish, the peaks and the CI money, and a record with the canonical hashes: the value of `simulateTopologies`. |
 | `scheduler.contextChoice` | `calls`, `context`, `weights` and the optional `options` of `contextChoice` | The cost of each context policy for one item and the choice of the rule: the value of `contextChoice`. |
 | `scheduler.pace` | `window`, `now`, `readings`, `units` and an optional `rule` | The count of units that lets an account with a meter last its window: the value of `pacePlan`. |
+| `scheduler.levelCheck` | `policies` and `boxes` | The problems of a tree of boxes: the value of `levelProblems`. An empty list is a good tree. |
+| `scheduler.levelReorg` | `tree` and `ask` | The steps that let one share of a box grow: the value of `levelReorg`. |
 | `scheduler.scenarioRun` | `policy`: the policy that `scheduler.scenarioPolicy` gives, `tree`: the tree of the queues | The policy of the engine and the tree of queues for `scheduler.forward`: the value of `scenarioRun`. |
 
 Each time is in milliseconds and comes from the input, because the engine has no clock.
@@ -73,6 +75,8 @@ The policy id in `scheduler.policy` is the kind of the policy, for example `fifo
 The span and the log record of `scheduler.scenarioPolicy` have the count of the problems of the block in `scheduler.problems`, and no policy id. The span and the log record of `scheduler.topology` have the counts of the items, the topologies, the runs and the rows. Those of `scheduler.contextChoice` have the calls of the item and the count of the policies. The counts of a pick record and a plan are numbers only. The signals of a failed call have the message of the engine, and that message can name a job or a queue.
 
 The procedures of the context plan have no policy id. The span and the log record of `scheduler.contextPlan` have the calls and the count of the policies. They also have the index of the choice in `CONTEXT_POLICIES` and the margin. Those of `scheduler.affinity` have the count of the candidates and of the moved candidates. Those of `scheduler.parents` have the count of the jobs, of the groups and of the groups with a parent.
+
+Those of `scheduler.levelCheck` and `scheduler.levelReorg` have the counts of the boxes, the shares, the problems and the steps. They have no id of a box or a share.
 
 The span and the log record of `scheduler.pace` have the count of the readings, the count of the units, the use and the lead. Those of `scheduler.scenarioRun` have the count of the top queues and of the params, and no policy id.
 

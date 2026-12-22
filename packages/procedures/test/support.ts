@@ -4,6 +4,8 @@ import {
   emptyState,
   explain,
   forwardRun,
+  levelProblems,
+  levelReorg,
   pacePlan,
   parseScenarioPolicy,
   planPicks,
@@ -15,6 +17,7 @@ import {
   tick,
   type ForwardInput,
   type Job,
+  type LevelTree,
   type PaceInput,
   type PlanInput,
   type PolicySpec,
@@ -134,7 +137,7 @@ const contextChoiceInput: ContextChoiceInput = { calls: 40, context: { ...contex
  * The policy ids are the value of the attribute `scheduler.policy` of a good call, or `undefined` for a call with no policy.
  */
 export interface Case {
-  readonly name: "tick" | "replay" | "explain" | "forward" | "picks" | "plan" | "compare" | "state" | "table" | "scenarioPolicy" | "contextPlan" | "affinity" | "parents" | "topology" | "contextChoice" | "pace" | "scenarioRun";
+  readonly name: "tick" | "replay" | "explain" | "forward" | "picks" | "plan" | "compare" | "state" | "table" | "scenarioPolicy" | "contextPlan" | "affinity" | "parents" | "topology" | "contextChoice" | "pace" | "scenarioRun" | "levelCheck" | "levelReorg";
   readonly policyIds?: string | readonly string[];
   readonly input: object;
   readonly expected: () => unknown;
@@ -156,6 +159,12 @@ const paceInput: PaceInput = {
   units: 2,
   rule: { max: 6 },
 };
+
+/** A host with two shares. The private text is the id of a share. */
+const levelTree: LevelTree = { policies: { host: "in-order" }, boxes: [{ id: "host", level: "host", capacity: 20, shares: [{ id: PRIVATE_TEXT, limit: 12, floor: 4 }, { id: "pool", limit: 6, floor: 2, step: 2 }] }] };
+/** The same host with less memory than its floors. The problems of the check name the box only. */
+const brokenLevels: LevelTree = { ...levelTree, boxes: levelTree.boxes.map((box) => ({ ...box, capacity: 5 })) };
+const levelAsk = { box: "host", share: "pool", amount: 4 };
 
 /** One case for each procedure. */
 export const CASES: readonly Case[] = [
@@ -283,6 +292,19 @@ export const CASES: readonly Case[] = [
     expected: () => pacePlan(paceInput),
     refused: { ...paceInput, now: 604_800_000 },
     counts: { "scheduler.pace.readings": 2, "scheduler.pace.count": 2, "scheduler.pace.used": 12, "scheduler.pace.lead": pacePlan(paceInput).lead },
+  },
+  {
+    name: "levelCheck",
+    input: brokenLevels,
+    expected: () => ({ problems: levelProblems(brokenLevels) }),
+    counts: { "scheduler.level.boxes": 1, "scheduler.level.shares": 2, "scheduler.level.problems": 1 },
+  },
+  {
+    name: "levelReorg",
+    input: { tree: levelTree, ask: levelAsk },
+    expected: () => levelReorg(levelTree, levelAsk),
+    refused: { tree: brokenLevels, ask: levelAsk },
+    counts: { "scheduler.level.boxes": 1, "scheduler.level.shares": 2, "scheduler.level.amount": 4, "scheduler.level.steps": 2, "scheduler.level.short": 0 },
   },
 ];
 

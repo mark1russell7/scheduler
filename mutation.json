@@ -28,6 +28,7 @@
         "rest": [
           "src/hybrid.ts",
           "src/last-tier.ts",
+          "src/level-policy.ts",
           "src/model.ts",
           "src/pace.ts",
           "src/policies.ts",

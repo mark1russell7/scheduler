@@ -29,6 +29,7 @@ The package is not on npm at this time. In this repository, use it with `workspa
 - **The share policies.** Fair share with decayed usage, stride, lottery and dominant resource fairness. Each one reads the tree of queues and the shares.
 - **The backfill policies.** EASY backfill gives a reservation to the first job that cannot start. Conservative backfill gives a reservation to each waiting job.
 - **The lease queue policy.** It gives the grants of a lease broker: an urgent tier, aging in steps, and a hold for the first job of the queue.
+- **A policy for each level.** The rack, a host, a virtual machine and a job each have a policy as data. A config check refuses a tree that can break the sum of a box.
 - **Hybrid policies.** A term of the combinators `sequence`, `fallback`, `portfolio` and `dispatch` joins policies into one policy. A term is JSON data.
 - **The policies of a scenario.** `SCENARIO_POLICY_SPACE` is a strategy space of the policies that a scenario names. `parseScenarioPolicy` is its config check.
 
@@ -400,6 +401,48 @@ const event = paceEvent(plan, "sessions", 24 * HOUR);
 | `stopAt` | 1 to 100 | 97 |
 | `band` | 0 to 50 | 3 |
 | `measureHours` | 0 to 8760 | 24 |
+
+## A policy for each level
+
+A shared computer has levels: the rack, a host, a virtual machine and a job. Each box of a level divides its capacity into shares, and a share can hold a box of a lower level. The policy of a level tells which share shrinks first when another share asks for more:
+
+```ts
+import { levelProblems, levelReorg, type LevelTree } from "@mark1russell7/scheduler";
+
+const tree: LevelTree = {
+  policies: { host: "in-order", vm: "most-room" },
+  boxes: [
+    {
+      id: "host",
+      level: "host",
+      capacity: 100,
+      reserve: 4,
+      shares: [
+        { id: "pool", limit: 48, floor: 16, step: 8 }, // 6 slots, and the pool keeps 2
+        { id: "agents", limit: 40, floor: 20, box: "agents-vm" },
+      ],
+    },
+    { id: "agents-vm", level: "vm", capacity: 40, shares: [{ id: "builds", limit: 24, floor: 8 }] },
+  ],
+};
+levelProblems(tree); // []
+levelReorg(tree, { box: "host", share: "agents", amount: 16 }).steps;
+// the pool shrinks from 48 to 40, then the share of the agents grows from 40 to 56, and then its machine
+```
+
+| Policy | Which share shrinks first |
+| --- | --- |
+| `fixed` | No share shrinks. A share grows only into the free room. It is the default of a level. |
+| `in-order` | The first share of the list, down to its floor. Then the next share. |
+| `most-room` | The share with the most room above its floor. |
+
+- `levelProblems` is the config check. It refuses floors, or limits, that are over the capacity of their box together with its reserve.
+- It also refuses a share whose floor is below the need of the box in it. Under the policy `fixed`, a box needs the sum of its limits.
+- `levelReorg` gives the steps of one ask. Each shrink comes before the growth, and the box in a share shrinks before the share. So each sum holds after each step.
+- An ask that the box cannot give in full gets nothing. The field `short` tells the amount that is not there.
+- `LEVEL_POLICY_SPACE` is the strategy space of the policies, with one stage for each level. `levelPoliciesOf(config)` turns a config of a search back into policies.
+
+Each amount is a whole number in one unit, for example MiB. A box with two resources needs one tree for each resource.
 
 ## The multiqueue policy
 
@@ -853,6 +896,7 @@ plan.costs.map((cost) => [cost.policy, cost.ratio]); // continue 1, clear 0.62, 
 - Conservative backfill and EASY backfill give other picks on a seeded set of states.
 - The replay of each recorded log of a lease broker gives the grants of the broker. The policies `fifo`, `strict-priority` and `backfill` give other grants.
 - Two fresh processes give the same picks for the recorded logs and for each policy of the registry. The determinism gate (`bench/replay.ts`) reads this in CI, and its flip adds a value of the process.
+- After each step of a reorg, the limits of each box fit in its capacity, on 400 seeded trees with 12 asks each. With the steps in the opposite order this test breaks a sum.
 - In no tick does a part of a group start while the rest of the group waits. Each policy of the registry and a seeded sample of hybrids keep a safe order and end each job of each load with groups. Without the group rule this test fails.
 - With aging, a stream of new jobs of a high priority does not hold back a job of a low priority without end.
 - A recorded history replays pick for pick, also from stored JSON text.
@@ -898,6 +942,7 @@ plan.costs.map((cost) => [cost.policy, cost.ratio]); // continue 1, clear 0.62, 
 - The forward run with lanes does not take a group, because each lane picks one job. A run with no lanes takes groups.
 - A tick with a limit of picks does not start a group with more jobs than the rest of the limit.
 - Conservative backfill plans with the estimates of the sizes. A run that is longer than its estimate can delay a reservation, as in EASY backfill.
+- A reorg of the levels is a plan. The host does each step and tells the engine the new capacity.
 - The lease queue policy reads counted amounts only. The measured memory, the loans, the conditions and the conflict rules of a broker stay in the broker.
 - Two ticks of the lease queue at one time read the queue as one tick.
 - A hybrid keeps no state between picks. A combinator with a memory across ticks, for example a rotation of its arguments, is not in the package.

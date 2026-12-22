@@ -8,6 +8,8 @@ import {
   forwardProblems,
   forwardRun,
   hybridPolicy,
+  levelProblems,
+  levelReorg,
   paceEvent,
   pacePlan,
   parseScenarioPolicy,
@@ -28,6 +30,7 @@ import {
   tick,
   type ForwardInput,
   type Job,
+  type LevelTree,
   type PlanInput,
   type QueueTree,
   type SchedulerEvent,
@@ -167,6 +170,22 @@ describe("the examples of the README", () => {
     const params = { overdue: true, overdueAfterMs: DAY, overdueMaxPriority: 1, urgent: true, urgentMaxPriority: 0 };
     expect(coreOf({ ...input, overdue: tiers }).policy.params).toMatchObject(params);
     expect(tickOrder({ ...input, overdue: tiers }).map((pick) => pick.candidate.ref)).toEqual(["a/new", "b/new", "a/late"]);
+  });
+
+  it("lets a share of a host grow when the pool gives a slot", () => {
+    const tree: LevelTree = {
+      policies: { host: "in-order", vm: "most-room" },
+      boxes: [
+        { id: "host", level: "host", capacity: 100, reserve: 4, shares: [{ id: "pool", limit: 48, floor: 16, step: 8 }, { id: "agents", limit: 40, floor: 20, box: "agents-vm" }] },
+        { id: "agents-vm", level: "vm", capacity: 40, shares: [{ id: "builds", limit: 24, floor: 8 }] },
+      ],
+    };
+    expect(levelProblems(tree)).toEqual([]);
+    expect(levelReorg(tree, { box: "host", share: "agents", amount: 16 }).steps).toEqual([
+      { box: "host", share: "pool", from: 48, to: 40 },
+      { box: "host", share: "agents", from: 40, to: 56 },
+      { box: "agents-vm", share: null, from: 40, to: 56 },
+    ]);
   });
 
   it("gives good policies from the strategy space", () => {

@@ -35,8 +35,21 @@ type JobSize: build/size.chunk.d.ts#JobSize
 type JobTimes: build/state-at.d.ts#JobTimes
 type JobWait: build/index.d.ts#JobWait
 LEASE_QUEUE_POLICY: build/index.d.ts#LEASE_QUEUE_POLICY
+LEVELS: build/index.d.ts#LEVELS
+LEVEL_POLICIES: build/index.d.ts#LEVEL_POLICIES
+LEVEL_POLICY_SPACE: build/index.d.ts#LEVEL_POLICY_SPACE
+LEVEL_POLICY_SPACE_NAME: build/index.d.ts#LEVEL_POLICY_SPACE_NAME
 LOTTERY_POLICY: build/index.d.ts#LOTTERY_POLICY
 type LeaseHold: build/index.d.ts#LeaseHold
+type LevelAsk: build/index.d.ts#LevelAsk
+type LevelBox: build/index.d.ts#LevelBox
+type LevelId: build/index.d.ts#LevelId
+type LevelPolicies: build/index.d.ts#LevelPolicies
+type LevelPolicyId: build/index.d.ts#LevelPolicyId
+type LevelReorg: build/index.d.ts#LevelReorg
+type LevelShare: build/index.d.ts#LevelShare
+type LevelStep: build/index.d.ts#LevelStep
+type LevelTree: build/index.d.ts#LevelTree
 MAX_TERM_DEPTH: build/index.d.ts#MAX_TERM_DEPTH
 MULTIQUEUE_PARAMS: build/index.d.ts#MULTIQUEUE_PARAMS
 MULTIQUEUE_POLICY: build/index.d.ts#MULTIQUEUE_POLICY
@@ -115,6 +128,7 @@ type WaitEdgeKind: build/index.d.ts#WaitEdgeKind
 type WaitReason: build/index.d.ts#WaitReason
 type WaitSummary: build/index.d.ts#WaitSummary
 applyEvent: build/index.d.ts#applyEvent
+applyLevelStep: build/index.d.ts#applyLevelStep
 comparePlans: build/index.d.ts#comparePlans
 emptyState: build/policy.chunk.d.ts#emptyState
 explain: build/index.d.ts#explain
@@ -123,6 +137,10 @@ forwardRun: build/index.d.ts#forwardRun
 hybridPolicy: build/index.d.ts#hybridPolicy
 isScenarioPolicyId: build/index.d.ts#isScenarioPolicyId
 leaseHoldOf: build/index.d.ts#leaseHoldOf
+levelPoliciesOf: build/index.d.ts#levelPoliciesOf
+levelPolicyConfig: build/index.d.ts#levelPolicyConfig
+levelProblems: build/index.d.ts#levelProblems
+levelReorg: build/index.d.ts#levelReorg
 numberParam: build/policy.chunk.d.ts#numberParam
 paceEvent: build/index.d.ts#paceEvent
 pacePlan: build/index.d.ts#pacePlan
@@ -785,6 +803,18 @@ interface JobWait {
 ### build/index.d.ts#LEASE_QUEUE_POLICY
 export declare const LEASE_QUEUE_POLICY: PolicyDefinition;
 
+### build/index.d.ts#LEVELS
+export declare const LEVELS: readonly ["rack", "host", "vm", "job"];
+
+### build/index.d.ts#LEVEL_POLICIES
+export declare const LEVEL_POLICIES: readonly ["fixed", "in-order", "most-room"];
+
+### build/index.d.ts#LEVEL_POLICY_SPACE
+export declare const LEVEL_POLICY_SPACE: StrategySpace;
+
+### build/index.d.ts#LEVEL_POLICY_SPACE_NAME
+export declare const LEVEL_POLICY_SPACE_NAME = "scheduler-level-policy";
+
 ### build/index.d.ts#LOTTERY_POLICY
 export declare const LOTTERY_POLICY: PolicyDefinition;
 
@@ -793,6 +823,62 @@ interface LeaseHold {
   readonly head: Job;
   readonly time: number | undefined;
   readonly extra: Amounts;
+}
+
+### build/index.d.ts#LevelAsk
+interface LevelAsk {
+  readonly box: string;
+  readonly share: string;
+  readonly amount: number;
+}
+
+### build/index.d.ts#LevelBox
+interface LevelBox {
+  readonly id: string;
+  readonly level: LevelId;
+  readonly capacity: number;
+  readonly reserve?: number | undefined;
+  readonly shares: readonly LevelShare[];
+}
+
+### build/index.d.ts#LevelId
+type LevelId = (typeof LEVELS)[number];
+
+### build/index.d.ts#LevelPolicies
+type LevelPolicies = Readonly<Partial<Record<LevelId, LevelPolicyId>>>;
+
+### build/index.d.ts#LevelPolicyId
+type LevelPolicyId = (typeof LEVEL_POLICIES)[number];
+
+### build/index.d.ts#LevelReorg
+interface LevelReorg {
+  readonly granted: boolean;
+  readonly short: number;
+  readonly steps: readonly LevelStep[];
+  readonly tree: LevelTree;
+}
+
+### build/index.d.ts#LevelShare
+interface LevelShare {
+  readonly id: string;
+  readonly limit: number;
+  readonly floor: number;
+  readonly step?: number | undefined;
+  readonly box?: string | undefined;
+}
+
+### build/index.d.ts#LevelStep
+interface LevelStep {
+  readonly box: string;
+  readonly share: string | null;
+  readonly from: number;
+  readonly to: number;
+}
+
+### build/index.d.ts#LevelTree
+interface LevelTree {
+  readonly policies: LevelPolicies;
+  readonly boxes: readonly LevelBox[];
 }
 
 ### build/index.d.ts#MAX_TERM_DEPTH
@@ -1107,6 +1193,9 @@ interface WaitSummary {
 ### build/index.d.ts#applyEvent
 export declare function applyEvent(state: SchedulerState, event: FactEvent): SchedulerState;
 
+### build/index.d.ts#applyLevelStep
+export declare function applyLevelStep(tree: LevelTree, step: LevelStep): LevelTree;
+
 ### build/index.d.ts#comparePlans
 export declare function comparePlans(base: ComparedPlan, other: ComparedPlan): PlanComparison;
 
@@ -1127,6 +1216,18 @@ export declare function isScenarioPolicyId(value: unknown): value is ScenarioPol
 
 ### build/index.d.ts#leaseHoldOf
 export declare function leaseHoldOf(view: PolicyView, params: PolicyParams): LeaseHold | undefined;
+
+### build/index.d.ts#levelPoliciesOf
+export declare function levelPoliciesOf(config: StrategyConfig): LevelPolicies;
+
+### build/index.d.ts#levelPolicyConfig
+export declare function levelPolicyConfig(policies: LevelPolicies): StrategyConfig;
+
+### build/index.d.ts#levelProblems
+export declare function levelProblems(tree: LevelTree): string[];
+
+### build/index.d.ts#levelReorg
+export declare function levelReorg(tree: LevelTree, ask: LevelAsk): LevelReorg;
 
 ### build/index.d.ts#paceEvent
 export declare function paceEvent(plan: PacePlan, resource: string, at: number): FactEvent;

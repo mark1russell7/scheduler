@@ -22,6 +22,8 @@ export { readyJobs, tick } from "./tick.ts";
 export type { JobPick, TickResult } from "./tick.ts";
 export { applyEvent, pickDifference, replay } from "./replay.ts";
 export type { FactEvent, PickDifference, SchedulerEvent } from "./replay.ts";
+export { LEVELS, LEVEL_POLICIES, LEVEL_POLICY_SPACE, LEVEL_POLICY_SPACE_NAME, applyLevelStep, levelPoliciesOf, levelPolicyConfig, levelProblems, levelReorg } from "./level-policy.ts";
+export type { LevelAsk, LevelBox, LevelId, LevelPolicies, LevelPolicyId, LevelReorg, LevelShare, LevelStep, LevelTree } from "./level-policy.ts";
 export { PACE_PARAMS, paceEvent, pacePlan, paceProblems } from "./pace.ts";
 export type { PaceBasis, PaceInput, PacePlan, PaceReading, PaceRule } from "./pace.ts";
 export { forwardProblems, forwardRun } from "./forward.ts";

@@ -2,7 +2,9 @@
  * The procedures of the scheduler engine: `scheduler.tick`, `scheduler.replay`, `scheduler.explain`, `scheduler.forward`,
  * `scheduler.picks`, `scheduler.plan`, `scheduler.compare`, `scheduler.state`, `scheduler.table`, `scheduler.scenarioPolicy`,
  * `scheduler.topology` and `scheduler.contextChoice`.
- * The procedures of the context plan are in `context.ts`, `scheduler.pace` is in `pace.ts`, `scheduler.scenarioRun` is in `scenario-run.ts`, and the list `schedulerProcedures` holds them too.
+ * The procedures of the context plan are in `context.ts`, and `scheduler.pace` is in `pace.ts`.
+ * `scheduler.levelCheck` and `scheduler.levelReorg` are in `levels.ts`, and `scheduler.scenarioRun` is in `scenario-run.ts`.
+ * The list `schedulerProcedures` holds each of them.
  *
  * Each procedure uses the plain function of `@mark1russell7/scheduler` with the policies of that package. The engine stays pure:
  * a procedure has no effect, and the time comes from the input. The telemetry is in the wrapper only.
@@ -66,6 +68,7 @@ import {
   type TickInput,
 } from "./schemas.ts";
 import { contextProcedures } from "./context.ts";
+import { schedulerLevelCheck, schedulerLevelReorg } from "./levels.ts";
 import { schedulerPace } from "./pace.ts";
 import { schedulerScenarioRun } from "./scenario-run.ts";
 import type { TopologyInput } from "@mark1russell7/scheduler/topology";
@@ -362,5 +365,7 @@ export const schedulerProcedures: readonly AnyProcedure[] = [
   schedulerTopology,
   schedulerContextChoice,
   schedulerPace,
+  schedulerLevelCheck,
+  schedulerLevelReorg,
   schedulerScenarioRun,
 ];
