@@ -28,6 +28,7 @@ import {
   type PlanInput,
   type SchedulerEvent,
 } from "./index.ts";
+import { coreOf, tickOrder } from "../test/support.ts";
 import { multiqueueOrder } from "./multiqueue/index.ts";
 import { simulate, type SimulationInput } from "./simulate/index.ts";
 import { drawOf, footOf, type TreeFacts } from "./lease-tree.ts";
@@ -128,6 +129,33 @@ describe("the examples of the README", () => {
       agingMs: 0,
     });
     expect(picks.map((pick) => pick.candidate.ref)).toEqual(["a/0", "a/1", "b/0", "a/2"]);
+  });
+
+  it("gives the picks of the flat entry with the tiers of the overdue rule", () => {
+    const DAY = 86_400_000;
+    const job = (ref: string, queue: string, priority: number, since: number) => ({ ref, queue, priority, repo: null, since });
+    const input = {
+      queues: [
+        { id: "a", share: 1 },
+        { id: "b", share: 1 },
+      ],
+      spill: null,
+      candidates: [job("a/late", "a", 1, 0), job("a/new", "a", 0, 2 * DAY), job("b/new", "b", 0, 2 * DAY)],
+      claims: { b: 3 },
+      warm: [],
+      now: 2 * DAY,
+      agingMs: 0,
+    };
+    expect(multiqueueOrder({ ...input, overdue: { afterMs: DAY, maxPriority: 1 } }).map((pick) => pick.candidate.ref)).toEqual(["a/new", "a/late", "b/new"]);
+    const tiers = [
+      { afterMs: 0, maxPriority: 0 },
+      { afterMs: DAY, maxPriority: 1 },
+    ];
+    expect(multiqueueOrder({ ...input, overdue: tiers }).map((pick) => pick.candidate.ref)).toEqual(["a/new", "b/new", "a/late"]);
+    // The params of the engine policy give the same tiers and the same picks.
+    const params = { overdue: true, overdueAfterMs: DAY, overdueMaxPriority: 1, urgent: true, urgentMaxPriority: 0 };
+    expect(coreOf({ ...input, overdue: tiers }).policy.params).toMatchObject(params);
+    expect(tickOrder({ ...input, overdue: tiers }).map((pick) => pick.candidate.ref)).toEqual(["a/new", "b/new", "a/late"]);
   });
 
   it("gives good policies from the strategy space", () => {

@@ -58,6 +58,10 @@ describe("policies as data", () => {
     expect(policyProblems({ kind: "multiqueue", params: { agingMs: -1 } }, POLICIES)).toEqual([
       "The param agingMs of the policy multiqueue is not in its range: -1 is less than the min 0.",
     ]);
+    expect(policyProblems({ kind: "multiqueue", params: { urgentMaxPriority: 0 } }, POLICIES)).toEqual(["The policy multiqueue sets the param urgentMaxPriority, which is not active."]);
+    expect(policyProblems({ kind: "multiqueue", params: { urgent: true, urgentMaxPriority: 101 } }, POLICIES)).toEqual([
+      "The param urgentMaxPriority of the policy multiqueue is not in its range: 101 is more than the max 100.",
+    ]);
     expect(policyProblems({ kind: "multiqueue", params: { overdue: true, overdueMaxPriority: 1.5 } }, POLICIES)).toEqual([
       "The param overdueMaxPriority of the policy multiqueue is not in its range: 1.5 is not a whole number.",
     ]);
@@ -67,13 +71,21 @@ describe("policies as data", () => {
   });
 
   it("gives each active param of a policy its value or its default", () => {
-    expect(resolvePolicy({ kind: "multiqueue" }, POLICIES).params).toEqual({ agingMs: DAY, servedWindowMs: DAY, overdue: false });
+    expect(resolvePolicy({ kind: "multiqueue" }, POLICIES).params).toEqual({ agingMs: DAY, servedWindowMs: DAY, overdue: false, urgent: false });
     expect(resolvePolicy({ kind: "multiqueue", params: { agingMs: 0, overdue: true } }, POLICIES).params).toEqual({
       agingMs: 0,
       servedWindowMs: DAY,
       overdue: true,
       overdueAfterMs: DAY,
       overdueMaxPriority: 1,
+      urgent: false,
+    });
+    expect(resolvePolicy({ kind: "multiqueue", params: { urgent: true } }, POLICIES).params).toEqual({
+      agingMs: DAY,
+      servedWindowMs: DAY,
+      overdue: false,
+      urgent: true,
+      urgentMaxPriority: 0,
     });
     expect(resolvePolicy({ kind: "multiqueue" }, POLICIES).definition).toBe(POLICIES.get("multiqueue"));
     expect(() => resolvePolicy({ kind: "multiqueue", params: { agingMs: -1, nope: 2 } }, POLICIES)).toThrow(
@@ -115,7 +127,7 @@ describe("the policies as a strategy space", () => {
 
   it("gives one id to the two spellings of a policy: with its defaults and without them", () => {
     const short = configId(space, policyConfig({ kind: "multiqueue" }));
-    const long = configId(space, policyConfig({ kind: "multiqueue", params: { agingMs: DAY, servedWindowMs: DAY, overdue: false } }));
+    const long = configId(space, policyConfig({ kind: "multiqueue", params: { agingMs: DAY, servedWindowMs: DAY, overdue: false, urgent: false } }));
     expect(long).toBe(short);
     expect(configId(space, policyConfig({ kind: "multiqueue", params: { agingMs: 0 } }))).not.toBe(short);
   });
@@ -124,7 +136,7 @@ describe("the policies as a strategy space", () => {
     const value = fc.oneof(fc.double({ min: -10, max: 400 * DAY }), fc.integer({ min: -2, max: 120 }), fc.boolean(), fc.constant("text"));
     const estimate = fc.oneof(value, fc.constantFrom("median", "quantile", "mean"));
     const params = fc.record(
-      { agingMs: value, servedWindowMs: value, overdue: value, overdueAfterMs: value, overdueMaxPriority: value, estimate, p: value, unitMs: value, halfLifeMs: value, windowMs: value, nope: value },
+      { agingMs: value, servedWindowMs: value, overdue: value, overdueAfterMs: value, overdueMaxPriority: value, urgent: value, urgentMaxPriority: value, estimate, p: value, unitMs: value, halfLifeMs: value, windowMs: value, nope: value },
       { requiredKeys: [] },
     );
     const policyArb = fc.record({ kind: fc.constantFrom(...KINDS, "multiqueue", "multiqueue", "other"), params: fc.option(params, { nil: undefined }) });
@@ -142,23 +154,26 @@ describe("the policies as a strategy space", () => {
 
   it("gives samples and a grid of the space, and each one is a good policy that the tick accepts", () => {
     const configs = [...enumerateSpace(space, { mode: "sample", n: 30, seed: 7 }), ...enumerateSpace(space, { mode: "grid", levels: 2 })];
-    // The grid has 20 configs of the multiqueue, 1 of fifo, 2 of strict-priority, 3 of shortest-job, 6 of shortest-remaining and 1 of earliest-deadline.
+    // The grid has 60 configs of the multiqueue, 1 of fifo, 2 of strict-priority, 3 of shortest-job, 6 of shortest-remaining and 1 of earliest-deadline.
     // The share policies add 2 of fair-share, 2 of stride, 1 of lottery and 1 of drf. The backfill adds 6, and the conservative backfill adds 6.
-    expect(configs).toHaveLength(81);
-    expect(spaceSize(space, { levels: 2 }).base).toBe(51n);
+    expect(configs).toHaveLength(121);
+    expect(spaceSize(space, { levels: 2 }).base).toBe(91n);
     const state = sample();
     expect(stateProblems(state)).toEqual([]);
     const overdue = new Set<boolean>();
+    const urgent = new Set<boolean>();
     for (const config of configs) {
       const policy = policyOf(config);
       expect(policyProblems(policy, POLICIES)).toEqual([]);
       overdue.add(policy.params?.["overdue"] === true);
+      urgent.add(policy.params?.["urgent"] === true);
       const result = tick(state, policy, T);
       expect(result.picks).toHaveLength(3);
       expect(new Set(result.picks.map((pick) => pick.job)).size).toBe(3);
     }
-    // The configs have the two values of the param that makes other params active.
+    // The configs have the two values of each param that makes other params active.
     expect(overdue.size).toBe(2);
+    expect(urgent.size).toBe(2);
     expect(new Set(configs.map((config) => policyOf(config).kind))).toEqual(new Set(KINDS));
   });
 });

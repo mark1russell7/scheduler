@@ -4,8 +4,8 @@
  * - `cases` has the picks for the seeded inputs of `golden-inputs.ts`, in their order.
  * - `ported` has the picks for each input of the ported test cases, by the hash of the input.
  *
- * The record is frozen. A pick that changes is a breaking change of the policy, so do not make the record again
- * from this package.
+ * A pick that changes is a breaking change of the policy, so do not make the record again from this package.
+ * A breaking change of the order updates only the records that it changes, and its changeset tells why.
  */
 import { readFileSync } from "node:fs";
 import type { MultiqueueInput, MultiqueuePick } from "../src/multiqueue/index.ts";

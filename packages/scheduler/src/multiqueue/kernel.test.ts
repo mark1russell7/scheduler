@@ -1,9 +1,10 @@
+import { seedOf } from "@mark1russell7/rigor-generators";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { recordForm } from "../../test/golden-record.ts";
 import { tickOrder } from "../../test/support.ts";
 import { multiqueueOrder, type MultiqueueInput } from "./index.ts";
-import { shareOrder, shareProblems, shareTargets, type QueueShare, type ShareEntry, type ShareInput } from "./kernel.ts";
+import { shareOrder, shareProblems, shareTargets, type OverdueRule, type QueueShare, type ShareEntry, type ShareInput } from "./kernel.ts";
 
 // A fixed time, so that no test reads the clock.
 const NOW = Date.parse("2099-01-05T12:00:00Z");
@@ -180,6 +181,133 @@ describe("the share rule of one level", () => {
         engine.forEach((pick, i) => expect(pick.candidate).toBe(flat[i]?.candidate));
       }),
       { numRuns: 150 },
+    );
+  });
+});
+
+/** The arbitrary of one tier of the overdue rule. The wait 0 makes the priorities of the tier urgent. */
+const tierArb: fc.Arbitrary<OverdueRule> = fc.record({ afterMs: fc.constantFrom(0, HOUR, 24 * HOUR, 48 * HOUR), maxPriority: fc.integer({ min: 0, max: 3 }) });
+
+/** The arbitrary of one level with each count, share and age, and with no overdue rule. A test adds the tiers. */
+const tieredLevelArb: fc.Arbitrary<ShareInput<Entry>> = fc
+  .record({
+    shares: fc.array(fc.constantFrom(1, 1, 2, 3, 0.5, 2.5), { minLength: 1, maxLength: 4 }),
+    spill: fc.option(fc.nat({ max: 3 }), { nil: null }),
+    entries: fc.array(
+      fc.record({
+        queue: fc.nat({ max: 4 }),
+        priority: fc.integer({ min: 0, max: 3 }),
+        key: fc.option(fc.nat({ max: 2 }), { nil: null }),
+        minutes: fc.integer({ min: 0, max: 96 * 60 }),
+      }),
+      { maxLength: 30 },
+    ),
+    running: fc.array(fc.integer({ min: 0, max: 3 }), { maxLength: 4 }),
+    served: fc.array(fc.integer({ min: 0, max: 3 }), { maxLength: 4 }),
+    warm: fc.subarray(KEYS),
+    agingMs: fc.constantFrom(0, 6 * HOUR, 24 * HOUR),
+  })
+  .map(({ shares, spill, entries, running, served, warm, agingMs }) => {
+    const queues = shares.map((share, i) => ({ id: `q${i}`, share }));
+    const counts = (values: readonly number[]): Record<string, number> => Object.fromEntries(values.slice(0, queues.length).map((count, i) => [`q${i}`, count]));
+    return level({
+      queues,
+      spill: spill === null ? null : `q${spill % queues.length}`,
+      // The queue with the largest number is not in the list of queues.
+      entries: entries.map((item, i) =>
+        entry(`e/${i}`, item.queue === 4 ? "x" : `q${item.queue % queues.length}`, {
+          priority: item.priority,
+          affinity: item.key === null ? null : (KEYS[item.key] ?? null),
+          since: NOW - item.minutes * 60_000,
+        }),
+      ),
+      running: counts(running),
+      served: counts(served),
+      warm,
+      agingMs,
+    });
+  });
+
+/** The arbitrary of a limit of the picks. */
+const limitArb = fc.constantFrom(1, 2, 5, Number.POSITIVE_INFINITY);
+
+describe("the overdue tiers of one level", () => {
+  it("does not let an overdue entry go before an entry of a better priority of its queue", () => {
+    const queues = [{ id: "a", share: 1 }];
+    // The rule of the observed defect: the priorities 0 and 1 are overdue after 24 hours.
+    const overdue = { afterMs: 24 * HOUR, maxPriority: 1 };
+    const entries = [entry("a/late-p1", "a", { priority: 1, since: NOW - 25 * HOUR }), entry("a/new-p0", "a", { priority: 0, since: NOW })];
+    expect(plain(level({ queues, entries, overdue })).map(([ref]) => ref)).toEqual(["a/new-p0", "a/late-p1"]);
+    // In one priority, the overdue entry goes first, also before a warm affinity key.
+    const same = [entry("a/warm-p1", "a", { priority: 1, affinity: "key/one", since: NOW }), ...entries];
+    expect(plain(level({ queues, entries: same, warm: ["key/one"], overdue })).map(([ref]) => ref)).toEqual(["a/new-p0", "a/late-p1", "a/warm-p1"]);
+  });
+
+  it("gives the pick to an urgent priority of another queue before an overdue first entry of a worse priority", () => {
+    const queues = [{ id: "a", share: 1 }, { id: "b", share: 1 }];
+    const entries = [entry("a/late-p1", "a", { priority: 1, since: NOW - 25 * HOUR }), entry("b/new-p0", "b", { priority: 0, since: NOW })];
+    // The queue a has no load and the queue b has 3 running entries, so the shares give the pick to a.
+    const input = { queues, entries, running: { b: 3 } };
+    const day = { afterMs: 24 * HOUR, maxPriority: 1 };
+    expect(plain(level({ ...input, overdue: day })).map(([ref]) => ref)).toEqual(["a/late-p1", "b/new-p0"]);
+    // A tier with the wait 0 makes the priority 0 urgent. Its first entry gets the pick, also over the shares.
+    expect(plain(level({ ...input, overdue: [day, { afterMs: 0, maxPriority: 0 }] })).map(([ref]) => ref)).toEqual(["b/new-p0", "a/late-p1"]);
+    // Of two overdue first entries of one priority, the oldest goes first, also over the shares.
+    const two = [entry("a/late-p1", "a", { priority: 1, since: NOW - 25 * HOUR }), entry("b/later-p1", "b", { priority: 1, since: NOW - 30 * HOUR })];
+    expect(plain(level({ queues, entries: two, overdue: day })).map(([ref]) => ref)).toEqual(["b/later-p1", "a/late-p1"]);
+  });
+
+  it("keeps the order of the priorities in the picks of each queue", () => {
+    fc.assert(
+      fc.property(tieredLevelArb, fc.array(tierArb, { maxLength: 3 }), limitArb, (input, tiers, limit) => {
+        const last = new Map<string, number>();
+        for (const pick of shareOrder({ ...input, overdue: tiers }, limit)) {
+          const { queue, priority } = pick.entry;
+          expect(priority).toBeGreaterThanOrEqual(last.get(queue) ?? 0);
+          last.set(queue, priority);
+        }
+      }),
+      { numRuns: 300, seed: seedOf("multiqueue overdue priority order") },
+    );
+  });
+
+  it("with an urgent tier for the priority 0, picks each entry of the priority 0 before each other entry", () => {
+    fc.assert(
+      fc.property(tieredLevelArb, fc.array(tierArb, { maxLength: 3 }), fc.nat({ max: 3 }), limitArb, (input, others, at, limit) => {
+        const tiers = [...others.slice(0, at), { afterMs: 0, maxPriority: 0 }, ...others.slice(at)];
+        const picks = shareOrder({ ...input, overdue: tiers }, limit);
+        const urgent = picks.filter((pick) => pick.entry.priority === 0);
+        // The picks of the priority 0 are the first picks.
+        expect(picks.slice(0, urgent.length)).toEqual(urgent);
+        // While an entry of the priority 0 waits in a known queue, no pick takes an entry of an other priority.
+        const known = new Set(input.queues.map((queue) => queue.id));
+        const waiting = input.entries.filter((item) => item.priority === 0 && known.has(item.queue)).length;
+        expect(urgent.length).toBe(Math.min(waiting, picks.length));
+      }),
+      { numRuns: 300, seed: seedOf("multiqueue overdue urgent tier") },
+    );
+  });
+
+  it("gives the same picks for one rule and for the list of that one rule, and for no rule and an empty list", () => {
+    fc.assert(
+      fc.property(tieredLevelArb, tierArb, limitArb, (input, tier, limit) => {
+        expect(shareOrder({ ...input, overdue: tier }, limit)).toEqual(shareOrder({ ...input, overdue: [tier] }, limit));
+        expect(shareOrder({ ...input, overdue: [] }, limit)).toEqual(shareOrder(input, limit));
+      }),
+      { numRuns: 200, seed: seedOf("multiqueue overdue one tier") },
+    );
+  });
+
+  it("gives the picks of the flat entry from one tick of the engine, for an urgent tier and an overdue tier", () => {
+    fc.assert(
+      fc.property(wholeInputArb, fc.integer({ min: 0, max: 3 }), fc.constantFrom(1, 2, 5, Number.POSITIVE_INFINITY), (input, urgent, limit) => {
+        // The engine holds the urgent tier in the params `urgent` and `urgentMaxPriority`.
+        const tiers: OverdueRule[] = [{ afterMs: 0, maxPriority: urgent }];
+        if (input.overdue !== undefined) tiers.push(...("afterMs" in input.overdue ? [input.overdue] : input.overdue));
+        const tiered = { ...input, overdue: tiers };
+        expect(recordForm(tickOrder(tiered, limit))).toEqual(recordForm(multiqueueOrder(tiered, limit)));
+      }),
+      { numRuns: 150, seed: seedOf("multiqueue engine urgent tier") },
     );
   });
 });

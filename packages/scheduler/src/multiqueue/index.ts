@@ -39,7 +39,11 @@ export interface MultiqueueInput {
   readonly now: number;
   /** The wait, in milliseconds, that adds one full worker to the score of a queue. The value 0 stops the aging. */
   readonly agingMs: number;
-  readonly overdue?: OverdueRule | undefined;
+  /**
+   * The tiers of the overdue rule. One tier is a list of one tier. With no tier, no candidate is overdue.
+   * An overdue candidate goes before the other candidates of its priority, and does not go before a better priority.
+   */
+  readonly overdue?: OverdueRule | readonly OverdueRule[] | undefined;
 }
 
 /** One pick of the multiqueue policy, with the facts of its queue at the time of the pick. */
