@@ -5,6 +5,7 @@ import {
   explain,
   forwardRun,
   parseScenarioPolicy,
+  placeJob,
   planPicks,
   policyTable,
   recordTick,
@@ -13,6 +14,7 @@ import {
   tick,
   type ForwardInput,
   type Job,
+  type PlacementInput,
   type PlanInput,
   type PolicySpec,
   type SchedulerEvent,
@@ -61,6 +63,14 @@ const fifoPlan = planPicks({ ...planInput, policy: { kind: "fifo" } });
 const plan = planPicks(planInput);
 const compareInput: CompareInput = { base: plan, other: fifoPlan };
 const stateInput: StateInput = { plan, at: 15 };
+const placeInput: PlacementInput = {
+  job: { home: `${PRIVATE_TEXT}/one`, needs: { memory: 4 }, zone: PRIVATE_TEXT },
+  machines: [
+    { id: `${PRIVATE_TEXT}/one`, zone: PRIVATE_TEXT, capacity: { memory: 8 }, free: { memory: 1 }, roomMs: 60_000, copyMs: 0 },
+    { id: `${PRIVATE_TEXT}/two`, zone: PRIVATE_TEXT, capacity: { memory: 8 }, free: { memory: 6 }, roomMs: null, copyMs: 5_000 },
+    { id: `${PRIVATE_TEXT}/three`, zone: "outer", capacity: { memory: 8 }, free: { memory: 8 }, roomMs: null, copyMs: 0 },
+  ],
+};
 const { policy: _policy, ...run } = forwardInput;
 const tablePolicies: PolicySpec[] = [policy, { kind: "fifo" }, { kind: "lottery" }];
 const tableInput: TableInput = { ...run, policies: tablePolicies };
@@ -105,7 +115,7 @@ const parentsInput: ParentsInput = {
  * The policy ids are the value of the attribute `scheduler.policy` of a good call, or `undefined` for a call with no policy.
  */
 export interface Case {
-  readonly name: "tick" | "replay" | "explain" | "forward" | "picks" | "plan" | "compare" | "state" | "table" | "scenarioPolicy" | "contextPlan" | "affinity" | "parents";
+  readonly name: "tick" | "replay" | "explain" | "forward" | "picks" | "plan" | "compare" | "state" | "place" | "table" | "scenarioPolicy" | "contextPlan" | "affinity" | "parents";
   readonly policyIds?: string | readonly string[];
   readonly input: object;
   readonly expected: () => unknown;
@@ -179,6 +189,13 @@ export const CASES: readonly Case[] = [
     expected: () => stateAt(plan, 15),
     refused: { ...stateInput, plan: { ...plan, picks: [...plan.picks, ...plan.picks] } },
     counts: { "scheduler.picks": 4, "scheduler.jobs.unplanned": 0, "scheduler.jobs.backlog": 0, "scheduler.jobs.queued": 0, "scheduler.jobs.working": 2, "scheduler.jobs.done": 2 },
+  },
+  {
+    name: "place",
+    input: placeInput,
+    expected: () => placeJob(placeInput),
+    refused: { ...placeInput, machines: [...placeInput.machines, ...placeInput.machines] },
+    counts: { "scheduler.machines": 3, "scheduler.machines.room": 1, "scheduler.machines.refused": 1, "scheduler.jobs.moved": 1, "scheduler.jobs.unplaced": 0 },
   },
   {
     name: "table",

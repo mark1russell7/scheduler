@@ -16,6 +16,8 @@ import type {
   PassReason,
   PickLevel,
   PickRecord,
+  Placement,
+  PlacementInput,
   Plan,
   PlanComparison,
   PlanInput,
@@ -309,6 +311,37 @@ export const stateOutputSchema: z.ZodType<PlanState> = z.looseObject({
   at: z.number(),
   jobs: z.array(z.looseObject({ job: z.string(), place: jobPlace, queue: z.string().nullable(), worker: z.string().nullable() })),
   counts: z.record(jobPlace, z.number()),
+});
+
+/** The schema of the input of `scheduler.place`. */
+export const placeInputSchema: z.ZodType<PlacementInput> = z.strictObject({
+  job: z
+    .looseObject({
+      home: z.string().describe("The id of the machine that holds the files of the job"),
+      needs: amounts.describe("The amount of each resource that the job takes"),
+      zone: z.string().optional().describe("The zone that the files of the job cannot leave"),
+    })
+    .describe("The job"),
+  machines: z
+    .array(
+      z.looseObject({
+        id: z.string(),
+        zone: z.string().optional(),
+        capacity: amounts.describe("The full amount of each resource"),
+        free: amounts.describe("The free amount of each resource"),
+        roomMs: z.number().nullable().describe("The expected time until the machine has the room, in milliseconds, or null when nobody knows it"),
+        copyMs: z.number().describe("The time to copy the files of the job to the machine, in milliseconds"),
+      }),
+    )
+    .describe("The machines of the pool, with the home of the job"),
+});
+
+/** The schema of the output of `scheduler.place`. */
+export const placeOutputSchema: z.ZodType<Placement> = z.looseObject({
+  machine: z.string().nullable(),
+  cause: z.enum(["home-room", "home-wait", "earlier", "none"]),
+  readyMs: z.number().nullable(),
+  options: z.array(z.looseObject({ machine: z.string(), fit: z.enum(["room", "wait", "unknown", "zone", "small"]), readyMs: z.number().nullable() })),
 });
 
 const comparedPick: z.ZodType<ComparedPick> = z.looseObject({ job: z.string(), rank: z.number(), worker: z.string().nullable(), at: z.number(), end: z.number() });

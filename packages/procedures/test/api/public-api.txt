@@ -37,6 +37,7 @@ schedulerForward: build/index.d.ts#schedulerForward
 schedulerModule: build/module.d.ts#schedulerModule
 schedulerParents: build/index.d.ts#schedulerParents
 schedulerPicks: build/index.d.ts#schedulerPicks
+schedulerPlace: build/index.d.ts#schedulerPlace
 schedulerPlan: build/index.d.ts#schedulerPlan
 schedulerProcedures: build/index.d.ts#schedulerProcedures
 schedulerReplay: build/index.d.ts#schedulerReplay
@@ -174,6 +175,9 @@ export declare const schedulerParents: AnyProcedure;
 
 ### build/index.d.ts#schedulerPicks
 export declare const schedulerPicks: AnyProcedure;
+
+### build/index.d.ts#schedulerPlace
+export declare const schedulerPlace: AnyProcedure;
 
 ### build/index.d.ts#schedulerPlan
 export declare const schedulerPlan: AnyProcedure;
