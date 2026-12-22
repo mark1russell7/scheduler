@@ -23,5 +23,7 @@ export {
 } from "./context.ts";
 export type { AffinityInput, ParentsInput } from "./context.ts";
 export { paceInputSchema, paceOutputSchema, schedulerPace } from "./pace.ts";
+export { scenarioRunInputSchema, scenarioRunOutputSchema, schedulerScenarioRun } from "./scenario-run.ts";
+export type { ScenarioRunInput } from "./scenario-run.ts";
 export type { CompareInput, ContextChoiceInput, ExplainInput, ReplayInput, ScenarioPolicyInput, StateInput, TableInput, TickInput } from "./schemas.ts";
 export { OTHER_POLICY, POLICY_ATTRIBUTE, PROCEDURE_ATTRIBUTE, SCHEDULER_METRICS, SCHEDULER_SCOPE, policyId } from "./telemetry.ts";

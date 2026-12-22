@@ -2,6 +2,7 @@
  * The multiqueue policy of the scheduler engine: the share rule on each level of the tree of queues.
  */
 import type { SpaceParam } from "@mark1russell7/strategy-space";
+import { withLastTier } from "../last-tier.ts";
 import { queuePaths, type Job, type Queue } from "../model.ts";
 import { numberParam, type PickLevel, type PolicyChoice, type PolicyDefinition, type PolicyParams, type PolicyView } from "../policy.ts";
 import { shareOrder, type OverdueRule } from "./kernel.ts";
@@ -71,7 +72,7 @@ function next(view: PolicyView, params: PolicyParams): PolicyChoice | null {
     const pick = shareOrder(input, 1)[0];
     if (pick === undefined) return null;
     const id = pick.entry.queue;
-    levels.push({ queue: id, target: pick.target, load: pick.load, aging: pick.aging });
+    levels.push({ queue: id, target: pick.target, load: pick.load, aging: pick.aging, ...(pick.tier === "share" ? {} : { tier: pick.tier }) });
     const child = queues.find((queue) => queue.id === id);
     if (child?.queues === undefined) return { job: pick.entry.job.id, levels };
     const below = (path: readonly string[]): boolean => path[depth] === id;
@@ -92,5 +93,7 @@ function next(view: PolicyView, params: PolicyParams): PolicyChoice | null {
  * - In a queue, the order is the priority, then an overdue job, then a warm affinity key, then the oldest job.
  * - Across the queues, an overdue first job gets the next pick, also over the shares. The best priority goes first.
  * - With the param `urgent`, each job of a priority up to `urgentMaxPriority` is overdue at once.
+ * - While a queue with the flag `first` has a job that can start, only the queues of its level with the flag compete.
+ * - A job of the last tier of the tree starts only when no queue of the tree gives a pick.
  */
-export const MULTIQUEUE_POLICY: PolicyDefinition = { kind: "multiqueue", params: MULTIQUEUE_PARAMS, next };
+export const MULTIQUEUE_POLICY: PolicyDefinition = withLastTier({ kind: "multiqueue", params: MULTIQUEUE_PARAMS, next });

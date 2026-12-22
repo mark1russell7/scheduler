@@ -18,6 +18,7 @@ type ReplayInput: build/index.d.ts#ReplayInput
 SCHEDULER_METRICS: build/index.d.ts#SCHEDULER_METRICS
 SCHEDULER_SCOPE: build/index.d.ts#SCHEDULER_SCOPE
 type ScenarioPolicyInput: build/index.d.ts#ScenarioPolicyInput
+type ScenarioRunInput: build/index.d.ts#ScenarioRunInput
 type StateInput: build/index.d.ts#StateInput
 type TableInput: build/index.d.ts#TableInput
 type TickInput: build/index.d.ts#TickInput
@@ -32,6 +33,8 @@ parentsInputSchema: build/index.d.ts#parentsInputSchema
 parentsOutputSchema: build/index.d.ts#parentsOutputSchema
 policyId: build/index.d.ts#policyId
 registerSchedulerProcedures: build/module.d.ts#registerSchedulerProcedures
+scenarioRunInputSchema: build/index.d.ts#scenarioRunInputSchema
+scenarioRunOutputSchema: build/index.d.ts#scenarioRunOutputSchema
 schedulerAffinity: build/index.d.ts#schedulerAffinity
 schedulerCompare: build/index.d.ts#schedulerCompare
 schedulerContextChoice: build/index.d.ts#schedulerContextChoice
@@ -46,6 +49,7 @@ schedulerPlan: build/index.d.ts#schedulerPlan
 schedulerProcedures: build/index.d.ts#schedulerProcedures
 schedulerReplay: build/index.d.ts#schedulerReplay
 schedulerScenarioPolicy: build/index.d.ts#schedulerScenarioPolicy
+schedulerScenarioRun: build/index.d.ts#schedulerScenarioRun
 schedulerState: build/index.d.ts#schedulerState
 schedulerTable: build/index.d.ts#schedulerTable
 schedulerTick: build/index.d.ts#schedulerTick
@@ -126,6 +130,12 @@ interface ScenarioPolicyInput {
   readonly policy?: unknown;
 }
 
+### build/index.d.ts#ScenarioRunInput
+interface ScenarioRunInput {
+  readonly policy: ScenarioPolicy;
+  readonly tree: QueueTree;
+}
+
 ### build/index.d.ts#StateInput
 interface StateInput {
   readonly plan: TimedPlan;
@@ -174,6 +184,12 @@ export declare const parentsOutputSchema: z.ZodType<ParentPlan[]>;
 ### build/index.d.ts#policyId
 export declare function policyId(policy: PolicySpec): string;
 
+### build/index.d.ts#scenarioRunInputSchema
+export declare const scenarioRunInputSchema: z.ZodType<ScenarioRunInput>;
+
+### build/index.d.ts#scenarioRunOutputSchema
+export declare const scenarioRunOutputSchema: z.ZodType<ScenarioRun>;
+
 ### build/index.d.ts#schedulerAffinity
 export declare const schedulerAffinity: AnyProcedure;
 
@@ -212,6 +228,9 @@ export declare const schedulerReplay: AnyProcedure;
 
 ### build/index.d.ts#schedulerScenarioPolicy
 export declare const schedulerScenarioPolicy: AnyProcedure;
+
+### build/index.d.ts#schedulerScenarioRun
+export declare const schedulerScenarioRun: AnyProcedure;
 
 ### build/index.d.ts#schedulerState
 export declare const schedulerState: AnyProcedure;

@@ -11,6 +11,7 @@ import {
   type StrategyConfig,
   type StrategySpace,
 } from "@mark1russell7/strategy-space";
+import type { PickTier } from "./multiqueue/kernel.ts";
 import type { EndedJob, Job, QueueTree, Resource, RunningJob } from "./model.ts";
 
 /** The values of the params of a policy, by the name of each param. */
@@ -32,6 +33,8 @@ export interface PickLevel {
   readonly load: number;
   /** The aging of the queue, from 0 to 1. */
   readonly aging: number;
+  /** The rule that gave the pick on this level, when it is not the shares: `urgent` or `overdue`. */
+  readonly tier?: Exclude<PickTier, "share"> | undefined;
 }
 
 /** The facts that a policy reads for one pick. The view is plain data, and a policy does not change it. */

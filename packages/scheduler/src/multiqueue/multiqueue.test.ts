@@ -50,6 +50,7 @@ const engineOrder: Order = (call, limit = Number.POSITIVE_INFINITY) => {
   const picks = tickOrder(call, limit);
   const flat = multiqueueOrder(call, limit);
   expect(recordForm(picks)).toEqual(recordForm(flat));
+  expect(picks.map((pick) => pick.tier)).toEqual(flat.map((pick) => pick.tier));
   picks.forEach((pick, i) => expect(pick.candidate).toBe(flat[i]?.candidate));
   return picks;
 };

@@ -26,9 +26,11 @@ import type {
   PolicyRow,
   PolicySpec,
   Queue,
+  QueueTree,
   ReservationRule,
   SchedulerEvent,
   SchedulerState,
+  ScenarioPolicy,
   RecordedTick,
   TickResult,
   TimedPlan,
@@ -119,6 +121,7 @@ const queue: z.ZodType<Queue> = z.looseObject({
     return z.array(queue).optional();
   },
   spill: z.string().nullable().optional(),
+  first: z.boolean().optional().describe("With true, the queue goes before the other queues of its level"),
 });
 
 const job: z.ZodType<Job> = z.looseObject({
@@ -131,6 +134,7 @@ const job: z.ZodType<Job> = z.looseObject({
   affinity: z.string().nullable(),
   since: z.number().describe("The time, in milliseconds, from which the job waits"),
   deadline: z.number().optional(),
+  score: z.number().optional().describe("The score of the policy score-order. A higher score comes first"),
   parent: z.string().optional(),
   claim: amounts.optional(),
   group: z.string().optional(),
@@ -138,10 +142,13 @@ const job: z.ZodType<Job> = z.looseObject({
 
 const reservation: z.ZodType<ReservationRule> = z.looseObject({ afterMs: z.number() });
 
+/** The schema of the tree of the queues. */
+export const treeSchema: z.ZodType<QueueTree> = z.looseObject({ queues: z.array(queue), spill: z.string().nullable(), last: z.string().nullable().optional() });
+
 /** The schema of a state. It checks the shape only: `stateProblems` of the engine gives the problems of the content. */
 export const stateSchema: z.ZodType<SchedulerState> = z.looseObject({
   resources: z.array(z.looseObject({ id: z.string(), capacity: z.number() })),
-  tree: z.looseObject({ queues: z.array(queue), spill: z.string().nullable() }),
+  tree: treeSchema,
   waiting: z.array(job),
   running: z.array(z.looseObject({ job, start: z.number() })),
   ended: z.array(z.looseObject({ id: z.string(), queue: z.string(), start: z.number(), end: z.number(), done: z.boolean() })),
@@ -221,7 +228,7 @@ export const planInputSchema: z.ZodType<PlanInput> = z.strictObject({
   horizonMs: z.number().optional().describe("The length of the plan, in milliseconds. The default is one hour"),
 });
 
-const level: z.ZodType<PickLevel> = z.looseObject({ queue: z.string(), target: z.number(), load: z.number(), aging: z.number() });
+const level: z.ZodType<PickLevel> = z.looseObject({ queue: z.string(), target: z.number(), load: z.number(), aging: z.number(), tier: z.enum(["urgent", "overdue"]).optional() });
 
 const pick: z.ZodType<JobPick> = z.looseObject({ tick: z.number(), at: z.number(), job: z.string(), queue: z.string(), levels: z.array(level) });
 
@@ -369,9 +376,12 @@ export const scenarioPolicyInputSchema: z.ZodType<ScenarioPolicyInput> = z.stric
 
 const scenarioPolicyId = z.enum(SCENARIO_POLICIES);
 
+/** The schema of the policy of a scenario, with each param. */
+export const scenarioPolicySchema: z.ZodType<ScenarioPolicy> = z.looseObject({ id: scenarioPolicyId, params: policyParams });
+
 /** The schema of the output of `scheduler.scenarioPolicy`. */
 export const scenarioPolicyOutputSchema: z.ZodType<ParsedScenarioPolicy> = z.looseObject({
-  policy: z.looseObject({ id: scenarioPolicyId, params: policyParams }).nullable(),
+  policy: scenarioPolicySchema.nullable(),
   id: scenarioPolicyId.nullable(),
   problems: z.array(z.string()),
 });

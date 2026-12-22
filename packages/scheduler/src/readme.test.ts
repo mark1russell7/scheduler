@@ -22,12 +22,14 @@ import {
   policyTerm,
   replay,
   scenarioPolicyOf,
+  scenarioRun,
   stateProblems,
   termProblems,
   tick,
   type ForwardInput,
   type Job,
   type PlanInput,
+  type QueueTree,
   type SchedulerEvent,
 } from "./index.ts";
 import { coreOf, tickOrder } from "../test/support.ts";
@@ -38,6 +40,12 @@ import { contextChoice, simulateTopologies, type ContextTerms } from "./topology
 
 // These tests hold the examples of the README. Change the README and this file together.
 describe("the examples of the README", () => {
+  it("gives the policy of the engine for a scenario", () => {
+    const queues: QueueTree = { queues: [{ id: "build", share: 2 }, { id: "docs", share: 1 }], spill: null, last: "other" };
+    expect(scenarioRun({ id: "cost-of-delay", params: {} }, queues).policy).toEqual({ kind: "score-order" });
+    expect(scenarioRun({ id: "fair-share", params: {} }, queues).tree.queues.map((queue) => queue.share)).toEqual([1, 1]);
+  });
+
   it("gives the picks of the first example", () => {
     const tree = { queues: [{ id: "build", share: 2 }, { id: "docs", share: 1 }], spill: null };
     const state = emptyState(tree, [{ id: "workers", capacity: 2 }]);

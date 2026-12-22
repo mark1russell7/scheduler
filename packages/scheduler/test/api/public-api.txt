@@ -12,6 +12,7 @@ type ComparedPick: build/index.d.ts#ComparedPick
 type ComparedPlan: build/index.d.ts#ComparedPlan
 DISPATCH_MEASURES: build/index.d.ts#DISPATCH_MEASURES
 DRF_POLICY: build/index.d.ts#DRF_POLICY
+DUE_ORDER_POLICY: build/index.d.ts#DUE_ORDER_POLICY
 type DispatchMeasure: build/index.d.ts#DispatchMeasure
 EARLIEST_DEADLINE_POLICY: build/index.d.ts#EARLIEST_DEADLINE_POLICY
 type EndedJob: build/policy.chunk.d.ts#EndedJob
@@ -45,6 +46,7 @@ POLICY_COMBINATORS: build/index.d.ts#POLICY_COMBINATORS
 POLICY_SPACE: build/policy.chunk.d.ts#POLICY_SPACE
 POLICY_STAGE: build/policy.chunk.d.ts#POLICY_STAGE
 PORTFOLIO_PICKS: build/index.d.ts#PORTFOLIO_PICKS
+PRIORITY_ORDER_POLICY: build/index.d.ts#PRIORITY_ORDER_POLICY
 type PaceBasis: build/index.d.ts#PaceBasis
 type PaceInput: build/index.d.ts#PaceInput
 type PacePlan: build/index.d.ts#PacePlan
@@ -57,6 +59,7 @@ type PickDifference: build/index.d.ts#PickDifference
 type PickLevel: build/policy.chunk.d.ts#PickLevel
 type PickRecord: build/index.d.ts#PickRecord
 type PickRule: build/index.d.ts#PickRule
+type PickTier: build/kernel.chunk.d.ts#PickTier
 type PlacedJob: build/state-at.d.ts#PlacedJob
 type Plan: build/index.d.ts#Plan
 type PlanChange: build/index.d.ts#PlanChange
@@ -88,12 +91,14 @@ SCENARIO_POLICIES: build/index.d.ts#SCENARIO_POLICIES
 SCENARIO_POLICY_PARAMS: build/index.d.ts#SCENARIO_POLICY_PARAMS
 SCENARIO_POLICY_SPACE: build/index.d.ts#SCENARIO_POLICY_SPACE
 SCENARIO_POLICY_SPACE_NAME: build/index.d.ts#SCENARIO_POLICY_SPACE_NAME
+SCORE_ORDER_POLICY: build/index.d.ts#SCORE_ORDER_POLICY
 SHORTEST_JOB_POLICY: build/index.d.ts#SHORTEST_JOB_POLICY
 SHORTEST_REMAINING_POLICY: build/index.d.ts#SHORTEST_REMAINING_POLICY
 STRICT_PRIORITY_POLICY: build/index.d.ts#STRICT_PRIORITY_POLICY
 STRIDE_POLICY: build/index.d.ts#STRIDE_POLICY
 type ScenarioPolicy: build/index.d.ts#ScenarioPolicy
 type ScenarioPolicyId: build/index.d.ts#ScenarioPolicyId
+type ScenarioRun: build/index.d.ts#ScenarioRun
 type SchedulerEvent: build/index.d.ts#SchedulerEvent
 type SchedulerState: build/policy.chunk.d.ts#SchedulerState
 type ShareEntry: build/kernel.chunk.d.ts#ShareEntry
@@ -138,6 +143,7 @@ resolvePolicy: build/policy.chunk.d.ts#resolvePolicy
 resolveTerm: build/index.d.ts#resolveTerm
 scenarioPolicyConfig: build/index.d.ts#scenarioPolicyConfig
 scenarioPolicyOf: build/index.d.ts#scenarioPolicyOf
+scenarioRun: build/index.d.ts#scenarioRun
 shareOrder: build/kernel.chunk.d.ts#shareOrder
 shareProblems: build/kernel.chunk.d.ts#shareProblems
 shareTargets: build/kernel.chunk.d.ts#shareTargets
@@ -157,6 +163,7 @@ MultiqueueCandidate: build/multiqueue/index.d.ts#MultiqueueCandidate
 MultiqueueInput: build/multiqueue/index.d.ts#MultiqueueInput
 MultiqueuePick: build/multiqueue/index.d.ts#MultiqueuePick
 type OverdueRule: build/kernel.chunk.d.ts#OverdueRule
+type PickTier: build/kernel.chunk.d.ts#PickTier
 type QueueShare: build/kernel.chunk.d.ts#QueueShare
 multiqueueOrder: build/multiqueue/index.d.ts#multiqueueOrder
 multiqueuePick: build/multiqueue/index.d.ts#multiqueuePick
@@ -645,6 +652,9 @@ export declare const DISPATCH_MEASURES: readonly DispatchMeasure[];
 ### build/index.d.ts#DRF_POLICY
 export declare const DRF_POLICY: PolicyDefinition;
 
+### build/index.d.ts#DUE_ORDER_POLICY
+export declare const DUE_ORDER_POLICY: PolicyDefinition;
+
 ### build/index.d.ts#DispatchMeasure
 type DispatchMeasure = "ready" | "blocked" | "running" | "oldest-wait" | "utilization";
 
@@ -795,6 +805,9 @@ export declare const POLICY_COMBINATORS: readonly Combinator[];
 
 ### build/index.d.ts#PORTFOLIO_PICKS
 export declare const PORTFOLIO_PICKS: readonly PortfolioPick[];
+
+### build/index.d.ts#PRIORITY_ORDER_POLICY
+export declare const PRIORITY_ORDER_POLICY: PolicyDefinition;
 
 ### build/index.d.ts#PaceBasis
 type PaceBasis = "stop" | "measure" | "band";
@@ -970,6 +983,9 @@ export declare const SCENARIO_POLICY_SPACE: StrategySpace;
 ### build/index.d.ts#SCENARIO_POLICY_SPACE_NAME
 export declare const SCENARIO_POLICY_SPACE_NAME = "scheduler-scenario-policy";
 
+### build/index.d.ts#SCORE_ORDER_POLICY
+export declare const SCORE_ORDER_POLICY: PolicyDefinition;
+
 ### build/index.d.ts#SHORTEST_JOB_POLICY
 export declare const SHORTEST_JOB_POLICY: PolicyDefinition;
 
@@ -990,6 +1006,12 @@ interface ScenarioPolicy {
 
 ### build/index.d.ts#ScenarioPolicyId
 type ScenarioPolicyId = (typeof SCENARIO_POLICIES)[number];
+
+### build/index.d.ts#ScenarioRun
+interface ScenarioRun {
+  readonly policy: PolicySpec;
+  readonly tree: QueueTree;
+}
 
 ### build/index.d.ts#SchedulerEvent
 type SchedulerEvent = FactEvent | {
@@ -1135,6 +1157,9 @@ export declare function scenarioPolicyConfig(policy: {
 ### build/index.d.ts#scenarioPolicyOf
 export declare function scenarioPolicyOf(config: StrategyConfig): ScenarioPolicy;
 
+### build/index.d.ts#scenarioRun
+export declare function scenarioRun(policy: ScenarioPolicy, tree: QueueTree): ScenarioRun;
+
 ### build/index.d.ts#termProblems
 export declare function termProblems(term: unknown, registry?: PolicyRegistry): string[];
 
@@ -1153,10 +1178,14 @@ interface OverdueRule {
   readonly maxPriority: number;
 }
 
+### build/kernel.chunk.d.ts#PickTier
+type PickTier = "urgent" | "overdue" | "share";
+
 ### build/kernel.chunk.d.ts#QueueShare
 interface QueueShare {
   readonly id: string;
   readonly share: number;
+  readonly first?: boolean | undefined;
 }
 
 ### build/kernel.chunk.d.ts#ShareEntry
@@ -1186,6 +1215,7 @@ interface SharePick<E> {
   readonly target: number;
   readonly load: number;
   readonly aging: number;
+  readonly tier: PickTier;
 }
 
 ### build/kernel.chunk.d.ts#shareOrder
@@ -1322,6 +1352,7 @@ export interface MultiqueuePick {
   readonly target: number;
   readonly load: number;
   readonly aging: number;
+  readonly tier: PickTier;
 }
 
 ### build/multiqueue/index.d.ts#multiqueueOrder
@@ -1356,6 +1387,7 @@ interface Job {
   readonly affinity: string | null;
   readonly since: number;
   readonly deadline?: number | undefined;
+  readonly score?: number | undefined;
   readonly parent?: string | undefined;
   readonly claim?: Readonly<Record<string, number>> | undefined;
   readonly group?: string | undefined;
@@ -1373,6 +1405,7 @@ interface PickLevel {
   readonly target: number;
   readonly load: number;
   readonly aging: number;
+  readonly tier?: Exclude<PickTier, "share"> | undefined;
 }
 
 ### build/policy.chunk.d.ts#PolicyChoice
@@ -1425,6 +1458,7 @@ interface Queue extends QueueShare {
 interface QueueTree {
   readonly queues: readonly Queue[];
   readonly spill: string | null;
+  readonly last?: string | null | undefined;
 }
 
 ### build/policy.chunk.d.ts#ReservationRule

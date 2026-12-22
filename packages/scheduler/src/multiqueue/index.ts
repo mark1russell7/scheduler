@@ -4,9 +4,9 @@
  * A caller that keeps its own state uses this entry. The scheduler engine of the root entry uses the same rule on
  * each level of its tree of queues.
  */
-import { shareOrder, shareProblems, shareTargets, type OverdueRule, type QueueShare } from "./kernel.ts";
+import { shareOrder, shareProblems, shareTargets, type OverdueRule, type PickTier, type QueueShare } from "./kernel.ts";
 
-export type { OverdueRule, QueueShare };
+export type { OverdueRule, PickTier, QueueShare };
 
 /** One candidate: a piece of work that waits in a queue. */
 export interface MultiqueueCandidate {
@@ -55,6 +55,8 @@ export interface MultiqueuePick {
   readonly load: number;
   /** The aging of the queue, from 0 to 1. */
   readonly aging: number;
+  /** The rule that gave the pick. */
+  readonly tier: PickTier;
 }
 
 /**
@@ -116,7 +118,7 @@ export function multiqueueOrder(input: MultiqueueInput, limit: number = Number.P
     },
     limit,
   );
-  return picks.map((pick) => ({ candidate: pick.entry.candidate, target: pick.target, load: pick.load, aging: pick.aging }));
+  return picks.map((pick) => ({ candidate: pick.entry.candidate, target: pick.target, load: pick.load, aging: pick.aging, tier: pick.tier }));
 }
 
 /** This function gives the next pick of the multiqueue policy, or `null` when no candidate of a known queue waits. */

@@ -78,7 +78,7 @@ A `SchedulerState` has these parts:
 | Part | Content |
 | --- | --- |
 | `resources` | The resources and the capacity of each. |
-| `tree` | The tree of the queues, with the share of each queue and an optional spill queue for each level. |
+| `tree` | The tree of the queues, with the share of each queue and an optional spill queue for each level. The optional field `last` names the queue of the last tier. |
 | `waiting` | The jobs that wait. The order of the list decides the last tie of a policy. |
 | `running` | The jobs that started, with the time of each start. |
 | `ended` | One record for each start that ended: complete, or stopped and back in its queue. |
@@ -91,6 +91,8 @@ A `SchedulerState` has these parts:
 The size of a job is one number or a law of sizes. A law is a `DistributionSpec` of `@mark1russell7/rigor-generators`, for example the measured sizes of earlier jobs. `sizeQuantile(size, p)` gives a quantile of a size. `sizeRemaining(size, done, p)` gives a quantile of the rest of a size after a done part. The tick does not read the size: it is data for a policy or for a simulator.
 
 The field `deadline` of a job is optional. It is the time at which the job is due. The tick does not read it: it is data for a policy.
+
+The field `score` of a job is optional. It is a rank that the host calculates, for example the cost of delay over the size. A higher score comes first in the policy `score-order`.
 
 ## The tick
 
@@ -351,6 +353,24 @@ const blocks = enumerateSpace(SCENARIO_POLICY_SPACE, { mode: "sample", n: 10, se
 | `multiqueue` | `windowHours` | 0 to 8760 | 24 |
 | `worth-per-token` | `values` | `priors` or `measured` | `priors` |
 
+`scenarioRun(policy, tree)` gives the policy of the engine and the tree of queues that run the policy of a scenario. Give the two to `forwardRun`, and the plan of a scenario needs no second implementation:
+
+```ts
+import { scenarioRun, type QueueTree } from "@mark1russell7/scheduler";
+
+const queues: QueueTree = { queues: [{ id: "build", share: 2 }, { id: "docs", share: 1 }], spill: null, last: "other" };
+scenarioRun({ id: "cost-of-delay", params: {} }, queues).policy; // { kind: "score-order" }
+scenarioRun({ id: "fair-share", params: {} }, queues).tree.queues.map((queue) => queue.share); // [1, 1]
+```
+
+| Policy of the scenario | Policy of the engine | The tree |
+| --- | --- | --- |
+| `multiqueue` | `multiqueue`, with the times in milliseconds | No change. |
+| `fair-share` | `multiqueue`, with no aging and a window of one day | Equal shares and no spill queue. |
+| `priority` | `priority-order` | No change. |
+| `due-date` | `due-order` | No change. |
+| `cost-of-delay`, `worth-per-token` | `score-order`. The caller sets the `score` of each job. | No change. |
+
 ## The pace of a meter
 
 An account has a meter that goes from 0 to 100 points in a window, for example a week. `pacePlan` gives the count of units that can run at once, so that the account lasts its window. The count is the capacity of a resource of the engine, and no caller counts again:
@@ -392,6 +412,7 @@ Each queue has a share of the workers. The queue that is furthest below its targ
 - An overdue job goes before the other jobs of its priority. It does not go before a job of a better priority.
 - Across the queues, an overdue first job gets the next pick, also over the shares. The best priority goes first, then the oldest job.
 - With the param `urgent`, each job of a priority up to `urgentMaxPriority` is overdue at once. Thus it goes before each job of a worse priority, also over the shares.
+- A queue with the flag `first` goes before the other queues of its level. While it has a job that can start, it gets each pick, also over an overdue job of another queue.
 
 | Param | Default | Content |
 | --- | --- | --- |
@@ -403,7 +424,17 @@ Each queue has a share of the workers. The queue that is furthest below its targ
 | `urgent` | `false` | With `true`, each job of a priority up to `urgentMaxPriority` is overdue at once. |
 | `urgentMaxPriority` | 0 | The largest priority number that is urgent. |
 
-Each pick has the facts of each level of the tree: the queue, its target, its load and its aging.
+Each pick has the facts of each level of the tree: the queue, its target, its load and its aging. The fact `tier` tells that the rule `urgent` or `overdue` gave the pick. A pick by the shares has no `tier`.
+
+### The last tier
+
+The field `last` of the tree is the id of a queue that is not in the list of the queues. It is the queue of the jobs that no other queue takes:
+
+- A job of the last tier starts only when no other queue gives a pick. The jobs start in the order of the state.
+- The tier has no share, no aging and no overdue rule. Its jobs do not change the target of another queue.
+- The policy `multiqueue` and the share policies have this tier. A pick of it has no levels.
+- A policy that does not read the tree picks from all jobs, also from the queue of the last tier.
+- `withLastTier(definition)` gives the tier to a policy of a host.
 
 ## The single-queue policies
 
@@ -416,6 +447,14 @@ Each of these policies reads the jobs that can start as one queue. It does not r
 | `shortest-job` | The smallest estimate of the size: the median, or the quantile `p` of the law. | `estimate`: `median`. `p`: 0.9, for `estimate: "quantile"`. |
 | `shortest-remaining` | The smallest estimate of the rest of the size. The done part is the time of the earlier starts that stopped. | The params of `shortest-job`, and `unitMs`: 1. |
 | `earliest-deadline` | The earliest `deadline`. A job with no deadline comes after each job with a deadline. | None. |
+
+Three more policies also read the jobs that can start as one queue. In a tie, the order of the waiting jobs of the state decides, not the wait. Use them when the host keeps its jobs in an order of its own.
+
+| Kind | The job that starts first |
+| --- | --- |
+| `priority-order` | The lowest priority number, with no aging. |
+| `score-order` | The highest `score`. A job with no score comes after each job with a score. |
+| `due-order` | The earliest `deadline`, then the lowest priority number. A job with no deadline comes last. |
 
 No policy stops a running job. A policy that reads a law of sizes fixes each range parameter of the law from the seed of the pick.
 
@@ -807,6 +846,9 @@ plan.costs.map((cost) => [cost.policy, cost.ratio]); // continue 1, clear 0.62, 
 - The urgent tier and the overdue tier of the engine policy give the picks of the flat entry for the same tiers.
 - A record of the picks of the multiqueue holds each pick of the policy. Only a breaking change of the order changes the record.
 - A record of the forward plan holds each pick, lane, start and end of the forward run. It has a recorded plan of a real queue of work, with 232 picks, and 120 seeded inputs.
+- A record of the plan of each scenario policy holds each pick, lane, start and end of the first implementation. It has the recorded plan and 60 seeded inputs, with a last tier, a first queue and an urgent rule. A run with no last tier or with no first queue fails this test.
+- Each state-order policy gives the stable sort of the jobs by its rank.
+- The jobs of the last tier do not change the picks of the other queues.
 - In a forward run, a lane runs one job at a time, and a job starts after each of its dependencies ends.
 - A recorded table holds the waits and the use of each policy on two recorded inputs. On seeded inputs, the use of each row is the busy time of the lanes.
 - A move of each time of the input moves each pick of a forward run by the same time.

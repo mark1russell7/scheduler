@@ -14,6 +14,11 @@ export interface QueueShare {
   readonly id: string;
   /** The weight of the queue, above 0. A queue with the share 2 gets two times the workers of a queue with the share 1. */
   readonly share: number;
+  /**
+   * With `true`, the queue goes first. While a first queue of a level has an entry, only the first queues compete.
+   * They also go before an overdue entry of another queue. The other queues then count as queues with no work.
+   */
+  readonly first?: boolean | undefined;
 }
 
 /** The facts of one entry that the share rule reads. */
@@ -63,6 +68,15 @@ export interface ShareInput<E extends ShareEntry> {
   readonly overdue?: OverdueRule | readonly OverdueRule[] | undefined;
 }
 
+/**
+ * The rule that gave a pick:
+ *
+ * - `urgent`: a tier of the overdue rule with the wait 0 holds the entry.
+ * - `overdue`: only a tier with a longer wait holds the entry.
+ * - `share`: the shares and the aging gave the pick.
+ */
+export type PickTier = "urgent" | "overdue" | "share";
+
 /** One pick of the share rule, with the facts of its queue at the time of the pick. */
 export interface SharePick<E> {
   readonly entry: E;
@@ -72,6 +86,8 @@ export interface SharePick<E> {
   readonly load: number;
   /** The aging of the queue, from 0 to 1. */
   readonly aging: number;
+  /** The rule that gave the pick. */
+  readonly tier: PickTier;
 }
 
 /** The largest difference of two scores that is a tie. */
@@ -96,6 +112,7 @@ export function shareProblems(queues: readonly QueueShare[], spill: string | nul
     else if (seen.has(queue.id)) problems.push(`The queue ${queue.id} is in the list two times.`);
     seen.add(queue.id);
     if (typeof queue.share !== "number" || !Number.isFinite(queue.share) || queue.share <= 0) problems.push(`The queue ${queue.id} needs a share above 0.`);
+    if (queue.first !== undefined && typeof queue.first !== "boolean") problems.push(`The queue ${queue.id} has a flag first that is not true or false.`);
   }
   if (spill !== null && !seen.has(spill)) problems.push(`The spill queue ${spill} is not in the list of queues.`);
   return problems;
@@ -185,6 +202,7 @@ function inQueueOrder<E extends ShareEntry>(entries: readonly E[], warm: Readonl
  * - The aging of a queue grows with the wait of its oldest entry, up to one full worker after `agingMs`.
  * - A tie of the scores goes to the queue with the larger aging, then to the first queue of the list.
  * - An entry is overdue when one tier of the overdue rule holds it.
+ * - While a queue with the flag `first` has an entry, only the queues with the flag compete. The loads of all queues still count.
  * - When the first entry of a queue is overdue, an overdue first entry gets the pick, also over the shares.
  * - Of the overdue first entries, the best priority goes first, then the oldest entry. The score decides the last tie.
  *
@@ -196,7 +214,9 @@ export function shareOrder<E extends ShareEntry>(input: ShareInput<E>, limit: nu
   const known = new Set(input.queues.map((queue) => queue.id));
   const warm = new Set(input.warm);
   const tiers = overdueTiers(input.overdue);
-  const late = (entry: E): boolean => tiers.some((tier) => entry.priority <= tier.maxPriority && input.now - entry.since >= tier.afterMs);
+  const holds = (tier: OverdueRule, entry: E): boolean => entry.priority <= tier.maxPriority && input.now - entry.since >= tier.afterMs;
+  const late = (entry: E): boolean => tiers.some((tier) => holds(tier, entry));
+  const tierOf = (entry: E): PickTier => (tiers.some((tier) => tier.afterMs === 0 && holds(tier, entry)) ? "urgent" : "overdue");
   const grouped = new Map<string, E[]>();
   for (const queue of input.queues) grouped.set(queue.id, []);
   for (const entry of input.entries) if (known.has(entry.queue)) grouped.get(entry.queue)?.push(entry);
@@ -207,21 +227,25 @@ export function shareOrder<E extends ShareEntry>(input: ShareInput<E>, limit: nu
   for (const queue of input.queues) loads[queue.id] = Math.max(0, own(input.running, queue.id) ?? 0) + Math.max(0, own(input.served, queue.id) ?? 0);
   let workers = Object.values(loads).reduce((sum, n) => sum + n, 0);
   const picks: SharePick<E>[] = [];
+  const waits = (id: string): boolean => (lists.get(id)?.length ?? 0) > 0;
+  const firstQueues = new Set(input.queues.filter((queue) => queue.first === true).map((queue) => queue.id));
   while (picks.length < limit) {
-    const hasWork = (id: string): boolean => (lists.get(id)?.length ?? 0) > 0;
+    // While a first queue has an entry, only the first queues compete.
+    const onlyFirst = [...firstQueues].some(waits);
+    const hasWork = (id: string): boolean => waits(id) && (!onlyFirst || firstQueues.has(id));
     const target = shareTargets(input.queues, input.spill, loads, hasWork, workers + 1);
     let best: { id: string; score: number; aging: number } | null = null;
     // An overdue first entry of a queue gets the next pick. Of these entries, the best priority goes first, then the oldest.
     let first: ShareEntry | null = null;
     for (const queue of input.queues) {
-      const head = lists.get(queue.id)?.[0];
+      const head = hasWork(queue.id) ? lists.get(queue.id)?.[0] : undefined;
       if (head === undefined || !head.late) continue;
       const { entry } = head;
       if (first === null || entry.priority < first.priority || (entry.priority === first.priority && entry.since < first.since)) first = entry;
     }
     for (const queue of input.queues) {
       const list = lists.get(queue.id) ?? [];
-      const head = list[0];
+      const head = hasWork(queue.id) ? list[0] : undefined;
       if (head === undefined) continue;
       // With an overdue first entry, only the queues whose overdue first entry has the same priority and wait compete.
       if (first !== null && !(head.late && head.entry.priority === first.priority && head.entry.since === first.since)) continue;
@@ -233,7 +257,7 @@ export function shareOrder<E extends ShareEntry>(input: ShareInput<E>, limit: nu
     if (best === null) break;
     const entry = lists.get(best.id)?.shift()?.entry;
     if (entry === undefined) break;
-    picks.push({ entry, target: target.get(best.id) ?? 0, load: loads[best.id] ?? 0, aging: best.aging });
+    picks.push({ entry, target: target.get(best.id) ?? 0, load: loads[best.id] ?? 0, aging: best.aging, tier: first === null ? "share" : tierOf(entry) });
     loads[best.id] = (loads[best.id] ?? 0) + 1;
     workers += 1;
   }

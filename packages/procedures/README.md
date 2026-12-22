@@ -26,6 +26,7 @@ The package is not on npm at this time. In this repository, use it with `workspa
 | `scheduler.topology` | The input of `simulateTopologies`: the items, the laws of the calls, the topologies, the units, the context terms, the speed, the limits, the runs and the seed | For each topology, the cost in each unit with bands, the workers, the finish, the peaks and the CI money, and a record with the canonical hashes: the value of `simulateTopologies`. |
 | `scheduler.contextChoice` | `calls`, `context`, `weights` and the optional `options` of `contextChoice` | The cost of each context policy for one item and the choice of the rule: the value of `contextChoice`. |
 | `scheduler.pace` | `window`, `now`, `readings`, `units` and an optional `rule` | The count of units that lets an account with a meter last its window: the value of `pacePlan`. |
+| `scheduler.scenarioRun` | `policy`: the policy that `scheduler.scenarioPolicy` gives, `tree`: the tree of the queues | The policy of the engine and the tree of queues for `scheduler.forward`: the value of `scenarioRun`. |
 
 Each time is in milliseconds and comes from the input, because the engine has no clock.
 
@@ -73,7 +74,7 @@ The span and the log record of `scheduler.scenarioPolicy` have the count of the 
 
 The procedures of the context plan have no policy id. The span and the log record of `scheduler.contextPlan` have the calls and the count of the policies. They also have the index of the choice in `CONTEXT_POLICIES` and the margin. Those of `scheduler.affinity` have the count of the candidates and of the moved candidates. Those of `scheduler.parents` have the count of the jobs, of the groups and of the groups with a parent.
 
-The span and the log record of `scheduler.pace` have the count of the readings, the count of the units, the use and the lead.
+The span and the log record of `scheduler.pace` have the count of the readings, the count of the units, the use and the lead. Those of `scheduler.scenarioRun` have the count of the top queues and of the params, and no policy id.
 
 The package registers no provider. A host starts OpenTelemetry, for example with `@mark1russell7/otel-ts/node`. With no provider, the signals do nothing.
 

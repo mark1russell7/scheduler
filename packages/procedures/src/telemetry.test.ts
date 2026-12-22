@@ -86,9 +86,9 @@ describe("the telemetry of a call", () => {
     expect(span?.status.code).toBe(SpanStatusCode.ERROR);
     expect(span?.attributes["error.type"]).toBe("VALIDATION_ERROR");
     expect(span?.events.map((event) => event.name)).toEqual(["exception"]);
-    // A kind that the package does not know has the policy id _OTHER.
-    const refusedPolicy = (refused as { policy?: { kind: string } }).policy;
-    const policyIdOfRefused = refusedPolicy === undefined ? policyIds : policyId(refusedPolicy);
+    // The policy of a scenario is not a policy of the engine, so it has no kind. A kind that the package does not know has the policy id _OTHER.
+    const refusedPolicy = (refused as { policy?: { kind?: string } }).policy;
+    const policyIdOfRefused = refusedPolicy?.kind === undefined ? policyIds : policyId({ kind: refusedPolicy.kind });
     const attributes = { "scheduler.procedure": `scheduler.${name}`, ...pointPolicyOf(policyIdOfRefused), "error.type": "VALIDATION_ERROR" };
     expect(await enginePoints()).toEqual([
       { name: "scheduler.call.duration", attributes },

@@ -27,6 +27,7 @@
         ],
         "rest": [
           "src/hybrid.ts",
+          "src/last-tier.ts",
           "src/model.ts",
           "src/pace.ts",
           "src/policies.ts",
@@ -34,6 +35,7 @@
           "src/rank.ts",
           "src/replay.ts",
           "src/scenario-policy.ts",
+          "src/scenario-run.ts",
           "src/size.ts"
         ]
       },

@@ -10,6 +10,7 @@ import {
   policyTable,
   recordTick,
   replay,
+  scenarioRun,
   stateAt,
   tick,
   type ForwardInput,
@@ -22,7 +23,7 @@ import {
 } from "@mark1russell7/scheduler";
 import { affinityOrder, contextPlan, parentPlans, type ContextPlanInput } from "@mark1russell7/scheduler/context";
 import { contextChoice, simulateTopologies, type ContextTerms, type TopologyInput } from "@mark1russell7/scheduler/topology";
-import type { AffinityInput, CompareInput, ContextChoiceInput, ExplainInput, ParentsInput, ReplayInput, ScenarioPolicyInput, StateInput, TableInput, TickInput } from "../src/index.ts";
+import type { AffinityInput, CompareInput, ContextChoiceInput, ExplainInput, ParentsInput, ReplayInput, ScenarioPolicyInput, ScenarioRunInput, StateInput, TableInput, TickInput } from "../src/index.ts";
 
 /** A text of the input. The signals of a good call do not hold it. */
 export const PRIVATE_TEXT = "synthetic-private-text";
@@ -133,7 +134,7 @@ const contextChoiceInput: ContextChoiceInput = { calls: 40, context: { ...contex
  * The policy ids are the value of the attribute `scheduler.policy` of a good call, or `undefined` for a call with no policy.
  */
 export interface Case {
-  readonly name: "tick" | "replay" | "explain" | "forward" | "picks" | "plan" | "compare" | "state" | "table" | "scenarioPolicy" | "contextPlan" | "affinity" | "parents" | "topology" | "contextChoice" | "pace";
+  readonly name: "tick" | "replay" | "explain" | "forward" | "picks" | "plan" | "compare" | "state" | "table" | "scenarioPolicy" | "contextPlan" | "affinity" | "parents" | "topology" | "contextChoice" | "pace" | "scenarioRun";
   readonly policyIds?: string | readonly string[];
   readonly input: object;
   readonly expected: () => unknown;
@@ -141,6 +142,9 @@ export interface Case {
   readonly refused?: object;
   readonly counts: Readonly<Record<string, number>>;
 }
+
+// The queues have the private text as an id. The fair share gives a new tree with equal shares.
+const scenarioRunInput: ScenarioRunInput = { policy: { id: "fair-share", params: {} }, tree: { queues: [{ id: PRIVATE_TEXT, share: 3 }, { id: "docs", share: 1 }], spill: "docs", last: "rest" } };
 
 const unknownPolicy: PolicySpec = { kind: "no-such-policy" };
 
@@ -230,6 +234,13 @@ export const CASES: readonly Case[] = [
     input: scenarioPolicyInput,
     expected: () => parseScenarioPolicy(scenarioPolicyInput.policy),
     counts: { "scheduler.problems": 1 },
+  },
+  {
+    name: "scenarioRun",
+    input: scenarioRunInput,
+    expected: () => scenarioRun(scenarioRunInput.policy, scenarioRunInput.tree),
+    refused: { ...scenarioRunInput, policy: { id: "multiqueue", params: {} } },
+    counts: { "scheduler.queues": 2, "scheduler.policy.params": 2 },
   },
   {
     name: "contextPlan",

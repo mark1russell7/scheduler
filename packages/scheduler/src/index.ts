@@ -14,6 +14,8 @@ export type { PickLevel, PolicyChoice, PolicyDefinition, PolicyParams, PolicyReg
 export { POLICIES } from "./policies.ts";
 export { SCENARIO_PARAM_ABOUT, SCENARIO_POLICIES, SCENARIO_POLICY_PARAMS, SCENARIO_POLICY_SPACE, SCENARIO_POLICY_SPACE_NAME, isScenarioPolicyId, parseScenarioPolicy, scenarioPolicyConfig, scenarioPolicyOf } from "./scenario-policy.ts";
 export type { ParsedScenarioPolicy, ScenarioPolicy, ScenarioPolicyId } from "./scenario-policy.ts";
+export { scenarioRun } from "./scenario-run.ts";
+export type { ScenarioRun } from "./scenario-run.ts";
 export { DISPATCH_MEASURES, MAX_TERM_DEPTH, POLICY_COMBINATORS, PORTFOLIO_PICKS, hybridPolicy, policyTerm, resolveTerm, termProblems, termText, viewMeasure } from "./hybrid.ts";
 export type { DispatchMeasure, PolicyTerm, PortfolioPick } from "./hybrid.ts";
 export { readyJobs, tick } from "./tick.ts";
@@ -36,5 +38,6 @@ export { MULTIQUEUE_PARAMS, MULTIQUEUE_POLICY } from "./multiqueue/policy.ts";
 export { EARLIEST_DEADLINE_POLICY, FIFO_POLICY, SHORTEST_JOB_POLICY, SHORTEST_REMAINING_POLICY, STRICT_PRIORITY_POLICY } from "./single-queue/policy.ts";
 export { DRF_POLICY, FAIR_SHARE_POLICY, LOTTERY_POLICY, STRIDE_POLICY } from "./share/policy.ts";
 export { BACKFILL_POLICY, CONSERVATIVE_BACKFILL_POLICY } from "./backfill/policy.ts";
+export { DUE_ORDER_POLICY, PRIORITY_ORDER_POLICY, SCORE_ORDER_POLICY } from "./state-order/policy.ts";
 export { shareOrder, shareProblems, shareTargets } from "./multiqueue/kernel.ts";
-export type { OverdueRule, QueueShare, ShareEntry, ShareInput, SharePick } from "./multiqueue/kernel.ts";
+export type { OverdueRule, PickTier, QueueShare, ShareEntry, ShareInput, SharePick } from "./multiqueue/kernel.ts";

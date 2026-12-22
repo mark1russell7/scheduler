@@ -82,7 +82,7 @@ export function tickOrder(input: MultiqueueInput, limit: number = Number.POSITIV
     const candidate = candidates.get(pick.job);
     const level = pick.levels[0];
     if (candidate === undefined || level === undefined || pick.levels.length !== 1) throw new Error(`The pick of ${pick.job} has no candidate or not one level.`);
-    return { candidate, target: level.target, load: level.load, aging: level.aging };
+    return { candidate, target: level.target, load: level.load, aging: level.aging, tier: level.tier ?? "share" };
   });
 }
 
