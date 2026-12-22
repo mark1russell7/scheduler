@@ -28,6 +28,7 @@ The package is not on npm at this time. In this repository, use it with `workspa
 - **The single-queue policies.** First in first out, strict priority with aging, the shortest job first, the shortest remaining time and the earliest deadline first.
 - **The share policies.** Fair share with decayed usage, stride, lottery and dominant resource fairness. Each one reads the tree of queues and the shares.
 - **The backfill policies.** EASY backfill gives a reservation to the first job that cannot start. Conservative backfill gives a reservation to each waiting job.
+- **The lease queue policy.** It gives the grants of a lease broker: an urgent tier, aging in steps, and a hold for the first job of the queue.
 - **Hybrid policies.** A term of the combinators `sequence`, `fallback`, `portfolio` and `dispatch` joins policies into one policy. A term is JSON data.
 - **The policies of a scenario.** `SCENARIO_POLICY_SPACE` is a strategy space of the policies that a scenario names. `parseScenarioPolicy` is its config check.
 
@@ -499,6 +500,23 @@ For a group, the two kinds use the sum of the claims of the group. EASY backfill
 
 The tick gives the policy the jobs that cannot start in `view.blocked`, and the jobs that a running job waits for in `view.needed`. A policy of a host can read them too.
 
+## The lease queue policy
+
+The kind `lease-queue` is the queue of a lease broker, for example the memory leases of the jobs on one computer. The broker sends its facts as events, and one tick gives its grants:
+
+- A nested job goes first, and a job that a running job waits for goes first too. The hold does not stop them.
+- Then comes a job whose priority number is at most `urgentMaxPriority`. No wait lifts another job above it.
+- Then comes the lowest priority number less the aging. Each full `agingMs` of the wait lowers the number by 1.
+- The first job of the queue gets a hold after it waited `headWaitMs`. An urgent job gets its hold at once.
+- With a hold, a later job starts when it ends before the start of the hold, or when it fits in the extra room.
+- A job of an unknown length has a size of `unknownMs` or more. It passes the first job only while that job waited at most `unknownWaitMs`.
+
+`leaseHoldOf(view, params)` gives the hold of a view: the first job, the start of the hold and its extra room.
+
+`backfill` gives a reservation to the first job that cannot start, at each pick. `lease-queue` gives a hold only to the first job of the queue at the start of the tick.
+
+The file `test/lease-log.json` has 42 recorded logs of the broker of `headroom`, with more than 1000 grants. The replay of each log gives the same grants at the same times. The logs come from runs of the broker on a counted room.
+
 ## Hybrid policies
 
 A hybrid policy is a term of the combinators of `@mark1russell7/strategy-space`. A term is JSON data: a config of the policy space, or a combinator with its arguments.
@@ -833,6 +851,8 @@ plan.costs.map((cost) => [cost.policy, cost.ratio]); // continue 1, clear 0.62, 
 - A pick of the backfill policy after the head does not move the shadow time of the head later. When each job needs one slot, backfill gives the picks of first in first out.
 - A pick of the conservative backfill policy does not move the reservation of a waiting job later, also with groups. When each job needs one slot, it gives the picks of first in first out.
 - Conservative backfill and EASY backfill give other picks on a seeded set of states.
+- The replay of each recorded log of a lease broker gives the grants of the broker. The policies `fifo`, `strict-priority` and `backfill` give other grants.
+- Two fresh processes give the same picks for the recorded logs and for each policy of the registry. The determinism gate (`bench/replay.ts`) reads this in CI, and its flip adds a value of the process.
 - In no tick does a part of a group start while the rest of the group waits. Each policy of the registry and a seeded sample of hybrids keep a safe order and end each job of each load with groups. Without the group rule this test fails.
 - With aging, a stream of new jobs of a high priority does not hold back a job of a low priority without end.
 - A recorded history replays pick for pick, also from stored JSON text.
@@ -878,6 +898,8 @@ plan.costs.map((cost) => [cost.policy, cost.ratio]); // continue 1, clear 0.62, 
 - The forward run with lanes does not take a group, because each lane picks one job. A run with no lanes takes groups.
 - A tick with a limit of picks does not start a group with more jobs than the rest of the limit.
 - Conservative backfill plans with the estimates of the sizes. A run that is longer than its estimate can delay a reservation, as in EASY backfill.
+- The lease queue policy reads counted amounts only. The measured memory, the loans, the conditions and the conflict rules of a broker stay in the broker.
+- Two ticks of the lease queue at one time read the queue as one tick.
 - A hybrid keeps no state between picks. A combinator with a memory across ticks, for example a rotation of its arguments, is not in the package.
 - The simulator gives each job one worker, and it takes no nested jobs and no start groups.
 - A stream of new jobs has the whole part of its rate on each day, and one more job with the chance of the fraction. It is not a Poisson draw.

@@ -23,7 +23,7 @@ const T = Date.parse("2099-01-05T12:00:00Z");
 const DAY = 86_400_000;
 
 /** The kinds of the registry of the package, in its order. */
-const KINDS = ["multiqueue", "fifo", "strict-priority", "shortest-job", "shortest-remaining", "earliest-deadline", "fair-share", "stride", "lottery", "drf", "backfill", "conservative-backfill", "priority-order", "score-order", "due-order"];
+const KINDS = ["multiqueue", "fifo", "strict-priority", "shortest-job", "shortest-remaining", "earliest-deadline", "fair-share", "stride", "lottery", "drf", "backfill", "conservative-backfill", "priority-order", "score-order", "due-order", "lease-queue"];
 
 /** A policy for tests: it takes the first job that can start. */
 const FIRST: PolicyDefinition = { kind: "first", params: [], next: (view) => (view.ready[0] === undefined ? null : { job: view.ready[0].id }) };
@@ -156,9 +156,9 @@ describe("the policies as a strategy space", () => {
     const configs = [...enumerateSpace(space, { mode: "sample", n: 30, seed: 7 }), ...enumerateSpace(space, { mode: "grid", levels: 2 })];
     // The grid has 60 configs of the multiqueue, 1 of fifo, 2 of strict-priority, 3 of shortest-job, 6 of shortest-remaining and 1 of earliest-deadline.
     // The share policies add 2 of fair-share, 2 of stride, 1 of lottery and 1 of drf. The backfill adds 6, and the conservative backfill adds 6.
-    // The three state-order policies add 1 each.
-    expect(configs).toHaveLength(124);
-    expect(spaceSize(space, { levels: 2 }).base).toBe(94n);
+    // The three state-order policies add 1 each. The lease queue adds 384: 2 values of each of its 6 params, and 6 estimates and units.
+    expect(configs).toHaveLength(508);
+    expect(spaceSize(space, { levels: 2 }).base).toBe(478n);
     const state = sample();
     expect(stateProblems(state)).toEqual([]);
     const overdue = new Set<boolean>();

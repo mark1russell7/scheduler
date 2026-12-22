@@ -6,6 +6,8 @@
 # The gate: the ratio head / base of each case is at most the limit of its count of ready jobs (tick-limits.json).
 # Each limit is the worst ratio of 5 CI jobs plus their spread. The read prints the limits that its jobs give.
 # The job flip slows the tick of the branch 2 times, and it passes only when the gate blocks.
+# The job determinism runs the recorded logs and each policy in fresh processes. Each process must give the same picks,
+# and the picks of the logs must be the recorded grants. Its last step adds a value of the process, so the gate must block.
 # The job changes gives the match, and the job Bench OK gives the result.
 name: Bench
 
@@ -40,6 +42,7 @@ jobs:
             packages/scheduler/src/**
             !packages/scheduler/src/**/*.test.ts
             packages/scheduler/bench/**
+            packages/scheduler/test/lease-log.*
             packages/scheduler/package.json
             pnpm-lock.yaml
             .github/workflows/bench.yml
@@ -132,10 +135,30 @@ jobs:
       - name: The gate blocks the slowed tick
         run: node packages/scheduler/bench/tick.ts read --records records --expect block
 
+  determinism:
+    needs: changes
+    if: needs.changes.outputs.match == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@65585918a1ed98de2cc1bcaa236f3e9fb19a7771 # main
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: pnpm
+      - uses: mark1russell7/template/.github/actions/pnpm-install@65585918a1ed98de2cc1bcaa236f3e9fb19a7771 # main
+      - name: Each process gives the same picks
+        run: node packages/scheduler/bench/replay.ts
+      - name: The gate blocks picks that change with the process
+        run: node packages/scheduler/bench/replay.ts --drift --expect block
+
   bench-ok:
     name: Bench OK
     if: ${{ !cancelled() }}
-    needs: [changes, measure, verdict, flip]
+    needs: [changes, measure, verdict, flip, determinism]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions: {}

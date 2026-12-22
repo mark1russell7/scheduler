@@ -34,7 +34,9 @@ type JobPlace: build/state-at.d.ts#JobPlace
 type JobSize: build/size.chunk.d.ts#JobSize
 type JobTimes: build/state-at.d.ts#JobTimes
 type JobWait: build/index.d.ts#JobWait
+LEASE_QUEUE_POLICY: build/index.d.ts#LEASE_QUEUE_POLICY
 LOTTERY_POLICY: build/index.d.ts#LOTTERY_POLICY
+type LeaseHold: build/index.d.ts#LeaseHold
 MAX_TERM_DEPTH: build/index.d.ts#MAX_TERM_DEPTH
 MULTIQUEUE_PARAMS: build/index.d.ts#MULTIQUEUE_PARAMS
 MULTIQUEUE_POLICY: build/index.d.ts#MULTIQUEUE_POLICY
@@ -120,6 +122,7 @@ forwardProblems: build/index.d.ts#forwardProblems
 forwardRun: build/index.d.ts#forwardRun
 hybridPolicy: build/index.d.ts#hybridPolicy
 isScenarioPolicyId: build/index.d.ts#isScenarioPolicyId
+leaseHoldOf: build/index.d.ts#leaseHoldOf
 numberParam: build/policy.chunk.d.ts#numberParam
 paceEvent: build/index.d.ts#paceEvent
 pacePlan: build/index.d.ts#pacePlan
@@ -779,8 +782,18 @@ interface JobWait {
   readonly reasons: readonly WaitReason[];
 }
 
+### build/index.d.ts#LEASE_QUEUE_POLICY
+export declare const LEASE_QUEUE_POLICY: PolicyDefinition;
+
 ### build/index.d.ts#LOTTERY_POLICY
 export declare const LOTTERY_POLICY: PolicyDefinition;
+
+### build/index.d.ts#LeaseHold
+interface LeaseHold {
+  readonly head: Job;
+  readonly time: number | undefined;
+  readonly extra: Amounts;
+}
 
 ### build/index.d.ts#MAX_TERM_DEPTH
 export declare const MAX_TERM_DEPTH: number;
@@ -1111,6 +1124,9 @@ export declare function hybridPolicy(kind: string, term: PolicyTerm, registry?: 
 
 ### build/index.d.ts#isScenarioPolicyId
 export declare function isScenarioPolicyId(value: unknown): value is ScenarioPolicyId;
+
+### build/index.d.ts#leaseHoldOf
+export declare function leaseHoldOf(view: PolicyView, params: PolicyParams): LeaseHold | undefined;
 
 ### build/index.d.ts#paceEvent
 export declare function paceEvent(plan: PacePlan, resource: string, at: number): FactEvent;

@@ -38,6 +38,8 @@ export { MULTIQUEUE_PARAMS, MULTIQUEUE_POLICY } from "./multiqueue/policy.ts";
 export { EARLIEST_DEADLINE_POLICY, FIFO_POLICY, SHORTEST_JOB_POLICY, SHORTEST_REMAINING_POLICY, STRICT_PRIORITY_POLICY } from "./single-queue/policy.ts";
 export { DRF_POLICY, FAIR_SHARE_POLICY, LOTTERY_POLICY, STRIDE_POLICY } from "./share/policy.ts";
 export { BACKFILL_POLICY, CONSERVATIVE_BACKFILL_POLICY } from "./backfill/policy.ts";
+export { LEASE_QUEUE_POLICY, leaseHoldOf } from "./lease-queue/policy.ts";
+export type { LeaseHold } from "./lease-queue/policy.ts";
 export { DUE_ORDER_POLICY, PRIORITY_ORDER_POLICY, SCORE_ORDER_POLICY } from "./state-order/policy.ts";
 export { shareOrder, shareProblems, shareTargets } from "./multiqueue/kernel.ts";
 export type { OverdueRule, PickTier, QueueShare, ShareEntry, ShareInput, SharePick } from "./multiqueue/kernel.ts";
