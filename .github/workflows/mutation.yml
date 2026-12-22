@@ -1,0 +1,87 @@
+# The mutation tests of the engine and of its procedures, with the shared workflow reusable-mutation.yml of the
+# template (CI.md "Mutation"). The lane file mutation.json names the groups of modules and their gates. Each gate is
+# the score of its group in the first full run, rounded down. A group under its gate fails. The group plan has one
+# point less, because its first score was 0.01 above a whole percent and a time-out can move a score.
+# Each group reads all the tests (vitest.related false), so each group has its own gate. A new source file of the
+# engine is in the group core or policies. The group core has two parts on two runners, and its gate reads them together.
+# A group with no gate only reports its score. Its gate comes from its first full run.
+#
+# - A pull request mutates only its changed files.
+# - A pull request that changes the lane, this workflow or a test config mutates all files.
+# - Each week, a run mutates all files.
+#
+# The job scope gives the files, and the job Mutation OK gives the result. The action gate-summary reads a job with
+# the id changes as a job of the action changes, so this job has another id.
+name: Mutation
+
+on:
+  pull_request:
+  schedule:
+    - cron: "52 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mutation-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  STATED_JOBS: 9
+  STATED_JOB_MINUTES: 150
+  STATED_REASON: one runner for each group of the engine and one for the procedures
+
+jobs:
+  scope:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pull-requests: read
+    outputs:
+      all: ${{ steps.lane.outputs.match }}
+      files: ${{ steps.files.outputs.files }}
+    steps:
+      # A change of these files can change each score, so it starts all files.
+      - id: lane
+        uses: mark1russell7/template/.github/actions/changes@65585918a1ed98de2cc1bcaa236f3e9fb19a7771 # main
+        with:
+          paths: |
+            mutation.json
+            mutation-disables.json
+            .github/workflows/mutation.yml
+            packages/scheduler/vitest.config.ts
+            packages/procedures/vitest.config.ts
+      - id: files
+        name: The changed files of the pull request
+        if: github.event_name == 'pull_request' && steps.lane.outputs.match != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$NUMBER/files" --jq '.[] | select(.status != "removed") | .filename')
+          { echo "files<<END_OF_FILES"; echo "$files"; echo "END_OF_FILES"; } >> "$GITHUB_OUTPUT"
+
+  mutation:
+    needs: scope
+    uses: mark1russell7/template/.github/workflows/reusable-mutation.yml@65585918a1ed98de2cc1bcaa236f3e9fb19a7771 # main
+    with:
+      # An empty list mutates all files.
+      changed: ${{ needs.scope.outputs.all != 'true' && needs.scope.outputs.files || '' }}
+
+  mutation-ok:
+    name: Mutation OK
+    if: ${{ !cancelled() }}
+    needs: [scope, mutation]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: {}
+    steps:
+      - uses: mark1russell7/template/.github/actions/gate-summary@65585918a1ed98de2cc1bcaa236f3e9fb19a7771 # main
+        with:
+          needs: ${{ toJSON(needs) }}
+          gate: mutation
