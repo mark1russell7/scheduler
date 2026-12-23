@@ -30,6 +30,7 @@ The package is not on npm at this time. In this repository, use it with `workspa
 | `scheduler.levelCheck` | `policies` and `boxes` | The problems of a tree of boxes: the value of `levelProblems`. An empty list is a good tree. |
 | `scheduler.levelReorg` | `tree` and `ask` | The steps that let one share of a box grow: the value of `levelReorg`. |
 | `scheduler.scenarioRun` | `policy`: the policy that `scheduler.scenarioPolicy` gives, `tree`: the tree of the queues | The policy of the engine and the tree of queues for `scheduler.forward`: the value of `scenarioRun`. |
+| `scheduler.multiqueue` | The input of `multiqueueOrder`: `queues`, `spill`, `candidates`, `claims`, `warm`, `now`, `agingMs`, the optional `ranked`, `served` and `overdue`, and an optional `limit` | `picks`: the value of `multiqueueOrder`. The `tier` of each pick is `urgent`, `overdue` or `share`. |
 
 Each time is in milliseconds and comes from the input, because the engine has no clock.
 
@@ -83,11 +84,14 @@ Those of `scheduler.levelCheck` and `scheduler.levelReorg` have the counts of th
 
 The span and the log record of `scheduler.pace` have the count of the readings, the count of the units, the use and the lead. Those of `scheduler.scenarioRun` have the count of the top queues and of the params, and no policy id.
 
+The span and the log record of `scheduler.multiqueue` have the policy id `multiqueue`. They have the count of the queues, of the first queues, of the candidates and of the picks. The counts `scheduler.picks.urgent`, `scheduler.picks.overdue` and `scheduler.picks.share` tell the rule that gave the picks. No signal of a good call holds the id of a queue or a candidate.
+
 The package registers no provider. A host starts OpenTelemetry, for example with `@mark1russell7/otel-ts/node`. With no provider, the signals do nothing.
 
 ## What the tests prove
 
 - Each procedure gives the value of the plain function, on examples and on 100 seeded states with 8 policies and 6 laws of sizes.
+- `scheduler.multiqueue` gives the picks of `multiqueueOrder` on 300 seeded inputs with first queues, ranks, tiers and limits.
 - Each schema takes a document with each of its fields, and refuses a wrong value at each place of that document.
 - Each description of a field and of a procedure has a text for the client.
 - Each call gives one span, one point of each metric and one log record, in the trace of the caller. Without the span, the test fails.

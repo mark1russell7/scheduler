@@ -26,9 +26,10 @@ import {
   type SchedulerEvent,
   type SchedulerState,
 } from "@mark1russell7/scheduler";
+import { multiqueueOrder } from "@mark1russell7/scheduler/multiqueue";
 import { affinityOrder, contextPlan, parentPlans, type ContextPlanInput } from "@mark1russell7/scheduler/context";
 import { contextChoice, simulateTopologies, type ContextTerms, type TopologyInput } from "@mark1russell7/scheduler/topology";
-import type { AffinityInput, CompareInput, ContextChoiceInput, ExplainInput, ParentsInput, ReplayInput, ScenarioPolicyInput, ScenarioRunInput, StateInput, TableInput, TickInput } from "../src/index.ts";
+import type { AffinityInput, CompareInput, ContextChoiceInput, ExplainInput, MultiqueueCallInput, ParentsInput, ReplayInput, ScenarioPolicyInput, ScenarioRunInput, StateInput, TableInput, TickInput } from "../src/index.ts";
 
 /** A text of the input. The signals of a good call do not hold it. */
 export const PRIVATE_TEXT = "synthetic-private-text";
@@ -147,7 +148,7 @@ const contextChoiceInput: ContextChoiceInput = { calls: 40, context: { ...contex
  * The policy ids are the value of the attribute `scheduler.policy` of a good call, or `undefined` for a call with no policy.
  */
 export interface Case {
-  readonly name: "tick" | "replay" | "explain" | "forward" | "picks" | "plan" | "compare" | "state" | "place" | "table" | "scenarioPolicy" | "contextPlan" | "affinity" | "parents" | "topology" | "contextChoice" | "pace" | "scenarioRun" | "levelCheck" | "levelReorg";
+  readonly name: "tick" | "replay" | "explain" | "forward" | "picks" | "plan" | "compare" | "state" | "place" | "table" | "scenarioPolicy" | "contextPlan" | "affinity" | "parents" | "topology" | "contextChoice" | "pace" | "scenarioRun" | "levelCheck" | "levelReorg" | "multiqueue";
   readonly policyIds?: string | readonly string[];
   readonly input: object;
   readonly expected: () => unknown;
@@ -175,6 +176,30 @@ const levelTree: LevelTree = { policies: { host: "in-order" }, boxes: [{ id: "ho
 /** The same host with less memory than its floors. The problems of the check name the box only. */
 const brokenLevels: LevelTree = { ...levelTree, boxes: levelTree.boxes.map((box) => ({ ...box, capacity: 5 })) };
 const levelAsk = { box: "host", share: "pool", amount: 4 };
+
+const HOUR_MS = 3_600_000;
+const candidate = (ref: string, queue: string, priority: number, waitHours: number) => ({ ref: `${PRIVATE_TEXT}/${ref}`, queue, priority, repo: PRIVATE_TEXT, since: (48 - waitHours) * HOUR_MS });
+/** A first queue and another queue, with an urgent tier and an overdue tier. The limit leaves the last candidate out. */
+const multiqueueInput: MultiqueueCallInput = {
+  queues: [{ id: "docs", share: 3 }, { id: PRIVATE_TEXT, share: 1, first: true }],
+  spill: "docs",
+  candidates: [
+    candidate("d-urgent", "docs", 0, 1),
+    candidate("d1", "docs", 2, 2),
+    candidate("d2", "docs", 2, 1),
+    candidate("d3", "docs", 3, 1),
+    candidate("f-share", PRIVATE_TEXT, 1, 1),
+    candidate("f-late", PRIVATE_TEXT, 1, 30),
+    candidate("f-urgent", PRIVATE_TEXT, 0, 1),
+  ],
+  claims: { docs: 1 },
+  served: { [PRIVATE_TEXT]: 2 },
+  warm: [PRIVATE_TEXT],
+  now: 48 * HOUR_MS,
+  agingMs: 24 * HOUR_MS,
+  overdue: [{ afterMs: 0, maxPriority: 0 }, { afterMs: 24 * HOUR_MS, maxPriority: 1 }],
+  limit: 6,
+};
 
 /** One case for each procedure. */
 export const CASES: readonly Case[] = [
@@ -322,6 +347,14 @@ export const CASES: readonly Case[] = [
     expected: () => levelReorg(levelTree, levelAsk),
     refused: { tree: brokenLevels, ask: levelAsk },
     counts: { "scheduler.level.boxes": 1, "scheduler.level.shares": 2, "scheduler.level.amount": 4, "scheduler.level.steps": 2, "scheduler.level.short": 0 },
+  },
+  {
+    name: "multiqueue",
+    policyIds: "multiqueue",
+    input: multiqueueInput,
+    expected: () => ({ picks: multiqueueOrder(multiqueueInput, 6) }),
+    refused: { ...multiqueueInput, spill: "no-such-queue" },
+    counts: { "scheduler.queues": 2, "scheduler.queues.first": 1, "scheduler.jobs.candidates": 7, "scheduler.picks": 6, "scheduler.picks.urgent": 2, "scheduler.picks.overdue": 1, "scheduler.picks.share": 3 },
   },
 ];
 

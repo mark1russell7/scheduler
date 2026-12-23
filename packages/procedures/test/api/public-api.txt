@@ -12,6 +12,8 @@ type ContextChoiceInput: build/index.d.ts#ContextChoiceInput
 type ExplainInput: build/index.d.ts#ExplainInput
 type LevelCheck: build/index.d.ts#LevelCheck
 type LevelReorgInput: build/index.d.ts#LevelReorgInput
+type MultiqueueCallInput: build/index.d.ts#MultiqueueCallInput
+type MultiqueuePicks: build/index.d.ts#MultiqueuePicks
 OTHER_POLICY: build/index.d.ts#OTHER_POLICY
 POLICY_ATTRIBUTE: build/index.d.ts#POLICY_ATTRIBUTE
 PROCEDURE_ATTRIBUTE: build/index.d.ts#PROCEDURE_ATTRIBUTE
@@ -33,6 +35,8 @@ levelCheckOutputSchema: build/index.d.ts#levelCheckOutputSchema
 levelReorgInputSchema: build/index.d.ts#levelReorgInputSchema
 levelReorgOutputSchema: build/index.d.ts#levelReorgOutputSchema
 levelTreeSchema: build/index.d.ts#levelTreeSchema
+multiqueueInputSchema: build/index.d.ts#multiqueueInputSchema
+multiqueueOutputSchema: build/index.d.ts#multiqueueOutputSchema
 paceInputSchema: build/index.d.ts#paceInputSchema
 paceOutputSchema: build/index.d.ts#paceOutputSchema
 parentsInputSchema: build/index.d.ts#parentsInputSchema
@@ -50,6 +54,7 @@ schedulerForward: build/index.d.ts#schedulerForward
 schedulerLevelCheck: build/index.d.ts#schedulerLevelCheck
 schedulerLevelReorg: build/index.d.ts#schedulerLevelReorg
 schedulerModule: build/module.d.ts#schedulerModule
+schedulerMultiqueue: build/index.d.ts#schedulerMultiqueue
 schedulerPace: build/index.d.ts#schedulerPace
 schedulerParents: build/index.d.ts#schedulerParents
 schedulerPicks: build/index.d.ts#schedulerPicks
@@ -113,6 +118,16 @@ interface LevelCheck {
 interface LevelReorgInput {
   readonly tree: LevelTree;
   readonly ask: LevelAsk;
+}
+
+### build/index.d.ts#MultiqueueCallInput
+interface MultiqueueCallInput extends MultiqueueInput {
+  readonly limit?: number | undefined;
+}
+
+### build/index.d.ts#MultiqueuePicks
+interface MultiqueuePicks {
+  readonly picks: readonly MultiqueuePick[];
 }
 
 ### build/index.d.ts#OTHER_POLICY
@@ -201,6 +216,12 @@ export declare const levelReorgOutputSchema: z.ZodType<LevelReorg>;
 ### build/index.d.ts#levelTreeSchema
 export declare const levelTreeSchema: z.ZodType<LevelTree>;
 
+### build/index.d.ts#multiqueueInputSchema
+export declare const multiqueueInputSchema: z.ZodType<MultiqueueCallInput>;
+
+### build/index.d.ts#multiqueueOutputSchema
+export declare const multiqueueOutputSchema: z.ZodType<MultiqueuePicks>;
+
 ### build/index.d.ts#paceInputSchema
 export declare const paceInputSchema: z.ZodType<PaceInput>;
 
@@ -245,6 +266,9 @@ export declare const schedulerLevelCheck: AnyProcedure;
 
 ### build/index.d.ts#schedulerLevelReorg
 export declare const schedulerLevelReorg: AnyProcedure;
+
+### build/index.d.ts#schedulerMultiqueue
+export declare const schedulerMultiqueue: AnyProcedure;
 
 ### build/index.d.ts#schedulerPace
 export declare const schedulerPace: AnyProcedure;

@@ -15,6 +15,8 @@ import {
   levelReorgInputSchema,
   levelReorgOutputSchema,
   levelTreeSchema,
+  multiqueueInputSchema,
+  multiqueueOutputSchema,
   paceInputSchema,
   paceOutputSchema,
   parentsInputSchema,
@@ -205,6 +207,10 @@ const levelTree = {
   boxes: (["rack", "host", "vm", "job"] as const).map((level) => ({ id: level, level, capacity: 9, reserve: 1, shares: [{ id: "s", limit: 4, floor: 2, step: 2, box: "child" }] })),
 };
 
+const tiers = [{ afterMs: 0, maxPriority: 0 }, { afterMs: 5, maxPriority: 1 }];
+const flatCandidate = { ref: "c1", queue: "a", priority: 0, repo: "r", since: 1 };
+const multiqueue = { queues: [{ id: "a", share: 1, first: true }], spill: "a", candidates: [flatCandidate], ranked: true, claims: { a: 1 }, served: { a: 2 }, warm: ["r"], now: 5, agingMs: 1, limit: 3 };
+
 /** The full documents of each schema with a known shape. The input of `scheduler.scenarioPolicy` takes a block of any form, so it is not here. */
 export const SCHEMA_DOCUMENTS: readonly SchemaDocuments[] = [
   full("the input of tick", tickInputSchema, { state, policy, now: 1 }),
@@ -313,4 +319,6 @@ export const SCHEMA_DOCUMENTS: readonly SchemaDocuments[] = [
   full("the output of levelCheck", levelCheckOutputSchema, { problems: ["a problem"] }),
   full("the input of levelReorg", levelReorgInputSchema, { tree: levelTree, ask: { box: "host", share: "s", amount: 2 } }),
   full("the output of levelReorg", levelReorgOutputSchema, { granted: true, short: 0, steps: [{ box: "host", share: "s", from: 4, to: 6 }], tree: levelTree }),
+  full("the input of multiqueue", multiqueueInputSchema, { ...multiqueue, overdue: tiers }, { ...multiqueue, overdue: { afterMs: 5, maxPriority: 1 } }),
+  full("the output of multiqueue", multiqueueOutputSchema, { picks: (["urgent", "overdue", "share"] as const).map((tier) => ({ candidate: flatCandidate, target: 1, load: 0, aging: 0.5, tier })) }),
 ];

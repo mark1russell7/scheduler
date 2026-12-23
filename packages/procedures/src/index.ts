@@ -6,6 +6,7 @@
  * and the parent sessions of a group of jobs.
  * One procedure runs the topologies of the policy space on the same items, and one gives the context policy of one item.
  * One procedure gives the count of units that lets an account with a meter last its window.
+ * One procedure gives the picks of the flat multiqueue, each one with the rule that gave it.
  * One procedure checks the policy of each level of a computer, and one gives the steps that let a share grow.
  * Each call has a span, metrics and a log record. The import registers nothing: a host gives `schedulerModule` to its registry.
  */
@@ -26,6 +27,8 @@ export {
 export type { AffinityInput, ParentsInput } from "./context.ts";
 export { levelCheckOutputSchema, levelReorgInputSchema, levelReorgOutputSchema, levelTreeSchema, schedulerLevelCheck, schedulerLevelReorg } from "./levels.ts";
 export type { LevelCheck, LevelReorgInput } from "./levels.ts";
+export { multiqueueInputSchema, multiqueueOutputSchema, schedulerMultiqueue } from "./multiqueue.ts";
+export type { MultiqueueCallInput, MultiqueuePicks } from "./multiqueue.ts";
 export { paceInputSchema, paceOutputSchema, schedulerPace } from "./pace.ts";
 export { scenarioRunInputSchema, scenarioRunOutputSchema, schedulerScenarioRun } from "./scenario-run.ts";
 export type { ScenarioRunInput } from "./scenario-run.ts";
