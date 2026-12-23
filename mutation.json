@@ -1,0 +1,134 @@
+{
+  "packages": {
+    "core": {
+      "dir": "packages/scheduler",
+      "mutate": [
+        "src/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/explain.ts",
+        "!src/forward.ts",
+        "!src/lease-tree.ts",
+        "!src/picks.ts",
+        "!src/state-at.ts",
+        "!src/table.ts"
+      ],
+      "stryker": {
+        "inPlace": true,
+        "vitest": {
+          "related": false
+        }
+      },
+      "gate": 86,
+      "parts": {
+        "tick": [
+          "src/tick.ts",
+          "src/room.ts"
+        ],
+        "rest": [
+          "src/hybrid.ts",
+          "src/last-tier.ts",
+          "src/level-policy.ts",
+          "src/model.ts",
+          "src/pace.ts",
+          "src/placement.ts",
+          "src/policies.ts",
+          "src/policy.ts",
+          "src/rank.ts",
+          "src/replay.ts",
+          "src/scenario-policy.ts",
+          "src/scenario-run.ts",
+          "src/size.ts"
+        ]
+      },
+      "gateOver": "package"
+    },
+    "plan": {
+      "dir": "packages/scheduler",
+      "mutate": [
+        "src/explain.ts",
+        "src/forward.ts",
+        "src/lease-tree.ts",
+        "src/picks.ts",
+        "src/state-at.ts",
+        "src/table.ts"
+      ],
+      "stryker": {
+        "inPlace": true,
+        "vitest": {
+          "related": false
+        }
+      },
+      "gate": 76
+    },
+    "policies": {
+      "dir": "packages/scheduler",
+      "mutate": [
+        "src/*/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/simulate/**",
+        "!src/context/**",
+        "!src/topology/**"
+      ],
+      "stryker": {
+        "inPlace": true,
+        "vitest": {
+          "related": false
+        }
+      },
+      "gate": 85
+    },
+    "simulate": {
+      "dir": "packages/scheduler",
+      "mutate": [
+        "src/simulate/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/simulate/index.ts"
+      ],
+      "stryker": {
+        "inPlace": true,
+        "vitest": {
+          "related": false
+        }
+      },
+      "gate": 64
+    },
+    "context": {
+      "dir": "packages/scheduler",
+      "mutate": [
+        "src/context/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/context/index.ts"
+      ],
+      "stryker": {
+        "inPlace": true,
+        "vitest": {
+          "related": false
+        }
+      }
+    },
+    "topology": {
+      "dir": "packages/scheduler",
+      "mutate": [
+        "src/topology/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/topology/index.ts"
+      ],
+      "stryker": {
+        "inPlace": true,
+        "vitest": {
+          "related": false
+        }
+      }
+    },
+    "procedures": {
+      "dir": "packages/procedures",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts"
+      ],
+      "gate": 69
+    }
+  }
+}

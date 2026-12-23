@@ -9,7 +9,8 @@ import { forwardRun, type ForwardInput, type ForwardRun } from "./forward.ts";
  * - `focus` is a recorded plan of a real queue of work, with its input. Its ids, keys and times are neutral.
  * - `cases` has the picks for the seeded inputs of `forward-inputs.ts`, in their order.
  *
- * The record is frozen. A pick that changes is a breaking change of the run, so do not make the record again from this package.
+ * A pick that changes is a breaking change of the run, so do not make the record again from this package.
+ * A breaking change of the order updates only the records that it changes, and its changeset tells why.
  */
 interface ForwardGolden {
   readonly schema: "forward-golden/1";

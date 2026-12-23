@@ -8,6 +8,10 @@ import {
   forwardProblems,
   forwardRun,
   hybridPolicy,
+  levelProblems,
+  levelReorg,
+  paceEvent,
+  pacePlan,
   parseScenarioPolicy,
   pickDifference,
   planPicks,
@@ -21,20 +25,31 @@ import {
   policyTerm,
   replay,
   scenarioPolicyOf,
+  scenarioRun,
   stateProblems,
   termProblems,
   tick,
   type ForwardInput,
   type Job,
+  type LevelTree,
   type PlanInput,
+  type QueueTree,
   type SchedulerEvent,
 } from "./index.ts";
+import { coreOf, tickOrder } from "../test/support.ts";
 import { multiqueueOrder } from "./multiqueue/index.ts";
 import { simulate, type SimulationInput } from "./simulate/index.ts";
 import { drawOf, footOf, type TreeFacts } from "./lease-tree.ts";
+import { contextChoice, simulateTopologies, type ContextTerms } from "./topology/index.ts";
 
 // These tests hold the examples of the README. Change the README and this file together.
 describe("the examples of the README", () => {
+  it("gives the policy of the engine for a scenario", () => {
+    const queues: QueueTree = { queues: [{ id: "build", share: 2 }, { id: "docs", share: 1 }], spill: null, last: "other" };
+    expect(scenarioRun({ id: "cost-of-delay", params: {} }, queues).policy).toEqual({ kind: "score-order" });
+    expect(scenarioRun({ id: "fair-share", params: {} }, queues).tree.queues.map((queue) => queue.share)).toEqual([1, 1]);
+  });
+
   it("gives the picks of the first example", () => {
     const tree = { queues: [{ id: "build", share: 2 }, { id: "docs", share: 1 }], spill: null };
     const state = emptyState(tree, [{ id: "workers", capacity: 2 }]);
@@ -142,6 +157,49 @@ describe("the examples of the README", () => {
     expect(picks.map((pick) => pick.candidate.ref)).toEqual(["a/0", "a/1", "b/0", "a/2"]);
   });
 
+  it("gives the picks of the flat entry with the tiers of the overdue rule", () => {
+    const DAY = 86_400_000;
+    const job = (ref: string, queue: string, priority: number, since: number) => ({ ref, queue, priority, repo: null, since });
+    const input = {
+      queues: [
+        { id: "a", share: 1 },
+        { id: "b", share: 1 },
+      ],
+      spill: null,
+      candidates: [job("a/late", "a", 1, 0), job("a/new", "a", 0, 2 * DAY), job("b/new", "b", 0, 2 * DAY)],
+      claims: { b: 3 },
+      warm: [],
+      now: 2 * DAY,
+      agingMs: 0,
+    };
+    expect(multiqueueOrder({ ...input, overdue: { afterMs: DAY, maxPriority: 1 } }).map((pick) => pick.candidate.ref)).toEqual(["a/new", "a/late", "b/new"]);
+    const tiers = [
+      { afterMs: 0, maxPriority: 0 },
+      { afterMs: DAY, maxPriority: 1 },
+    ];
+    expect(multiqueueOrder({ ...input, overdue: tiers }).map((pick) => pick.candidate.ref)).toEqual(["a/new", "b/new", "a/late"]);
+    // The params of the engine policy give the same tiers and the same picks.
+    const params = { overdue: true, overdueAfterMs: DAY, overdueMaxPriority: 1, urgent: true, urgentMaxPriority: 0 };
+    expect(coreOf({ ...input, overdue: tiers }).policy.params).toMatchObject(params);
+    expect(tickOrder({ ...input, overdue: tiers }).map((pick) => pick.candidate.ref)).toEqual(["a/new", "b/new", "a/late"]);
+  });
+
+  it("lets a share of a host grow when the pool gives a slot", () => {
+    const tree: LevelTree = {
+      policies: { host: "in-order", vm: "most-room" },
+      boxes: [
+        { id: "host", level: "host", capacity: 100, reserve: 4, shares: [{ id: "pool", limit: 48, floor: 16, step: 8 }, { id: "agents", limit: 40, floor: 20, box: "agents-vm" }] },
+        { id: "agents-vm", level: "vm", capacity: 40, shares: [{ id: "builds", limit: 24, floor: 8 }] },
+      ],
+    };
+    expect(levelProblems(tree)).toEqual([]);
+    expect(levelReorg(tree, { box: "host", share: "agents", amount: 16 }).steps).toEqual([
+      { box: "host", share: "pool", from: 48, to: 40 },
+      { box: "host", share: "agents", from: 40, to: 56 },
+      { box: "agents-vm", share: null, from: 40, to: 56 },
+    ]);
+  });
+
   it("gives good policies from the strategy space", () => {
     const space = policySpace(POLICIES);
     const policies = enumerateSpace(space, { mode: "sample", n: 30, seed: 7 }).map(policyOf);
@@ -205,6 +263,13 @@ describe("the examples of the README", () => {
     expect(result.worth[0]?.estimate).toBe(39);
   });
 
+  it("gives the count and the event of the pace example", () => {
+    const HOURS = 3_600_000;
+    const readings = [{ at: 0, used: 0, units: 0 }, { at: 24 * HOURS, used: 24, units: 2 }];
+    const plan = pacePlan({ window: { start: 0, end: 168 * HOURS }, now: 24 * HOURS, readings, units: 2 });
+    expect(plan).toMatchObject({ count: 1, perUnitHour: 0.5, used: 24 });
+    expect(paceEvent(plan, "sessions", 24 * HOURS)).toEqual({ type: "capacity", at: 86_400_000, resource: "sessions", capacity: 1 });
+  });
   it("gives the room and the draw of the lease tree", () => {
     const nodes = [
       { id: "driver", parent: null, hold: 3000, used: 500 },
@@ -219,6 +284,43 @@ describe("the examples of the README", () => {
     expect(footOf("worker", facts)).toBe(1900);
     const draw = drawOf(1500, [{ id: "worker", unused: 600 }, { id: "driver", unused: 1500 }], 0);
     expect(draw.chain).toEqual([{ id: "worker", amount: 600 }, { id: "driver", amount: 900 }]);
+  });
+  it("gives the context choice and the rows of the topology example", () => {
+    const price = { read: 0.05, write: 1.25, output: 5 };
+    const meter = { read: 1, write: 1, output: 1 };
+    const context: ContextTerms = {
+      cap: { cap: 217_000, post: 105_000 },
+      live: { growth: 1_388, output: 618 },
+      worker: { start: 60_000, cached: 0.34, growth: 2_125, output: 793 },
+      clear: { fixed: 55_000, item: 5_000 },
+      fork: { parent: 60_000, item: 5_000 },
+    };
+    const choice = contextChoice(30, context, price);
+    expect(choice.live).toBe("continue");
+    expect(choice.choice).toBe("clear");
+    expect(choice.costs.continue).toBeCloseTo(431013, 6);
+    expect(choice.costs.clear).toBeCloseTo(267191.4, 6);
+    expect(choice.costs.fresh).toBeCloseTo(376638.75, 6);
+    expect(choice.costs.fork).toBeCloseTo(342618.75, 6);
+    const result = simulateTopologies({
+      items: [
+        { id: "a", size: "S", repository: "web" },
+        { id: "b", size: "M", repository: "web", deps: ["a"] },
+        { id: "c", size: "M", repository: "api" },
+      ],
+      calls: { S: 30, M: 67 },
+      policies: ["T3", "T4", "T7"],
+      units: { price, meter },
+      context,
+      speed: { pace: 1, startHours: 0.1 },
+      wip: 3,
+      limits: { nonWorkers: 0 },
+      runs: 1,
+      seed: 1,
+    });
+    const rows = result.rows.map((row) => [row.policy, Math.round(row.cost["price"]?.total.p50 ?? 0), row.finishHours?.p50]);
+    expect(rows.map(([policy, cost]) => [policy, cost])).toEqual([["T3", 2356204], ["T4", 2211426], ["T7", 1621997]]);
+    expect(rows.map(([, , finish]) => finish)).toEqual([3, expect.closeTo(2.2, 9), 2]);
   });
 });
 
