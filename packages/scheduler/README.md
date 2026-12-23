@@ -731,7 +731,39 @@ multiqueueOrder({ ...input, ranked: true }).map((pick) => pick.candidate.ref); /
 
 The rank replaces the priority, the warm repository and the age in a queue. The overdue candidates, and each candidate of a better priority than one of them, still go first. The engine has no rank: a job has no field for it.
 
-The entry has `multiqueueOrder`, `multiqueuePick`, `multiqueueTargets` and `multiqueueProblems`. With no rank, one tick of the engine gives the picks of `multiqueueOrder` for the same facts. A test holds this for each case of the suite and for random inputs.
+### The replay of a pick history
+
+`multiqueueReplay` answers this question: which jobs does the policy pick at the times of your real picks? Use it before you change the shares of your queues.
+
+```ts
+import { multiqueueReplay } from "@mark1russell7/scheduler/multiqueue";
+
+const HOUR = 3_600_000;
+const open = [{ from: 0, until: null, since: 0 }];
+const { picks, idle } = multiqueueReplay({
+  queues: [{ id: "build", share: 1 }, { id: "docs", share: 1 }],
+  spill: null,
+  jobs: [
+    { ref: "build/1", queue: "build", priority: 1, repo: "app", open, runMs: 2 * HOUR },
+    { ref: "build/2", queue: "build", priority: 1, repo: "app", open, runMs: HOUR },
+    { ref: "docs/1", queue: "docs", priority: 2, repo: "site", open, runMs: HOUR },
+  ],
+  starts: [{ at: 0, worker: "one" }, { at: HOUR, worker: "two" }, { at: 3 * HOUR, worker: "one" }],
+  agingMs: 0,
+  servedMs: 24 * HOUR,
+});
+picks.map((pick) => pick.ref); // ["build/1", "docs/1", "build/2"]
+idle; // []
+```
+
+- Each start is one worker that took a job in the real history. The replay gives that worker one pick at the same time.
+- A job is a candidate while one of its windows in `open` holds the time. It runs for `runMs`, and that run is a claim of its queue.
+- A pick that ended in the last `servedMs` counts in the load of its queue. The last known repository of a worker is warm.
+- The history of the dependencies stays as it is. Thus the replay measures the order of the picks, and not the work that a new order opens.
+
+### The functions of the entry
+
+The entry has `multiqueueOrder`, `multiqueuePick`, `multiqueueReplay`, `multiqueueTargets` and `multiqueueProblems`. With no rank, one tick of the engine gives the picks of `multiqueueOrder` for the same facts. A test holds this for each case of the suite and for random inputs.
 
 ## The simulator
 

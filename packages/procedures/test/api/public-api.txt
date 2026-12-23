@@ -37,6 +37,8 @@ levelReorgOutputSchema: build/index.d.ts#levelReorgOutputSchema
 levelTreeSchema: build/index.d.ts#levelTreeSchema
 multiqueueInputSchema: build/index.d.ts#multiqueueInputSchema
 multiqueueOutputSchema: build/index.d.ts#multiqueueOutputSchema
+multiqueueReplayInputSchema: build/index.d.ts#multiqueueReplayInputSchema
+multiqueueReplayOutputSchema: build/index.d.ts#multiqueueReplayOutputSchema
 paceInputSchema: build/index.d.ts#paceInputSchema
 paceOutputSchema: build/index.d.ts#paceOutputSchema
 parentsInputSchema: build/index.d.ts#parentsInputSchema
@@ -55,6 +57,7 @@ schedulerLevelCheck: build/index.d.ts#schedulerLevelCheck
 schedulerLevelReorg: build/index.d.ts#schedulerLevelReorg
 schedulerModule: build/module.d.ts#schedulerModule
 schedulerMultiqueue: build/index.d.ts#schedulerMultiqueue
+schedulerMultiqueueReplay: build/index.d.ts#schedulerMultiqueueReplay
 schedulerPace: build/index.d.ts#schedulerPace
 schedulerParents: build/index.d.ts#schedulerParents
 schedulerPicks: build/index.d.ts#schedulerPicks
@@ -222,6 +225,12 @@ export declare const multiqueueInputSchema: z.ZodType<MultiqueueCallInput>;
 ### build/index.d.ts#multiqueueOutputSchema
 export declare const multiqueueOutputSchema: z.ZodType<MultiqueuePicks>;
 
+### build/index.d.ts#multiqueueReplayInputSchema
+export declare const multiqueueReplayInputSchema: z.ZodType<MultiqueueReplayInput>;
+
+### build/index.d.ts#multiqueueReplayOutputSchema
+export declare const multiqueueReplayOutputSchema: z.ZodType<MultiqueueReplay>;
+
 ### build/index.d.ts#paceInputSchema
 export declare const paceInputSchema: z.ZodType<PaceInput>;
 
@@ -269,6 +278,9 @@ export declare const schedulerLevelReorg: AnyProcedure;
 
 ### build/index.d.ts#schedulerMultiqueue
 export declare const schedulerMultiqueue: AnyProcedure;
+
+### build/index.d.ts#schedulerMultiqueueReplay
+export declare const schedulerMultiqueueReplay: AnyProcedure;
 
 ### build/index.d.ts#schedulerPace
 export declare const schedulerPace: AnyProcedure;

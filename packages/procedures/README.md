@@ -31,6 +31,7 @@ The package is not on npm at this time. In this repository, use it with `workspa
 | `scheduler.levelReorg` | `tree` and `ask` | The steps that let one share of a box grow: the value of `levelReorg`. |
 | `scheduler.scenarioRun` | `policy`: the policy that `scheduler.scenarioPolicy` gives, `tree`: the tree of the queues | The policy of the engine and the tree of queues for `scheduler.forward`: the value of `scenarioRun`. |
 | `scheduler.multiqueue` | The input of `multiqueueOrder`: `queues`, `spill`, `candidates`, `claims`, `warm`, `now`, `agingMs`, the optional `ranked`, `served` and `overdue`, and an optional `limit` | `picks`: the value of `multiqueueOrder`. The `tier` of each pick is `urgent`, `overdue` or `share`. |
+| `scheduler.multiqueueReplay` | The input of `multiqueueReplay`: `queues`, `spill`, `jobs`, `starts`, `agingMs`, `servedMs`, and the optional `running` and `overdue` | `picks` and `idle`: the value of `multiqueueReplay`. Each start of the history gets one pick, or it is in `idle`. |
 
 Each time is in milliseconds and comes from the input, because the engine has no clock.
 
@@ -85,6 +86,8 @@ Those of `scheduler.levelCheck` and `scheduler.levelReorg` have the counts of th
 The span and the log record of `scheduler.pace` have the count of the readings, the count of the units, the use and the lead. Those of `scheduler.scenarioRun` have the count of the top queues and of the params, and no policy id.
 
 The span and the log record of `scheduler.multiqueue` have the policy id `multiqueue`. They have the count of the queues, of the first queues, of the candidates and of the picks. The counts `scheduler.picks.urgent`, `scheduler.picks.overdue` and `scheduler.picks.share` tell the rule that gave the picks. No signal of a good call holds the id of a queue or a candidate.
+
+Those of `scheduler.multiqueueReplay` have the same policy id. They have the count of the queues, the jobs, the starts and the picks of each rule. The count `scheduler.picks.switched` tells how many times a worker changed its repository, and `scheduler.starts.idle` tells the starts with no pick.
 
 The package registers no provider. A host starts OpenTelemetry, for example with `@mark1russell7/otel-ts/node`. With no provider, the signals do nothing.
 

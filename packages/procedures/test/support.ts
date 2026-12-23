@@ -26,7 +26,7 @@ import {
   type SchedulerEvent,
   type SchedulerState,
 } from "@mark1russell7/scheduler";
-import { multiqueueOrder } from "@mark1russell7/scheduler/multiqueue";
+import { multiqueueOrder, multiqueueReplay, type HistoryJob, type MultiqueueReplayInput } from "@mark1russell7/scheduler/multiqueue";
 import { affinityOrder, contextPlan, parentPlans, type ContextPlanInput } from "@mark1russell7/scheduler/context";
 import { contextChoice, simulateTopologies, type ContextTerms, type TopologyInput } from "@mark1russell7/scheduler/topology";
 import type { AffinityInput, CompareInput, ContextChoiceInput, ExplainInput, MultiqueueCallInput, ParentsInput, ReplayInput, ScenarioPolicyInput, ScenarioRunInput, StateInput, TableInput, TickInput } from "../src/index.ts";
@@ -148,7 +148,7 @@ const contextChoiceInput: ContextChoiceInput = { calls: 40, context: { ...contex
  * The policy ids are the value of the attribute `scheduler.policy` of a good call, or `undefined` for a call with no policy.
  */
 export interface Case {
-  readonly name: "tick" | "replay" | "explain" | "forward" | "picks" | "plan" | "compare" | "state" | "place" | "table" | "scenarioPolicy" | "contextPlan" | "affinity" | "parents" | "topology" | "contextChoice" | "pace" | "scenarioRun" | "levelCheck" | "levelReorg" | "multiqueue";
+  readonly name: "tick" | "replay" | "explain" | "forward" | "picks" | "plan" | "compare" | "state" | "place" | "table" | "scenarioPolicy" | "contextPlan" | "affinity" | "parents" | "topology" | "contextChoice" | "pace" | "scenarioRun" | "levelCheck" | "levelReorg" | "multiqueue" | "multiqueueReplay";
   readonly policyIds?: string | readonly string[];
   readonly input: object;
   readonly expected: () => unknown;
@@ -180,6 +180,17 @@ const levelAsk = { box: "host", share: "pool", amount: 4 };
 const HOUR_MS = 3_600_000;
 const candidate = (ref: string, queue: string, priority: number, waitHours: number) => ({ ref: `${PRIVATE_TEXT}/${ref}`, queue, priority, repo: PRIVATE_TEXT, since: (48 - waitHours) * HOUR_MS });
 /** A first queue and another queue, with an urgent tier and an overdue tier. The limit leaves the last candidate out. */
+const historyJob = (id: string, queue: string, priority: number, repo: string): HistoryJob => ({ ref: `${PRIVATE_TEXT}/${id}`, queue, priority, repo, open: [{ from: 0, until: null, since: 0 }], runMs: 10 });
+const multiqueueReplayInput: MultiqueueReplayInput = {
+  queues: [{ id: "docs", share: 1 }, { id: PRIVATE_TEXT, share: 1 }],
+  spill: null,
+  jobs: [historyJob("h1", "docs", 0, PRIVATE_TEXT), historyJob("h2", "docs", 2, PRIVATE_TEXT), historyJob("h3", PRIVATE_TEXT, 2, "synthetic-repository")],
+  starts: [0, 1, 2, 3].map((at) => ({ at, worker: PRIVATE_TEXT })),
+  running: [{ queue: PRIVATE_TEXT, end: 1 }],
+  agingMs: 100,
+  servedMs: 100,
+  overdue: { afterMs: 0, maxPriority: 0 },
+};
 const multiqueueInput: MultiqueueCallInput = {
   queues: [{ id: "docs", share: 3 }, { id: PRIVATE_TEXT, share: 1, first: true }],
   spill: "docs",
@@ -355,6 +366,14 @@ export const CASES: readonly Case[] = [
     expected: () => ({ picks: multiqueueOrder(multiqueueInput, 6) }),
     refused: { ...multiqueueInput, spill: "no-such-queue" },
     counts: { "scheduler.queues": 2, "scheduler.queues.first": 1, "scheduler.jobs.candidates": 7, "scheduler.picks": 6, "scheduler.picks.urgent": 2, "scheduler.picks.overdue": 1, "scheduler.picks.share": 3 },
+  },
+  {
+    name: "multiqueueReplay",
+    policyIds: "multiqueue",
+    input: multiqueueReplayInput,
+    expected: () => multiqueueReplay(multiqueueReplayInput),
+    refused: { ...multiqueueReplayInput, starts: [...multiqueueReplayInput.starts].reverse() },
+    counts: { "scheduler.queues": 2, "scheduler.jobs": 3, "scheduler.starts": 4, "scheduler.picks": 3, "scheduler.picks.urgent": 1, "scheduler.picks.overdue": 0, "scheduler.picks.share": 2, "scheduler.picks.switched": 2, "scheduler.starts.idle": 1 },
   },
 ];
 

@@ -210,6 +210,7 @@ describe("the procedures of the scheduler", () => {
       "scheduler.levelReorg",
       "scheduler.scenarioRun",
       "scheduler.multiqueue",
+      "scheduler.multiqueueReplay",
     ]);
     for (const procedure of schedulerProcedures) expect(procedure.metadata).toMatchObject({ effects: { reads: [], writes: [] } });
   });
