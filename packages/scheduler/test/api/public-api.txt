@@ -1377,6 +1377,7 @@ export interface ShareInput<E extends ShareEntry> {
   readonly queues: readonly QueueShare[];
   readonly spill: string | null;
   readonly entries: readonly E[];
+  readonly ranked?: boolean | undefined;
   readonly running: Readonly<Record<string, number>>;
   readonly served?: Readonly<Record<string, number>> | undefined;
   readonly warm: readonly string[];
@@ -1514,6 +1515,7 @@ export interface MultiqueueInput {
   readonly queues: readonly QueueShare[];
   readonly spill: string | null;
   readonly candidates: readonly MultiqueueCandidate[];
+  readonly ranked?: boolean | undefined;
   readonly claims: Readonly<Record<string, number>>;
   readonly served?: Readonly<Record<string, number>> | undefined;
   readonly warm: readonly string[];

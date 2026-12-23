@@ -722,7 +722,16 @@ multiqueueOrder({ ...input, overdue: tiers }).map((pick) => pick.candidate.ref);
 
 The engine policy holds two tiers: the tier of the param `overdue`, and the urgent tier of the param `urgent`. The params `{ overdue: true, overdueAfterMs: DAY, overdueMaxPriority: 1, urgent: true, urgentMaxPriority: 0 }` give the tiers of this example.
 
-The entry has `multiqueueOrder`, `multiqueuePick`, `multiqueueTargets` and `multiqueueProblems`. One tick of the engine gives the picks of `multiqueueOrder` for the same facts. A test holds this for each case of the suite and for random inputs.
+A caller can have its own rank of the candidates, for example the worth of each candidate for each hour of work. With `ranked: true`, the order of the candidates is this rank, and the best candidate is the first of the list:
+
+```ts
+// The candidates of the last example, in the order of their worth.
+multiqueueOrder({ ...input, ranked: true }).map((pick) => pick.candidate.ref); // ["a/late", "a/new", "b/new"]
+```
+
+The rank replaces the priority, the warm repository and the age in a queue. The overdue candidates, and each candidate of a better priority than one of them, still go first. The engine has no rank: a job has no field for it.
+
+The entry has `multiqueueOrder`, `multiqueuePick`, `multiqueueTargets` and `multiqueueProblems`. With no rank, one tick of the engine gives the picks of `multiqueueOrder` for the same facts. A test holds this for each case of the suite and for random inputs.
 
 ## The simulator
 
@@ -936,6 +945,8 @@ plan.costs.map((cost) => [cost.policy, cost.ratio]); // continue 1, clear 0.62, 
 - The picks of one queue keep the order of the priorities. An overdue entry does not go before a better priority.
 - With an urgent tier for the priority 0, each entry of the priority 0 gets a pick before each other entry.
 - One tier of the overdue rule and the list of that one tier give the same picks.
+- While a queue with the flag `first` has an entry, no other queue gets a pick. With no flag, the picks do not change.
+- With a rank and no overdue rule, the picks of each queue keep the order of the input.
 - With the param `urgent`, no tick of the engine picks a job of a worse priority while an urgent job can start.
 - The urgent tier and the overdue tier of the engine policy give the picks of the flat entry for the same tiers.
 - A record of the picks of the multiqueue holds each pick of the policy. Only a breaking change of the order changes the record.

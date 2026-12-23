@@ -311,3 +311,122 @@ describe("the overdue tiers of one level", () => {
     );
   });
 });
+
+/** The arbitrary of the flags `first` of the queues of one level. A level has at most 4 queues. */
+const flagsArb = fc.array(fc.boolean(), { minLength: 4, maxLength: 4 });
+
+/** This function gives an input whose queues have the flags `first`. */
+const withFlags = (input: ShareInput<Entry>, flags: readonly boolean[]): ShareInput<Entry> => ({
+  ...input,
+  queues: input.queues.map((queue, i) => ({ ...queue, first: flags[i] === true })),
+});
+
+describe("the first queues of one level", () => {
+  it("gives no pick to another queue while a first queue has an entry", () => {
+    fc.assert(
+      fc.property(tieredLevelArb, flagsArb, fc.array(tierArb, { maxLength: 3 }), limitArb, (input, flags, tiers, limit) => {
+        const flagged = withFlags({ ...input, overdue: tiers }, flags);
+        const firstQueues = new Set(flagged.queues.filter((queue) => queue.first === true).map((queue) => queue.id));
+        const waiting = flagged.entries.filter((item) => firstQueues.has(item.queue)).length;
+        const picks = shareOrder(flagged, limit);
+        // The picks of the first queues are the first picks, and they take each entry of these queues.
+        const lead = picks.slice(0, Math.min(waiting, picks.length));
+        expect(lead.filter((pick) => !firstQueues.has(pick.entry.queue))).toEqual([]);
+        // The flag drops no entry: the picks are as many as with no flag.
+        expect(picks.length).toBe(shareOrder({ ...input, overdue: tiers }, limit).length);
+      }),
+      { numRuns: 300, seed: seedOf("multiqueue first queues") },
+    );
+  });
+
+  it("gives the same picks for no flag, for the flag false, and for the flag on each queue", () => {
+    fc.assert(
+      fc.property(tieredLevelArb, fc.array(tierArb, { maxLength: 3 }), limitArb, (input, tiers, limit) => {
+        const tiered = { ...input, overdue: tiers };
+        const picks = shareOrder(tiered, limit);
+        expect(shareOrder(withFlags(tiered, []), limit)).toEqual(picks);
+        expect(shareOrder(withFlags(tiered, [true, true, true, true]), limit)).toEqual(picks);
+      }),
+      { numRuns: 200, seed: seedOf("multiqueue first queues off") },
+    );
+  });
+});
+
+describe("the rank of the entries of one level", () => {
+  const queues = [{ id: "a", share: 1 }];
+  const refs = (extra: Partial<ShareInput<Entry>>): (string | number | undefined)[] => plain(level({ queues, ranked: true, ...extra })).map(([ref]) => ref);
+
+  it("gives the order of the input in a queue, before the priority, the warm key and the age", () => {
+    const entries = [entry("a/p2", "a"), entry("a/p0", "a", { priority: 0 }), entry("a/warm-p1", "a", { priority: 1, affinity: "key/one", since: NOW - 9 * HOUR })];
+    expect(refs({ entries, warm: ["key/one"] })).toEqual(["a/p2", "a/p0", "a/warm-p1"]);
+    // With no rank, the priority decides.
+    expect(refs({ entries, warm: ["key/one"], ranked: false })).toEqual(["a/p0", "a/warm-p1", "a/p2"]);
+  });
+
+  it("keeps the overdue entries, and each entry of a better priority, before the other entries", () => {
+    const entries = [
+      entry("a/p2", "a"),
+      entry("a/late-p1", "a", { priority: 1, since: NOW - 25 * HOUR }),
+      entry("a/new-p1", "a", { priority: 1 }),
+      entry("a/new-p0", "a", { priority: 0 }),
+      entry("a/later-p1", "a", { priority: 1, since: NOW - 30 * HOUR }),
+    ];
+    // The rank and not the age orders the two overdue entries.
+    expect(refs({ entries, overdue: { afterMs: 24 * HOUR, maxPriority: 1 } })).toEqual(["a/new-p0", "a/late-p1", "a/later-p1", "a/p2", "a/new-p1"]);
+  });
+
+  it("compares the rank and not the age of the overdue first entries of two queues", () => {
+    const two = [{ id: "a", share: 1 }, { id: "b", share: 1 }];
+    const entries = [entry("b/late", "b", { since: NOW - 25 * HOUR }), entry("a/later", "a", { since: NOW - 30 * HOUR })];
+    const input = { queues: two, entries, running: { b: 3 }, overdue: { afterMs: 24 * HOUR, maxPriority: 2 } };
+    expect(refs(input)).toEqual(["b/late", "a/later"]);
+    expect(refs({ ...input, ranked: false })).toEqual(["a/later", "b/late"]);
+  });
+
+  it("with no overdue rule, picks the entries of each queue in the order of the input", () => {
+    fc.assert(
+      fc.property(tieredLevelArb, flagsArb, limitArb, (input, flags, limit) => {
+        const last = new Map<string, number>();
+        for (const pick of shareOrder({ ...withFlags(input, flags), ranked: true }, limit)) {
+          const place = input.entries.indexOf(pick.entry);
+          expect(place).toBeGreaterThan(last.get(pick.entry.queue) ?? -1);
+          last.set(pick.entry.queue, place);
+        }
+      }),
+      { numRuns: 300, seed: seedOf("multiqueue rank order") },
+    );
+  });
+
+  it("with an urgent tier for the priority 0, picks each entry of the priority 0 before each other entry", () => {
+    fc.assert(
+      fc.property(tieredLevelArb, limitArb, (input, limit) => {
+        const picks = shareOrder({ ...input, ranked: true, overdue: { afterMs: 0, maxPriority: 0 } }, limit);
+        const known = new Set(input.queues.map((queue) => queue.id));
+        const urgent = input.entries.filter((item) => item.priority === 0 && known.has(item.queue));
+        // The rank decides the order of the urgent entries, also over the shares.
+        expect(picks.slice(0, urgent.length).map((pick) => pick.entry)).toEqual(urgent.slice(0, picks.length));
+      }),
+      { numRuns: 300, seed: seedOf("multiqueue rank urgent") },
+    );
+  });
+
+  it("gives the picks of the order with no rank for a list that has this order", () => {
+    fc.assert(
+      fc.property(tieredLevelArb, fc.array(tierArb, { maxLength: 3 }), (input, tiers) => {
+        // No entry has an affinity key, so the priority and the age give the order of each queue.
+        const entries = input.entries.map((item) => ({ ...item, affinity: null })).sort((a, b) => a.priority - b.priority || a.since - b.since);
+        const sorted = { ...input, entries, overdue: tiers };
+        const order = (picks: readonly { readonly entry: Entry }[], queue: string): string[] => picks.filter((pick) => pick.entry.queue === queue).map((pick) => pick.entry.ref);
+        for (const { id } of input.queues) expect(order(shareOrder({ ...sorted, ranked: true }), id)).toEqual(order(shareOrder(sorted), id));
+      }),
+      { numRuns: 200, seed: seedOf("multiqueue rank sorted") },
+    );
+  });
+
+  it("gives the rank of the candidates from the flat entry", () => {
+    const candidate = (ref: string, priority: number) => ({ ref, queue: "a", priority, repo: null, since: 0 });
+    const input: MultiqueueInput = { queues, spill: null, candidates: [candidate("a/worth", 3), candidate("a/p0", 0)], claims: {}, warm: [], now: 0, agingMs: 0 };
+    expect(multiqueueOrder({ ...input, ranked: true }).map((pick) => pick.candidate.ref)).toEqual(["a/worth", "a/p0"]);
+    expect(multiqueueOrder(input).map((pick) => pick.candidate.ref)).toEqual(["a/p0", "a/worth"]);
+  });
+});

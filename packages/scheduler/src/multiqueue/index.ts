@@ -29,6 +29,11 @@ export interface MultiqueueInput {
   readonly spill: string | null;
   /** The candidates. The policy leaves out a candidate of an unknown queue. */
   readonly candidates: readonly MultiqueueCandidate[];
+  /**
+   * With `true`, the order of the candidates is their rank, for example by their worth for each hour of work.
+   * The rank then decides in a queue, after the overdue rule. It replaces the priority, the warm repository and the age.
+   */
+  readonly ranked?: boolean | undefined;
   /** The count of the live claims of each queue: the candidates that workers have at the time of the picks. */
   readonly claims: Readonly<Record<string, number>>;
   /** The count of the picks of each queue in the window of the service. */
@@ -109,6 +114,7 @@ export function multiqueueOrder(input: MultiqueueInput, limit: number = Number.P
       queues: input.queues,
       spill: input.spill,
       entries,
+      ranked: input.ranked,
       running: input.claims,
       served: input.served,
       warm: input.warm,

@@ -178,6 +178,8 @@ describe("the examples of the README", () => {
       { afterMs: DAY, maxPriority: 1 },
     ];
     expect(multiqueueOrder({ ...input, overdue: tiers }).map((pick) => pick.candidate.ref)).toEqual(["a/new", "b/new", "a/late"]);
+    // With a rank, the order of the candidates decides in a queue.
+    expect(multiqueueOrder({ ...input, ranked: true }).map((pick) => pick.candidate.ref)).toEqual(["a/late", "a/new", "b/new"]);
     // The params of the engine policy give the same tiers and the same picks.
     const params = { overdue: true, overdueAfterMs: DAY, overdueMaxPriority: 1, urgent: true, urgentMaxPriority: 0 };
     expect(coreOf({ ...input, overdue: tiers }).policy.params).toMatchObject(params);
