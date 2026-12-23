@@ -96,10 +96,10 @@
     "@mark1russell7/strategy-space": "^0.1.2"
   },
   "devDependencies": {
-    "@mark1russell7/cue": "^2.0.0",
+    "@mark1russell7/cue": "^3.0.0",
     "@mark1russell7/rigor-bench": "^0.3.36",
     "@mark1russell7/rigor-testkit": "^0.2.14",
-    "@mark1russell7/text": "^0.0.38",
+    "@mark1russell7/text": "^0.0.46",
     "@types/node": "^26.6.5",
     "@vitest/coverage-v8": "^5.0.3",
     "fast-check": "^4.11.0",
