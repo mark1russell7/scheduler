@@ -1,0 +1,324 @@
+/**
+ * One or more full documents for the schema of each input and each output. A full document has each optional field, and
+ * the documents of a schema have each value of its enumerations. The type of a document is the type of the engine, so a new
+ * necessary field is an error of the compiler. The data are synthetic.
+ */
+import type { Explanation, Job, PassReason, PickLevel, PolicySpec, QueueTree, SchedulerEvent, SchedulerState } from "@mark1russell7/scheduler";
+import type { ContextTerms, TopologyPoint } from "@mark1russell7/scheduler/topology";
+import type * as z from "zod";
+import {
+  affinityInputSchema,
+  affinityOutputSchema,
+  contextPlanInputSchema,
+  contextPlanOutputSchema,
+  levelCheckOutputSchema,
+  levelReorgInputSchema,
+  levelReorgOutputSchema,
+  levelTreeSchema,
+  multiqueueInputSchema,
+  multiqueueOutputSchema,
+  paceInputSchema,
+  paceOutputSchema,
+  parentsInputSchema,
+  parentsOutputSchema,
+  scenarioRunInputSchema,
+  scenarioRunOutputSchema,
+} from "../src/index.ts";
+import {
+  compareInputSchema,
+  compareOutputSchema,
+  contextChoiceInputSchema,
+  contextChoiceOutputSchema,
+  explainInputSchema,
+  explainOutputSchema,
+  forwardInputSchema,
+  forwardOutputSchema,
+  picksOutputSchema,
+  placeInputSchema,
+  placeOutputSchema,
+  planInputSchema,
+  planSchema,
+  replayInputSchema,
+  scenarioPolicyOutputSchema,
+  stateInputSchema,
+  stateOutputSchema,
+  tableInputSchema,
+  tableOutputSchema,
+  tickInputSchema,
+  tickOutputSchema,
+  topologyInputSchema,
+  topologyOutputSchema,
+} from "../src/schemas.ts";
+
+/** A schema with its full documents. */
+export interface SchemaDocuments {
+  readonly name: string;
+  readonly schema: z.ZodType;
+  readonly documents: readonly unknown[];
+}
+
+const full = <T>(name: string, schema: z.ZodType<T>, ...documents: readonly T[]): SchemaDocuments => ({ name, schema, documents });
+
+const sizes: Job["size"][] = [
+  3,
+  { family: "lognormal", mu: 1, sigma: [0.2, 0.5] },
+  { family: "pareto", scale: 1, shape: [2, 3] },
+  { family: "zipf", n: 5, exponent: 1 },
+  { family: "beta", a: 2, b: 3 },
+  { family: "mixture", parts: [{ weight: 1, part: { family: "recorded", values: [3] } }] },
+  { family: "recorded", values: [1, 2] },
+];
+
+const jobOf = (size: Job["size"], i: number): Job => ({
+  id: `j${i}`,
+  queue: "a",
+  size,
+  needs: { cpu: 1 },
+  deps: ["j0"],
+  priority: 1,
+  affinity: "k",
+  since: 5,
+  deadline: 90,
+  score: 2,
+  parent: "j0",
+  claim: { cpu: 2 },
+  group: "g",
+});
+const oneJob = jobOf(1, 9);
+
+const tree: QueueTree = { queues: [{ id: "a", share: 1, queues: [{ id: "a.x", share: 2 }], spill: "a.x", first: true }], spill: "a", last: "rest" };
+
+const state: SchedulerState = {
+  resources: [{ id: "cpu", capacity: 4 }],
+  tree,
+  waiting: sizes.map(jobOf),
+  running: [{ job: oneJob, start: 1 }],
+  ended: [{ id: "old", queue: "a", start: 1, end: 2, done: true }],
+  warm: ["k"],
+  seed: 1,
+  ticks: 2,
+  reservation: { afterMs: 10 },
+};
+
+const policy: PolicySpec = { kind: "multiqueue", params: { agingMs: 1, name: "x", on: true } };
+
+const events: SchedulerEvent[] = [
+  { type: "submit", at: 0, job: oneJob },
+  { type: "end", at: 1, job: "j9" },
+  { type: "requeue", at: 2, job: "j9" },
+  { type: "capacity", at: 3, resource: "cpu", capacity: 2 },
+  { type: "warm", at: 4, keys: ["k"] },
+  { type: "tick", at: 5 },
+];
+
+const run = {
+  state,
+  start: 0,
+  horizonMs: 100,
+  unitMs: 10,
+  durations: { kind: "quantile", p: 0.5 },
+  lanes: { resource: "cpu", lanes: [{ id: "w1", warm: "k" }] },
+  ends: { j9: 40 },
+  outside: { other: 50 },
+} as const;
+const drawn = { ...run, durations: { kind: "draw", seed: 7 } } as const;
+
+const levels: PickLevel[] = [
+  { queue: "a", target: 1, load: 0, aging: 0.5, tier: "urgent" },
+  { queue: "a.x", target: 1, load: 0, aging: 0, tier: "overdue" },
+];
+const pick = { tick: 1, at: 2, job: "j1", queue: "a", levels };
+
+const passReasons: PassReason[] = [
+  { kind: "capacity", resource: "cpu", claim: 5, capacity: 4 },
+  { kind: "room", resource: "cpu", amount: 2, free: 1 },
+  { kind: "safe-order" },
+  { kind: "reservation", job: "j1" },
+  { kind: "group", group: "g", jobs: ["j2"] },
+  { kind: "policy" },
+];
+const record = {
+  tick: 1,
+  at: 2,
+  job: "j1",
+  queue: "a",
+  worker: "w1",
+  rule: { policy: "multiqueue", params: { agingMs: 1 }, levels, chosen: "shares", choices: 2 },
+  passed: [{ job: "j2", queue: "a", since: 0, reasons: passReasons }],
+};
+
+const edgeKinds = ["dependency", "parent", "nested", "room", "reservation", "group"] as const satisfies readonly Explanation["edges"][number]["kind"][];
+const explanation: Explanation = {
+  now: 1,
+  waits: [{ job: "j1", reasons: [{ kind: "dependency", job: "j0" }, { kind: "parent", job: "j0" }, ...passReasons] }],
+  starts: ["j3"],
+  reservation: "j1",
+  order: ["j1"],
+  unsafe: ["j2"],
+  edges: edgeKinds.map((kind) => ({ from: "j1", to: "j2", kind })),
+  cycles: [["j1", "j2"]],
+  stuck: ["j1"],
+};
+
+const unplanned = [
+  { job: "j4", reason: { kind: "outside", jobs: ["other"] } },
+  { job: "j5", reason: { kind: "late", jobs: ["j1"] } },
+  { job: "j6", reason: { kind: "horizon" } },
+] as const;
+
+const times = { job: "j1", queue: "a", worker: "w1", since: 0, at: 1, end: 2 };
+const slot = { rank: 1, worker: "w1", start: 1, end: 2 };
+const comparedPlan = { picks: [{ job: "j1", rank: 1, worker: "w1", at: 1, end: 2 }] };
+const changeKinds = ["same", "earlier", "later", "worker", "end", "order", "added", "dropped"] as const;
+const places = ["backlog", "queue", "worker", "done"] as const;
+
+const amounts = { cpu: 4 };
+const machine = { id: "m1", zone: "z", capacity: amounts, free: amounts, roomMs: 5, copyMs: 2 };
+const fits = ["room", "wait", "unknown", "zone", "small"] as const;
+const causes = ["home-room", "home-wait", "earlier", "none"] as const;
+
+const tokenWeights = { read: 0.1, write: 1.25, output: 5 };
+const terms = { growth: { head: 3, headCalls: 2, tail: 1 }, output: 5, compaction: { max: 200, after: 100, expiry: 2 } };
+
+const head = { calls: 2, growth: 3 };
+const context: ContextTerms = {
+  cap: { cap: 200, post: 100, expiry: 10, summary: 5 },
+  live: { growth: 1, output: 2, head },
+  worker: { start: 50, cached: 0.5, growth: 2, output: 7, head },
+  clear: { fixed: 40, item: 5 },
+  fork: { parent: 50, item: 5, growth: { growth: 1, output: 2, head } },
+  coldCalls: { fresh: 1, clear: 2, fork: 3 },
+};
+const pointOf = (wipPerSession: TopologyPoint["wipPerSession"]): TopologyPoint => ({
+  sessionKey: "repository",
+  sessionsPerKey: "one",
+  sessionLife: "long",
+  contextPolicy: "clear",
+  workerKind: "headless",
+  wipPerSession,
+  classes: "one",
+  pick: "key-queue",
+});
+const band = { p10: 1, p50: 2, p90: 3 };
+
+const levelPolicies = { rack: "fixed", host: "in-order", vm: "most-room", job: "fixed" } as const;
+const levelTree = {
+  policies: levelPolicies,
+  boxes: (["rack", "host", "vm", "job"] as const).map((level) => ({ id: level, level, capacity: 9, reserve: 1, shares: [{ id: "s", limit: 4, floor: 2, step: 2, box: "child" }] })),
+};
+
+const tiers = [{ afterMs: 0, maxPriority: 0 }, { afterMs: 5, maxPriority: 1 }];
+const flatCandidate = { ref: "c1", queue: "a", priority: 0, repo: "r", since: 1 };
+const multiqueue = { queues: [{ id: "a", share: 1, first: true }], spill: "a", candidates: [flatCandidate], ranked: true, claims: { a: 1 }, served: { a: 2 }, warm: ["r"], now: 5, agingMs: 1, limit: 3 };
+
+/** The full documents of each schema with a known shape. The input of `scheduler.scenarioPolicy` takes a block of any form, so it is not here. */
+export const SCHEMA_DOCUMENTS: readonly SchemaDocuments[] = [
+  full("the input of tick", tickInputSchema, { state, policy, now: 1 }),
+  full("the output of tick", tickOutputSchema, { picks: [pick], state }),
+  full("the input of replay", replayInputSchema, { state, policy, events }),
+  full("the input of explain", explainInputSchema, { state, policy, now: 1 }),
+  full("the output of explain", explainOutputSchema, explanation),
+  full("the input of forward", forwardInputSchema, { ...run, policy }, { ...drawn, policy }),
+  full("the output of forward", forwardOutputSchema, { picks: [{ rank: 1, job: "j1", queue: "a", lane: "w1", start: 1, end: 2, levels }], ends: { j1: 2 }, unplanned, horizonEnd: 100, state }),
+  full("the output of picks", picksOutputSchema, { picks: [pick], state, records: [record] }),
+  full("the input of plan", planInputSchema, { ...run, policy }),
+  full("the output of plan", planSchema, { start: 0, horizonEnd: 100, running: [times], picks: [{ ...record, rank: 1, since: 0, end: 5 }], unplanned }),
+  full("the input of state", stateInputSchema, { plan: { start: 0, running: [times], picks: [times], unplanned: [{ job: "j4" }] }, at: 1 }),
+  full("the output of state", stateOutputSchema, { at: 1, jobs: places.map((place) => ({ job: "j1", place, queue: "a", worker: "w1" })), counts: { backlog: 1, queue: 1, worker: 1, done: 1 } }),
+  full("the input of place", placeInputSchema, { job: { home: "m1", needs: amounts, zone: "z" }, machines: [machine] }),
+  full("the output of place", placeOutputSchema, ...causes.map((cause) => ({ machine: "m1", cause, readyMs: 1, options: fits.map((fit) => ({ machine: "m1", fit, readyMs: 1 })) }))),
+  full("the input of table", tableInputSchema, { ...run, policies: [policy] }),
+  full("the output of table", tableOutputSchema, [{ policy, started: 1, unplanned: 2, waits: { count: 1, mean: 2, p50: 2, p95: 3, max: 4 }, spanMs: 5, use: { cpu: 0.5 } }]),
+  full("the input of compare", compareInputSchema, { base: comparedPlan, other: comparedPlan }),
+  full("the output of compare", compareOutputSchema, {
+    changes: changeKinds.map((kind) => ({ job: "j1", kind, base: slot, other: slot, shiftMs: 1, rankShift: 1 })),
+    counts: { same: 1, earlier: 1, later: 1, worker: 1, end: 1, order: 1, added: 1, dropped: 1 },
+  }),
+  full("the output of scenarioPolicy", scenarioPolicyOutputSchema, { policy: { id: "fair-share", params: { agingHours: 1 } }, id: "fair-share", problems: ["a problem"] }),
+  full("the input of scenarioRun", scenarioRunInputSchema, { policy: { id: "multiqueue", params: { agingHours: 1 } }, tree }),
+  full("the output of scenarioRun", scenarioRunOutputSchema, { policy, tree }),
+  full(
+    "the input of contextPlan",
+    contextPlanInputSchema,
+    ...(["cycle", "event"] as const).map((compaction) => ({
+      calls: 3,
+      weights: tokenWeights,
+      live: terms,
+      cacheLifeMinutes: 5,
+      session: { context: 10, idleMinutes: 1 },
+      clear: { fixed: 1, job: 2, cached: 0.5, callRatio: 1 },
+      fresh: { context: 1, cached: 0.5, terms, callRatio: 1 },
+      fork: { parent: 1, job: 2, terms, callRatio: 1, keepWarm: 0.5 },
+      compaction,
+    })),
+  ),
+  full("the output of contextPlan", contextPlanOutputSchema, ...(["continue", "resume"] as const).map((warm) => ({ choice: warm, warm, costs: [{ policy: warm, cost: 1, ratio: 1 }], margin: 0 }))),
+  full("the input of affinity", affinityInputSchema, {
+    candidates: [{ id: "j1", band: 0, calls: 3, files: ["f"] }, { id: "j2", band: "urgent", calls: 3, files: ["f"] }],
+    session: { context: 10, files: ["f"] },
+    weights: tokenWeights,
+    spread: 0.5,
+    window: 3,
+  }),
+  full("the output of affinity", affinityOutputSchema, [{ id: "j1", place: 1, share: 0.5, needed: 1, gain: 2, moved: true }]),
+  full("the input of parents", parentsInputSchema, { jobs: [{ id: "j1", calls: 3, files: ["f"] }], weights: tokenWeights, spread: 0.5, tokens: { f: 10 }, fileTokens: 20, minShared: 1, budget: 90 }),
+  full("the output of parents", parentsOutputSchema, (["parent", "over budget", "no gain"] as const).map((decision) => ({ jobs: ["j1"], files: ["f"], context: 1, gain: 2, decision }))),
+  full("the input of topology", topologyInputSchema, {
+    items: [{ id: "i1", size: "small", repository: "r", initiative: "n", deps: ["i0"] }],
+    calls: { small: { family: "beta", a: 1, b: 2 }, large: 3 },
+    policies: ["T3", pointOf(1), pointOf(2), pointOf(3)],
+    units: { price: tokenWeights },
+    context,
+    coldCallLaws: { fresh: 1, clear: 2, fork: 3 },
+    parents: { callsPerHour: 1, resultTokens: 2, keepWarmOutput: 3, cacheLifeMinutes: 5 },
+    runner: { price: 1 },
+    classes: { small: { weight: 1, escalation: 0.1, nextWeight: 2 } },
+    speed: { pace: 1, startHours: 1, mergeWaitHours: 1, idleShare: 0.1 },
+    wip: 2,
+    limits: {
+      pool: { week: 1, workerHour: 1, accounts: [{ window: 1, share: 0.5 }] },
+      ci: { day: 1, fixed: 1, scaled: 1, workers: 1, pairShare: 0.5 },
+      starts: { cap: 1, base: 1, perSession: 1 },
+      memory: { live: 1, free: 1, floor: 1, perSession: 1 },
+      nonWorkers: 1,
+    },
+    headless: { memory: 1, startsPerMinute: 1 },
+    coordination: { law: { base: 1, perSharing: 1, overlap: 1 }, load: { prsPerHour: 1, openHours: 1 }, prsPerItem: 1, runs: { firstRuns: 1, runMinutes: 1, dollarsPerMinute: 1 } },
+    newShare: 0.5,
+    runs: 2,
+    seed: 1,
+  }),
+  full("the output of topology", topologyOutputSchema, {
+    rows: [
+      {
+        policy: "T3",
+        point: pointOf(1),
+        cost: { price: { total: band, parts: { read: 1, write: 1, start: 1, compaction: 1, output: 1, parent: 1, runner: 1, total: 7 } } },
+        workers: { count: 1, first: "demand", limits: { demand: 1, pool: 2, ci: 3, starts: 4, memory: 5 } },
+        finishHours: band,
+        sessions: 1,
+        memory: 1,
+        starts: 1,
+        fits: true,
+        coordination: { mergeUps: 1, ciDollars: 1 },
+      },
+    ],
+    record: { schema: "scheduler-topology/1", input: "h1", output: "h2", seed: 1, seeds: [1, 2] },
+  }),
+  full("the input of contextChoice", contextChoiceInputSchema, { calls: 3, context, weights: tokenWeights, options: { gapMinutes: 1, cacheLifeMinutes: 5, resumeContext: 10, keepWarm: 0.5, policies: ["fork"] } }),
+  full("the output of contextChoice", contextChoiceOutputSchema, ...(["continue", "resume"] as const).map((live) => ({ live, costs: { continue: 1, fork: 2 }, choice: "fork" as const }))),
+  full("the input of pace", paceInputSchema, {
+    window: { start: 0, end: 10 },
+    now: 5,
+    readings: [{ at: 1, used: 2, units: 3 }],
+    units: 2,
+    rule: { start: 1, min: 1, max: 4, stopAt: 95, band: 5, measureHours: 6 },
+  }),
+  full("the output of pace", paceOutputSchema, ...(["stop", "measure", "band"] as const).map((basis) => ({ count: 1, basis, used: 1, gone: 1, lead: 0, perUnitHour: 1, forecast: 90 }))),
+  full("the input of levelCheck", levelTreeSchema, levelTree),
+  full("the output of levelCheck", levelCheckOutputSchema, { problems: ["a problem"] }),
+  full("the input of levelReorg", levelReorgInputSchema, { tree: levelTree, ask: { box: "host", share: "s", amount: 2 } }),
+  full("the output of levelReorg", levelReorgOutputSchema, { granted: true, short: 0, steps: [{ box: "host", share: "s", from: 4, to: 6 }], tree: levelTree }),
+  full("the input of multiqueue", multiqueueInputSchema, { ...multiqueue, overdue: tiers }, { ...multiqueue, overdue: { afterMs: 5, maxPriority: 1 } }),
+  full("the output of multiqueue", multiqueueOutputSchema, { picks: (["urgent", "overdue", "share"] as const).map((tier) => ({ candidate: flatCandidate, target: 1, load: 0, aging: 0.5, tier })) }),
+];

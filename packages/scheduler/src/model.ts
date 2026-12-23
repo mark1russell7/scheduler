@@ -28,6 +28,11 @@ export interface QueueTree {
   readonly queues: readonly Queue[];
   /** The top queue that gets each unused share, or `null`. */
   readonly spill: string | null;
+  /**
+   * The id of the queue of the last tier, or no value for no such tier. This queue is not in the list `queues`.
+   * A job of it starts only when no other queue gives a pick. It is the queue of the jobs that no queue of the tree takes.
+   */
+  readonly last?: string | null | undefined;
 }
 
 /** One job. */
@@ -52,6 +57,11 @@ export interface Job {
    * A policy can read it, for example the policy `earliest-deadline`.
    */
   readonly deadline?: number | undefined;
+  /**
+   * The score of the job for a host with its own rank, or no value for a job with no score. A higher score comes first.
+   * The tick does not read it. The policy `score-order` reads it, for example as the cost of delay over the size.
+   */
+  readonly score?: number | undefined;
   /**
    * The id of the job that this job runs inside, or no value for a job of the top level. A nested job starts only while its
    * parent runs. It takes the unused needs of its parent first, and only the rest comes from the free amounts.
@@ -131,7 +141,7 @@ export function emptyState(tree: QueueTree, resources: readonly Resource[], seed
 
 /**
  * This function gives the path of each queue that holds jobs: the ids from the top level of the tree to the queue.
- * When an id occurs two times, the first queue keeps the id.
+ * When an id occurs two times, the first queue keeps the id. The queue of the last tier has no path, because it is not in the tree.
  */
 export function queuePaths(tree: QueueTree): Map<string, readonly string[]> {
   const paths = new Map<string, readonly string[]>();
@@ -175,6 +185,11 @@ function treeProblems(tree: QueueTree): string[] {
     }
   };
   walk(tree.queues, tree.spill);
+  const last = tree.last ?? null;
+  if (last !== null) {
+    if (typeof last !== "string" || last.trim() === "") problems.push("The last tier needs the id of a queue.");
+    else if (seen.has(last)) problems.push(`The queue ${last} of the last tier is in the list of queues too.`);
+  }
   return problems;
 }
 
@@ -202,13 +217,14 @@ function queueIds(tree: QueueTree): Set<string> {
     }
   };
   walk(tree.queues);
+  if (typeof tree.last === "string") ids.add(tree.last);
   return ids;
 }
 
 /** This function gives the facts of a state that the check of one job reads. */
 export function jobContext(state: SchedulerState): JobContext {
   return {
-    leaves: new Set(queuePaths(state.tree).keys()),
+    leaves: new Set([...queuePaths(state.tree).keys(), ...(typeof state.tree.last === "string" ? [state.tree.last] : [])]),
     queues: queueIds(state.tree),
     resources: new Set(state.resources.map((resource) => resource.id)),
     jobs: new Set([...state.waiting.map((job) => job.id), ...state.running.map((run) => run.job.id), ...state.ended.map((record) => record.id)]),
@@ -251,6 +267,7 @@ export function jobProblems(job: Job, context: JobContext): string[] {
   if (typeof job.priority !== "number" || !Number.isFinite(job.priority)) problems.push(`The job ${job.id} has a priority that is not a finite number.`);
   if (typeof job.since !== "number" || !Number.isFinite(job.since)) problems.push(`The job ${job.id} has a wait start that is not a finite number.`);
   if (job.deadline !== undefined && (typeof job.deadline !== "number" || !Number.isFinite(job.deadline))) problems.push(`The job ${job.id} has a deadline that is not a finite number.`);
+  if (job.score !== undefined && (typeof job.score !== "number" || !Number.isFinite(job.score))) problems.push(`The job ${job.id} has a score that is not a finite number.`);
   if (job.affinity !== null && typeof job.affinity !== "string") problems.push(`The job ${job.id} has an affinity that is not a text or null.`);
   if (!Array.isArray(job.deps)) problems.push(`The job ${job.id} has dependencies that are not a list.`);
   for (const dep of Array.isArray(job.deps) ? job.deps : []) {

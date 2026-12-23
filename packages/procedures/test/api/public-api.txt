@@ -8,7 +8,12 @@
 
 type AffinityInput: build/index.d.ts#AffinityInput
 type CompareInput: build/index.d.ts#CompareInput
+type ContextChoiceInput: build/index.d.ts#ContextChoiceInput
 type ExplainInput: build/index.d.ts#ExplainInput
+type LevelCheck: build/index.d.ts#LevelCheck
+type LevelReorgInput: build/index.d.ts#LevelReorgInput
+type MultiqueueCallInput: build/index.d.ts#MultiqueueCallInput
+type MultiqueuePicks: build/index.d.ts#MultiqueuePicks
 OTHER_POLICY: build/index.d.ts#OTHER_POLICY
 POLICY_ATTRIBUTE: build/index.d.ts#POLICY_ATTRIBUTE
 PROCEDURE_ATTRIBUTE: build/index.d.ts#PROCEDURE_ATTRIBUTE
@@ -17,6 +22,7 @@ type ReplayInput: build/index.d.ts#ReplayInput
 SCHEDULER_METRICS: build/index.d.ts#SCHEDULER_METRICS
 SCHEDULER_SCOPE: build/index.d.ts#SCHEDULER_SCOPE
 type ScenarioPolicyInput: build/index.d.ts#ScenarioPolicyInput
+type ScenarioRunInput: build/index.d.ts#ScenarioRunInput
 type StateInput: build/index.d.ts#StateInput
 type TableInput: build/index.d.ts#TableInput
 type TickInput: build/index.d.ts#TickInput
@@ -25,16 +31,31 @@ affinityOutputSchema: build/index.d.ts#affinityOutputSchema
 contextPlanInputSchema: build/index.d.ts#contextPlanInputSchema
 contextPlanOutputSchema: build/index.d.ts#contextPlanOutputSchema
 contextProcedures: build/index.d.ts#contextProcedures
+levelCheckOutputSchema: build/index.d.ts#levelCheckOutputSchema
+levelReorgInputSchema: build/index.d.ts#levelReorgInputSchema
+levelReorgOutputSchema: build/index.d.ts#levelReorgOutputSchema
+levelTreeSchema: build/index.d.ts#levelTreeSchema
+multiqueueInputSchema: build/index.d.ts#multiqueueInputSchema
+multiqueueOutputSchema: build/index.d.ts#multiqueueOutputSchema
+paceInputSchema: build/index.d.ts#paceInputSchema
+paceOutputSchema: build/index.d.ts#paceOutputSchema
 parentsInputSchema: build/index.d.ts#parentsInputSchema
 parentsOutputSchema: build/index.d.ts#parentsOutputSchema
 policyId: build/index.d.ts#policyId
 registerSchedulerProcedures: build/module.d.ts#registerSchedulerProcedures
+scenarioRunInputSchema: build/index.d.ts#scenarioRunInputSchema
+scenarioRunOutputSchema: build/index.d.ts#scenarioRunOutputSchema
 schedulerAffinity: build/index.d.ts#schedulerAffinity
 schedulerCompare: build/index.d.ts#schedulerCompare
+schedulerContextChoice: build/index.d.ts#schedulerContextChoice
 schedulerContextPlan: build/index.d.ts#schedulerContextPlan
 schedulerExplain: build/index.d.ts#schedulerExplain
 schedulerForward: build/index.d.ts#schedulerForward
+schedulerLevelCheck: build/index.d.ts#schedulerLevelCheck
+schedulerLevelReorg: build/index.d.ts#schedulerLevelReorg
 schedulerModule: build/module.d.ts#schedulerModule
+schedulerMultiqueue: build/index.d.ts#schedulerMultiqueue
+schedulerPace: build/index.d.ts#schedulerPace
 schedulerParents: build/index.d.ts#schedulerParents
 schedulerPicks: build/index.d.ts#schedulerPicks
 schedulerPlace: build/index.d.ts#schedulerPlace
@@ -42,9 +63,11 @@ schedulerPlan: build/index.d.ts#schedulerPlan
 schedulerProcedures: build/index.d.ts#schedulerProcedures
 schedulerReplay: build/index.d.ts#schedulerReplay
 schedulerScenarioPolicy: build/index.d.ts#schedulerScenarioPolicy
+schedulerScenarioRun: build/index.d.ts#schedulerScenarioRun
 schedulerState: build/index.d.ts#schedulerState
 schedulerTable: build/index.d.ts#schedulerTable
 schedulerTick: build/index.d.ts#schedulerTick
+schedulerTopology: build/index.d.ts#schedulerTopology
 
 ## ./module (build/module.d.ts): names
 
@@ -71,11 +94,40 @@ interface CompareInput {
   readonly other: ComparedPlan;
 }
 
+### build/index.d.ts#ContextChoiceInput
+interface ContextChoiceInput {
+  readonly calls: number;
+  readonly context: ContextTerms;
+  readonly weights: TokenWeights;
+  readonly options?: ContextChoiceOptions | undefined;
+}
+
 ### build/index.d.ts#ExplainInput
 interface ExplainInput {
   readonly state: SchedulerState;
   readonly now: number;
   readonly policy?: PolicySpec | undefined;
+}
+
+### build/index.d.ts#LevelCheck
+interface LevelCheck {
+  readonly problems: readonly string[];
+}
+
+### build/index.d.ts#LevelReorgInput
+interface LevelReorgInput {
+  readonly tree: LevelTree;
+  readonly ask: LevelAsk;
+}
+
+### build/index.d.ts#MultiqueueCallInput
+interface MultiqueueCallInput extends MultiqueueInput {
+  readonly limit?: number | undefined;
+}
+
+### build/index.d.ts#MultiqueuePicks
+interface MultiqueuePicks {
+  readonly picks: readonly MultiqueuePick[];
 }
 
 ### build/index.d.ts#OTHER_POLICY
@@ -113,6 +165,12 @@ interface ScenarioPolicyInput {
   readonly policy?: unknown;
 }
 
+### build/index.d.ts#ScenarioRunInput
+interface ScenarioRunInput {
+  readonly policy: ScenarioPolicy;
+  readonly tree: QueueTree;
+}
+
 ### build/index.d.ts#StateInput
 interface StateInput {
   readonly plan: TimedPlan;
@@ -146,6 +204,30 @@ export declare const contextPlanOutputSchema: z.ZodType<ContextPlan>;
 ### build/index.d.ts#contextProcedures
 export declare const contextProcedures: readonly AnyProcedure[];
 
+### build/index.d.ts#levelCheckOutputSchema
+export declare const levelCheckOutputSchema: z.ZodType<LevelCheck>;
+
+### build/index.d.ts#levelReorgInputSchema
+export declare const levelReorgInputSchema: z.ZodType<LevelReorgInput>;
+
+### build/index.d.ts#levelReorgOutputSchema
+export declare const levelReorgOutputSchema: z.ZodType<LevelReorg>;
+
+### build/index.d.ts#levelTreeSchema
+export declare const levelTreeSchema: z.ZodType<LevelTree>;
+
+### build/index.d.ts#multiqueueInputSchema
+export declare const multiqueueInputSchema: z.ZodType<MultiqueueCallInput>;
+
+### build/index.d.ts#multiqueueOutputSchema
+export declare const multiqueueOutputSchema: z.ZodType<MultiqueuePicks>;
+
+### build/index.d.ts#paceInputSchema
+export declare const paceInputSchema: z.ZodType<PaceInput>;
+
+### build/index.d.ts#paceOutputSchema
+export declare const paceOutputSchema: z.ZodType<PacePlan>;
+
 ### build/index.d.ts#parentsInputSchema
 export declare const parentsInputSchema: z.ZodType<ParentsInput>;
 
@@ -155,11 +237,20 @@ export declare const parentsOutputSchema: z.ZodType<ParentPlan[]>;
 ### build/index.d.ts#policyId
 export declare function policyId(policy: PolicySpec): string;
 
+### build/index.d.ts#scenarioRunInputSchema
+export declare const scenarioRunInputSchema: z.ZodType<ScenarioRunInput>;
+
+### build/index.d.ts#scenarioRunOutputSchema
+export declare const scenarioRunOutputSchema: z.ZodType<ScenarioRun>;
+
 ### build/index.d.ts#schedulerAffinity
 export declare const schedulerAffinity: AnyProcedure;
 
 ### build/index.d.ts#schedulerCompare
 export declare const schedulerCompare: AnyProcedure;
+
+### build/index.d.ts#schedulerContextChoice
+export declare const schedulerContextChoice: AnyProcedure;
 
 ### build/index.d.ts#schedulerContextPlan
 export declare const schedulerContextPlan: AnyProcedure;
@@ -169,6 +260,18 @@ export declare const schedulerExplain: AnyProcedure;
 
 ### build/index.d.ts#schedulerForward
 export declare const schedulerForward: AnyProcedure;
+
+### build/index.d.ts#schedulerLevelCheck
+export declare const schedulerLevelCheck: AnyProcedure;
+
+### build/index.d.ts#schedulerLevelReorg
+export declare const schedulerLevelReorg: AnyProcedure;
+
+### build/index.d.ts#schedulerMultiqueue
+export declare const schedulerMultiqueue: AnyProcedure;
+
+### build/index.d.ts#schedulerPace
+export declare const schedulerPace: AnyProcedure;
 
 ### build/index.d.ts#schedulerParents
 export declare const schedulerParents: AnyProcedure;
@@ -191,6 +294,9 @@ export declare const schedulerReplay: AnyProcedure;
 ### build/index.d.ts#schedulerScenarioPolicy
 export declare const schedulerScenarioPolicy: AnyProcedure;
 
+### build/index.d.ts#schedulerScenarioRun
+export declare const schedulerScenarioRun: AnyProcedure;
+
 ### build/index.d.ts#schedulerState
 export declare const schedulerState: AnyProcedure;
 
@@ -199,6 +305,9 @@ export declare const schedulerTable: AnyProcedure;
 
 ### build/index.d.ts#schedulerTick
 export declare const schedulerTick: AnyProcedure;
+
+### build/index.d.ts#schedulerTopology
+export declare const schedulerTopology: AnyProcedure;
 
 ### build/module.d.ts#registerSchedulerProcedures
 export declare const registerSchedulerProcedures: PackageDefinition["register"];

@@ -22,6 +22,10 @@ Each row is one policy with its default params on the same jobs. `policyTable` g
 | `drf` | 60 | 3 | 8.8 | 0.0 | 36.4 | 56.0 | 56.0 | 80.8% |
 | `backfill` | 61 | 2 | 8.5 | 0.0 | 34.8 | 41.9 | 56.0 | 80.8% |
 | `conservative-backfill` | 61 | 2 | 8.5 | 0.0 | 34.8 | 41.9 | 56.0 | 80.8% |
+| `priority-order` | 60 | 3 | 8.4 | 0.0 | 34.0 | 56.0 | 56.0 | 80.8% |
+| `score-order` | 60 | 3 | 8.7 | 0.0 | 34.8 | 56.0 | 56.0 | 80.8% |
+| `due-order` | 60 | 3 | 8.4 | 0.0 | 34.0 | 56.0 | 56.0 | 80.8% |
+| `lease-queue` | 61 | 2 | 8.3 | 0.0 | 34.0 | 41.9 | 56.0 | 80.8% |
 | `multiqueue, then shortest-job` | 60 | 3 | 8.3 | 0.0 | 36.5 | 56.0 | 56.0 | 80.8% |
 | `multiqueue, then earliest-deadline` | 60 | 3 | 8.6 | 0.0 | 35.9 | 56.0 | 56.0 | 80.8% |
 | `vote of fifo, shortest-job and drf` | 60 | 3 | 8.8 | 0.0 | 36.4 | 56.0 | 56.0 | 80.8% |
@@ -44,6 +48,10 @@ Each row is one policy with its default params on the same jobs. `policyTable` g
 | `drf` | 232 | 82 | 179.4 | 185.1 | 434.2 | 476.9 | 113.3 | 99.8% |
 | `backfill` | 232 | 82 | 173.8 | 182.8 | 395.9 | 417.2 | 114.0 | 99.2% |
 | `conservative-backfill` | 232 | 82 | 173.8 | 182.8 | 395.9 | 417.2 | 114.0 | 99.2% |
+| `priority-order` | 232 | 82 | 185.8 | 188.7 | 485.7 | 497.7 | 113.5 | 99.6% |
+| `score-order` | 232 | 82 | 181.5 | 178.2 | 469.6 | 478.7 | 114.0 | 99.2% |
+| `due-order` | 232 | 82 | 185.8 | 188.7 | 485.7 | 497.7 | 113.5 | 99.6% |
+| `lease-queue` | 232 | 82 | 176.4 | 190.6 | 395.9 | 417.2 | 114.2 | 99.0% |
 | `multiqueue, then shortest-job` | 232 | 82 | 169.7 | 170.5 | 409.3 | 508.6 | 115.5 | 97.9% |
 | `multiqueue, then earliest-deadline` | 232 | 82 | 177.2 | 170.6 | 421.9 | 435.0 | 113.5 | 99.6% |
 | `vote of fifo, shortest-job and drf` | 232 | 82 | 178.5 | 187.8 | 415.9 | 471.1 | 113.5 | 99.6% |

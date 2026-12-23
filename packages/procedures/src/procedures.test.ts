@@ -1,11 +1,12 @@
 /** The tests of the procedures: each one gives the value of the plain function of the engine, and refuses a bad input. */
 import { comparePlans, explain, forwardRun, parseScenarioPolicy, planPicks, policyTable, recordTick, replay, stateAt, tick, type Job, type PolicySpec, type SchedulerEvent, type SchedulerState } from "@mark1russell7/scheduler";
+import { multiqueueOrder, type MultiqueueCandidate, type OverdueRule } from "@mark1russell7/scheduler/multiqueue";
 import { seedOf } from "@mark1russell7/rigor-generators";
 import { createRegistry, invokePath, outputValue } from "@procedures/client";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { CASES, REFUSED_CASES } from "../test/support.ts";
-import { schedulerModule, schedulerProcedures } from "./index.ts";
+import { schedulerModule, schedulerProcedures, type MultiqueueCallInput } from "./index.ts";
 
 const registry = createRegistry(schedulerModule);
 /** This function calls a procedure with the JSON form of an input, as a call over a wire does. */
@@ -73,6 +74,28 @@ const policyArb: fc.Arbitrary<PolicySpec> = fc.constantFrom(
   { kind: "conservative-backfill" },
 );
 
+const overdueArb: fc.Arbitrary<OverdueRule> = fc.record({ afterMs: fc.constantFrom(0, 500), maxPriority: fc.integer({ min: 0, max: 2 }) });
+
+/** The arbitrary of a call of the flat multiqueue. The queue `d` is not in the list of the queues, so its candidates get no pick. */
+const multiqueueArb: fc.Arbitrary<MultiqueueCallInput> = fc.record(
+  {
+    queues: fc.tuple(...["a", "b", "c"].map((id) => fc.record({ id: fc.constant(id), share: fc.integer({ min: 1, max: 5 }), first: fc.boolean() }, { requiredKeys: ["id", "share"] }))),
+    spill: fc.constantFrom(null, "b"),
+    candidates: fc
+      .array(fc.record({ queue: fc.constantFrom("a", "b", "c", "d"), priority: fc.integer({ min: 0, max: 3 }), repo: fc.constantFrom(null, "r1", "r2"), since: fc.integer({ min: 0, max: 1000 }) }), { maxLength: 12 })
+      .map((list): MultiqueueCandidate[] => list.map((each, i) => ({ ref: `c${i}`, ...each }))),
+    ranked: fc.boolean(),
+    claims: fc.dictionary(fc.constantFrom("a", "b", "c"), fc.integer({ min: 0, max: 3 })),
+    served: fc.dictionary(fc.constantFrom("a", "b", "c"), fc.integer({ min: 0, max: 3 })),
+    warm: fc.constantFrom<string[]>([], ["r1"]),
+    now: fc.constant(1000),
+    agingMs: fc.constantFrom(0, 400),
+    overdue: fc.oneof(overdueArb, fc.array(overdueArb, { maxLength: 3 })),
+    limit: fc.nat({ max: 14 }),
+  },
+  { requiredKeys: ["queues", "spill", "candidates", "claims", "warm", "now", "agingMs"] },
+);
+
 describe("the procedures of the scheduler", () => {
   it.each(CASES)("gives the value of the plain function: scheduler.$name", async ({ name, input, expected }) => {
     expect(await call(name, input)).toEqual(expected());
@@ -110,6 +133,26 @@ describe("the procedures of the scheduler", () => {
       }),
       { seed: seedOf("scheduler procedures: equal to the engine"), numRuns: 100 },
     );
+  });
+
+  it("gives the picks of the flat multiqueue on random queues, first queues, ranks, tiers and limits", async () => {
+    await fc.assert(
+      fc.asyncProperty(multiqueueArb, async (input) => {
+        const { picks } = (await call("multiqueue", input)) as { picks: readonly { readonly candidate: MultiqueueCandidate }[] };
+        expect(picks).toEqual(asJson(multiqueueOrder(input, input.limit)));
+        // While a first queue has a candidate, no other queue gets a pick, also over a call.
+        const firstQueues = new Set(input.queues.filter((queue) => queue.first === true).map((queue) => queue.id));
+        const waiting = input.candidates.filter((each) => firstQueues.has(each.queue)).length;
+        expect(picks.slice(0, waiting).filter((pick) => !firstQueues.has(pick.candidate.queue))).toEqual([]);
+      }),
+      { seed: seedOf("scheduler procedures: the flat multiqueue"), numRuns: 300 },
+    );
+  });
+
+  it("names each problem of the queues of the flat multiqueue in the error", async () => {
+    const input = { queues: [{ id: "a", share: 0 }], spill: "z", candidates: [], claims: {}, warm: [], now: 0, agingMs: 0 };
+    await expect(call("multiqueue", input)).rejects.toMatchObject({ message: "The queue a needs a share above 0. The spill queue z is not in the list of queues." });
+    for (const limit of [-1, 0.5]) await expect(call("multiqueue", { ...input, queues: [], spill: null, limit })).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
   });
 
   it.each(REFUSED_CASES)("gives VALIDATION_ERROR with the message of the engine: scheduler.$name", async ({ name, refused }) => {
@@ -160,6 +203,13 @@ describe("the procedures of the scheduler", () => {
       "scheduler.contextPlan",
       "scheduler.affinity",
       "scheduler.parents",
+      "scheduler.topology",
+      "scheduler.contextChoice",
+      "scheduler.pace",
+      "scheduler.levelCheck",
+      "scheduler.levelReorg",
+      "scheduler.scenarioRun",
+      "scheduler.multiqueue",
     ]);
     for (const procedure of schedulerProcedures) expect(procedure.metadata).toMatchObject({ effects: { reads: [], writes: [] } });
   });

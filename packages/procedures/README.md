@@ -24,6 +24,13 @@ The package is not on npm at this time. In this repository, use it with `workspa
 | `scheduler.contextPlan` | `calls`, `weights`, `live`, `cacheLifeMinutes`, and an optional `session`, `clear`, `fresh`, `fork` and `compaction` | The cost of each context policy for one job and the policy with the lowest cost: the value of `contextPlan` of the entry `/context`. |
 | `scheduler.affinity` | `candidates`, `session`, `weights`, `spread` and an optional `window` | The candidates in the order of the affinity term, with the gain of each: the value of `affinityOrder`. |
 | `scheduler.parents` | `jobs`, `weights`, `spread`, `fileTokens`, and an optional `tokens`, `minShared` and `budget` | The groups of jobs that share files, with the context, the gain and the decision of a parent: the value of `parentPlans`. |
+| `scheduler.topology` | The input of `simulateTopologies`: the items, the laws of the calls, the topologies, the units, the context terms, the speed, the limits, the runs and the seed | For each topology, the cost in each unit with bands, the workers, the finish, the peaks and the CI money, and a record with the canonical hashes: the value of `simulateTopologies`. |
+| `scheduler.contextChoice` | `calls`, `context`, `weights` and the optional `options` of `contextChoice` | The cost of each context policy for one item and the choice of the rule: the value of `contextChoice`. |
+| `scheduler.pace` | `window`, `now`, `readings`, `units` and an optional `rule` | The count of units that lets an account with a meter last its window: the value of `pacePlan`. |
+| `scheduler.levelCheck` | `policies` and `boxes` | The problems of a tree of boxes: the value of `levelProblems`. An empty list is a good tree. |
+| `scheduler.levelReorg` | `tree` and `ask` | The steps that let one share of a box grow: the value of `levelReorg`. |
+| `scheduler.scenarioRun` | `policy`: the policy that `scheduler.scenarioPolicy` gives, `tree`: the tree of the queues | The policy of the engine and the tree of queues for `scheduler.forward`: the value of `scenarioRun`. |
+| `scheduler.multiqueue` | The input of `multiqueueOrder`: `queues`, `spill`, `candidates`, `claims`, `warm`, `now`, `agingMs`, the optional `ranked`, `served` and `overdue`, and an optional `limit` | `picks`: the value of `multiqueueOrder`. The `tier` of each pick is `urgent`, `overdue` or `share`. |
 
 Each time is in milliseconds and comes from the input, because the engine has no clock.
 
@@ -67,17 +74,26 @@ The metrics have three attributes: `scheduler.procedure`, `scheduler.policy` and
 
 The policy id in `scheduler.policy` is the kind of the policy, for example `fifo`. A kind that the package does not know has the id `_OTHER`, so the metrics keep a low cardinality. A call with no policy has no policy id. The span and the log record of `scheduler.table` have the list of the ids of its policies, and its metric points have no policy id.
 
-The span and the log record of `scheduler.scenarioPolicy` have the count of the problems of the block in `scheduler.problems`, and no policy id. The counts of a pick record and a plan are numbers only. The signals of a failed call have the message of the engine, and that message can name a job or a queue.
+The span and the log record of `scheduler.scenarioPolicy` have the count of the problems of the block in `scheduler.problems`, and no policy id. The span and the log record of `scheduler.topology` have the counts of the items, the topologies, the runs and the rows. Those of `scheduler.contextChoice` have the calls of the item and the count of the policies. The counts of a pick record and a plan are numbers only. The signals of a failed call have the message of the engine, and that message can name a job or a queue.
 
 The span and the log record of `scheduler.place` have three counts: the machines, those with the room and those that cannot take the job. `scheduler.jobs.moved` is 1 when the job leaves its home, and `scheduler.jobs.unplaced` is 1 when it has no machine. No signal of a good call holds the id of a machine.
 
 The procedures of the context plan have no policy id. The span and the log record of `scheduler.contextPlan` have the calls and the count of the policies. They also have the index of the choice in `CONTEXT_POLICIES` and the margin. Those of `scheduler.affinity` have the count of the candidates and of the moved candidates. Those of `scheduler.parents` have the count of the jobs, of the groups and of the groups with a parent.
+
+Those of `scheduler.levelCheck` and `scheduler.levelReorg` have the counts of the boxes, the shares, the problems and the steps. They have no id of a box or a share.
+
+The span and the log record of `scheduler.pace` have the count of the readings, the count of the units, the use and the lead. Those of `scheduler.scenarioRun` have the count of the top queues and of the params, and no policy id.
+
+The span and the log record of `scheduler.multiqueue` have the policy id `multiqueue`. They have the count of the queues, of the first queues, of the candidates and of the picks. The counts `scheduler.picks.urgent`, `scheduler.picks.overdue` and `scheduler.picks.share` tell the rule that gave the picks. No signal of a good call holds the id of a queue or a candidate.
 
 The package registers no provider. A host starts OpenTelemetry, for example with `@mark1russell7/otel-ts/node`. With no provider, the signals do nothing.
 
 ## What the tests prove
 
 - Each procedure gives the value of the plain function, on examples and on 100 seeded states with 8 policies and 6 laws of sizes.
+- `scheduler.multiqueue` gives the picks of `multiqueueOrder` on 300 seeded inputs with first queues, ranks, tiers and limits.
+- Each schema takes a document with each of its fields, and refuses a wrong value at each place of that document.
+- Each description of a field and of a procedure has a text for the client.
 - Each call gives one span, one point of each metric and one log record, in the trace of the caller. Without the span, the test fails.
 - Each signal of a call with a policy has the policy id. Without the policy id on the span, 16 tests fail.
 - The propagation gate passes for a call of each procedure over a message port. The copy of the gate that loses the context fails.

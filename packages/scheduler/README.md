@@ -29,6 +29,8 @@ The package is not on npm at this time. In this repository, use it with `workspa
 - **The single-queue policies.** First in first out, strict priority with aging, the shortest job first, the shortest remaining time and the earliest deadline first.
 - **The share policies.** Fair share with decayed usage, stride, lottery and dominant resource fairness. Each one reads the tree of queues and the shares.
 - **The backfill policies.** EASY backfill gives a reservation to the first job that cannot start. Conservative backfill gives a reservation to each waiting job.
+- **The lease queue policy.** It gives the grants of a lease broker: an urgent tier, aging in steps, and a hold for the first job of the queue.
+- **A policy for each level.** The rack, a host, a virtual machine and a job each have a policy as data. A config check refuses a tree that can break the sum of a box.
 - **Hybrid policies.** A term of the combinators `sequence`, `fallback`, `portfolio` and `dispatch` joins policies into one policy. A term is JSON data.
 - **The policies of a scenario.** `SCENARIO_POLICY_SPACE` is a strategy space of the policies that a scenario names. `parseScenarioPolicy` is its config check.
 
@@ -79,7 +81,7 @@ A `SchedulerState` has these parts:
 | Part | Content |
 | --- | --- |
 | `resources` | The resources and the capacity of each. |
-| `tree` | The tree of the queues, with the share of each queue and an optional spill queue for each level. |
+| `tree` | The tree of the queues, with the share of each queue and an optional spill queue for each level. The optional field `last` names the queue of the last tier. |
 | `waiting` | The jobs that wait. The order of the list decides the last tie of a policy. |
 | `running` | The jobs that started, with the time of each start. |
 | `ended` | One record for each start that ended: complete, or stopped and back in its queue. |
@@ -92,6 +94,8 @@ A `SchedulerState` has these parts:
 The size of a job is one number or a law of sizes. A law is a `DistributionSpec` of `@mark1russell7/rigor-generators`, for example the measured sizes of earlier jobs. `sizeQuantile(size, p)` gives a quantile of a size. `sizeRemaining(size, done, p)` gives a quantile of the rest of a size after a done part. The tick does not read the size: it is data for a policy or for a simulator.
 
 The field `deadline` of a job is optional. It is the time at which the job is due. The tick does not read it: it is data for a policy.
+
+The field `score` of a job is optional. It is a rank that the host calculates, for example the cost of delay over the size. A higher score comes first in the policy `score-order`.
 
 ## The tick
 
@@ -381,6 +385,95 @@ const blocks = enumerateSpace(SCENARIO_POLICY_SPACE, { mode: "sample", n: 10, se
 | `multiqueue` | `windowHours` | 0 to 8760 | 24 |
 | `worth-per-token` | `values` | `priors` or `measured` | `priors` |
 
+`scenarioRun(policy, tree)` gives the policy of the engine and the tree of queues that run the policy of a scenario. Give the two to `forwardRun`, and the plan of a scenario needs no second implementation:
+
+```ts
+import { scenarioRun, type QueueTree } from "@mark1russell7/scheduler";
+
+const queues: QueueTree = { queues: [{ id: "build", share: 2 }, { id: "docs", share: 1 }], spill: null, last: "other" };
+scenarioRun({ id: "cost-of-delay", params: {} }, queues).policy; // { kind: "score-order" }
+scenarioRun({ id: "fair-share", params: {} }, queues).tree.queues.map((queue) => queue.share); // [1, 1]
+```
+
+| Policy of the scenario | Policy of the engine | The tree |
+| --- | --- | --- |
+| `multiqueue` | `multiqueue`, with the times in milliseconds | No change. |
+| `fair-share` | `multiqueue`, with no aging and a window of one day | Equal shares and no spill queue. |
+| `priority` | `priority-order` | No change. |
+| `due-date` | `due-order` | No change. |
+| `cost-of-delay`, `worth-per-token` | `score-order`. The caller sets the `score` of each job. | No change. |
+
+## The pace of a meter
+
+An account has a meter that goes from 0 to 100 points in a window, for example a week. `pacePlan` gives the count of units that can run at once, so that the account lasts its window. The count is the capacity of a resource of the engine, and no caller counts again:
+
+```ts
+import { paceEvent, pacePlan } from "@mark1russell7/scheduler";
+
+const HOUR = 3_600_000;
+const readings = [{ at: 0, used: 0, units: 0 }, { at: 24 * HOUR, used: 24, units: 2 }];
+const plan = pacePlan({ window: { start: 0, end: 168 * HOUR }, now: 24 * HOUR, readings, units: 2 });
+// plan.count is 1: one unit uses 0.5 points in one hour, and 73 points are left for 144 hours
+const event = paceEvent(plan, "sessions", 24 * HOUR);
+// event is { type: "capacity", at: 86_400_000, resource: "sessions", capacity: 1 }
+```
+
+- With no measure, the count starts at `start`. It goes one step down when the use is more than `band` points ahead of the pace. It goes one step up when the use is behind by more than `band` points.
+- The readings measure the points that one unit uses in one hour. After `measureHours` unit hours, the count is the largest whole count that lasts to the end of the window.
+- At `stopAt` points, the count is 0. A running job is not stopped.
+- A reading that is lower than the reading before it tells that a new window started. That pair measures nothing, so the readings of an earlier window stay useful.
+
+| Param | Range | Default |
+| --- | --- | --- |
+| `start` | 0 to 1000 | 2 |
+| `min` | 0 to 1000 | 1 |
+| `max` | 0 to 1000 | 8 |
+| `stopAt` | 1 to 100 | 97 |
+| `band` | 0 to 50 | 3 |
+| `measureHours` | 0 to 8760 | 24 |
+
+## A policy for each level
+
+A shared computer has levels: the rack, a host, a virtual machine and a job. Each box of a level divides its capacity into shares, and a share can hold a box of a lower level. The policy of a level tells which share shrinks first when another share asks for more:
+
+```ts
+import { levelProblems, levelReorg, type LevelTree } from "@mark1russell7/scheduler";
+
+const tree: LevelTree = {
+  policies: { host: "in-order", vm: "most-room" },
+  boxes: [
+    {
+      id: "host",
+      level: "host",
+      capacity: 100,
+      reserve: 4,
+      shares: [
+        { id: "pool", limit: 48, floor: 16, step: 8 }, // 6 slots, and the pool keeps 2
+        { id: "agents", limit: 40, floor: 20, box: "agents-vm" },
+      ],
+    },
+    { id: "agents-vm", level: "vm", capacity: 40, shares: [{ id: "builds", limit: 24, floor: 8 }] },
+  ],
+};
+levelProblems(tree); // []
+levelReorg(tree, { box: "host", share: "agents", amount: 16 }).steps;
+// the pool shrinks from 48 to 40, then the share of the agents grows from 40 to 56, and then its machine
+```
+
+| Policy | Which share shrinks first |
+| --- | --- |
+| `fixed` | No share shrinks. A share grows only into the free room. It is the default of a level. |
+| `in-order` | The first share of the list, down to its floor. Then the next share. |
+| `most-room` | The share with the most room above its floor. |
+
+- `levelProblems` is the config check. It refuses floors, or limits, that are over the capacity of their box together with its reserve.
+- It also refuses a share whose floor is below the need of the box in it. Under the policy `fixed`, a box needs the sum of its limits.
+- `levelReorg` gives the steps of one ask. Each shrink comes before the growth, and the box in a share shrinks before the share. So each sum holds after each step.
+- An ask that the box cannot give in full gets nothing. The field `short` tells the amount that is not there.
+- `LEVEL_POLICY_SPACE` is the strategy space of the policies, with one stage for each level. `levelPoliciesOf(config)` turns a config of a search back into policies.
+
+Each amount is a whole number in one unit, for example MiB. A box with two resources needs one tree for each resource.
+
 ## The multiqueue policy
 
 Each queue has a share of the workers. The queue that is furthest below its target gets the next pick.
@@ -389,17 +482,33 @@ Each queue has a share of the workers. The queue that is furthest below its targ
 - A queue with no job that can start gives its unused part to its spill queue. Without a spill queue, the other queues get that part by their shares.
 - The wait of the oldest job of a queue adds to its score, up to one full worker. Thus a small queue does not wait without end.
 - In a tree, the policy applies the rule on each level, from the top level down to a queue that holds jobs.
-- In a queue, the order is an overdue job, then the priority, then a warm affinity key, then the oldest job.
+- In a queue, the order is the priority, then an overdue job, then a warm affinity key, then the oldest job.
+- An overdue job goes before the other jobs of its priority. It does not go before a job of a better priority.
+- Across the queues, an overdue first job gets the next pick, also over the shares. The best priority goes first, then the oldest job.
+- With the param `urgent`, each job of a priority up to `urgentMaxPriority` is overdue at once. Thus it goes before each job of a worse priority, also over the shares.
+- A queue with the flag `first` goes before the other queues of its level. While it has a job that can start, it gets each pick, also over an overdue job of another queue.
 
 | Param | Default | Content |
 | --- | --- | --- |
 | `agingMs` | 1 day | The wait that adds one full worker to the score of a queue. The value 0 stops the aging. |
 | `servedWindowMs` | 1 day | The window of the memory of the service. |
-| `overdue` | `false` | With `true`, a job that waited too long gets the next pick, also over the shares. |
-| `overdueAfterMs` | 1 day | The wait after which a job is overdue. |
+| `overdue` | `false` | With `true`, a job that waited too long goes before the other jobs of its priority, also over the shares. |
+| `overdueAfterMs` | 1 day | The wait after which a job is overdue. The value 0 makes the priorities of the rule urgent. |
 | `overdueMaxPriority` | 1 | The largest priority number of the overdue rule. |
+| `urgent` | `false` | With `true`, each job of a priority up to `urgentMaxPriority` is overdue at once. |
+| `urgentMaxPriority` | 0 | The largest priority number that is urgent. |
 
-Each pick has the facts of each level of the tree: the queue, its target, its load and its aging.
+Each pick has the facts of each level of the tree: the queue, its target, its load and its aging. The fact `tier` tells that the rule `urgent` or `overdue` gave the pick. A pick by the shares has no `tier`.
+
+### The last tier
+
+The field `last` of the tree is the id of a queue that is not in the list of the queues. It is the queue of the jobs that no other queue takes:
+
+- A job of the last tier starts only when no other queue gives a pick. The jobs start in the order of the state.
+- The tier has no share, no aging and no overdue rule. Its jobs do not change the target of another queue.
+- The policy `multiqueue` and the share policies have this tier. A pick of it has no levels.
+- A policy that does not read the tree picks from all jobs, also from the queue of the last tier.
+- `withLastTier(definition)` gives the tier to a policy of a host.
 
 ## The single-queue policies
 
@@ -412,6 +521,14 @@ Each of these policies reads the jobs that can start as one queue. It does not r
 | `shortest-job` | The smallest estimate of the size: the median, or the quantile `p` of the law. | `estimate`: `median`. `p`: 0.9, for `estimate: "quantile"`. |
 | `shortest-remaining` | The smallest estimate of the rest of the size. The done part is the time of the earlier starts that stopped. | The params of `shortest-job`, and `unitMs`: 1. |
 | `earliest-deadline` | The earliest `deadline`. A job with no deadline comes after each job with a deadline. | None. |
+
+Three more policies also read the jobs that can start as one queue. In a tie, the order of the waiting jobs of the state decides, not the wait. Use them when the host keeps its jobs in an order of its own.
+
+| Kind | The job that starts first |
+| --- | --- |
+| `priority-order` | The lowest priority number, with no aging. |
+| `score-order` | The highest `score`. A job with no score comes after each job with a score. |
+| `due-order` | The earliest `deadline`, then the lowest priority number. A job with no deadline comes last. |
 
 No policy stops a running job. A policy that reads a law of sizes fixes each range parameter of the law from the seed of the pick.
 
@@ -455,6 +572,23 @@ The two kinds take the same estimate. It is the median or a quantile of the law 
 For a group, the two kinds use the sum of the claims of the group. EASY backfill starts a later group when its last estimated end is not after the shadow time. It also starts the group when the sum fits in the extra room. Conservative backfill gives one time to the jobs of a group, and each job keeps its claim until its own estimated end.
 
 The tick gives the policy the jobs that cannot start in `view.blocked`, and the jobs that a running job waits for in `view.needed`. A policy of a host can read them too.
+
+## The lease queue policy
+
+The kind `lease-queue` is the queue of a lease broker, for example the memory leases of the jobs on one computer. The broker sends its facts as events, and one tick gives its grants:
+
+- A nested job goes first, and a job that a running job waits for goes first too. The hold does not stop them.
+- Then comes a job whose priority number is at most `urgentMaxPriority`. No wait lifts another job above it.
+- Then comes the lowest priority number less the aging. Each full `agingMs` of the wait lowers the number by 1.
+- The first job of the queue gets a hold after it waited `headWaitMs`. An urgent job gets its hold at once.
+- With a hold, a later job starts when it ends before the start of the hold, or when it fits in the extra room.
+- A job of an unknown length has a size of `unknownMs` or more. It passes the first job only while that job waited at most `unknownWaitMs`.
+
+`leaseHoldOf(view, params)` gives the hold of a view: the first job, the start of the hold and its extra room.
+
+`backfill` gives a reservation to the first job that cannot start, at each pick. `lease-queue` gives a hold only to the first job of the queue at the start of the tick.
+
+The file `test/lease-log.json` has 42 recorded logs of the broker of `headroom`, with more than 1000 grants. The replay of each log gives the same grants at the same times. The logs come from runs of the broker on a counted room.
 
 ## Hybrid policies
 
@@ -559,7 +693,45 @@ const picks = multiqueueOrder({
 picks.map((pick) => pick.candidate.ref); // ["a/0", "a/1", "b/0", "a/2"]
 ```
 
-The entry has `multiqueueOrder`, `multiqueuePick`, `multiqueueTargets` and `multiqueueProblems`. One tick of the engine gives the picks of `multiqueueOrder` for the same facts. A test holds this for each case of the suite and for random inputs.
+The field `overdue` of the input is one tier or a list of tiers. A candidate is overdue when one tier holds it. A tier with `afterMs: 0` makes its priorities urgent:
+
+```ts
+const DAY = 86_400_000;
+const job = (ref: string, queue: string, priority: number, since: number) => ({ ref, queue, priority, repo: null, since });
+const input = {
+  queues: [
+    { id: "a", share: 1 },
+    { id: "b", share: 1 },
+  ],
+  spill: null,
+  candidates: [job("a/late", "a", 1, 0), job("a/new", "a", 0, 2 * DAY), job("b/new", "b", 0, 2 * DAY)],
+  claims: { b: 3 },
+  warm: [],
+  now: 2 * DAY,
+  agingMs: 0,
+};
+// The priority 1 is overdue after one day. The overdue a/late does not go before a/new, which has a better priority.
+multiqueueOrder({ ...input, overdue: { afterMs: DAY, maxPriority: 1 } }).map((pick) => pick.candidate.ref); // ["a/new", "a/late", "b/new"]
+// The priority 0 is urgent. Thus b/new goes before a/late, also over the shares.
+const tiers = [
+  { afterMs: 0, maxPriority: 0 },
+  { afterMs: DAY, maxPriority: 1 },
+];
+multiqueueOrder({ ...input, overdue: tiers }).map((pick) => pick.candidate.ref); // ["a/new", "b/new", "a/late"]
+```
+
+The engine policy holds two tiers: the tier of the param `overdue`, and the urgent tier of the param `urgent`. The params `{ overdue: true, overdueAfterMs: DAY, overdueMaxPriority: 1, urgent: true, urgentMaxPriority: 0 }` give the tiers of this example.
+
+A caller can have its own rank of the candidates, for example the worth of each candidate for each hour of work. With `ranked: true`, the order of the candidates is this rank, and the best candidate is the first of the list:
+
+```ts
+// The candidates of the last example, in the order of their worth.
+multiqueueOrder({ ...input, ranked: true }).map((pick) => pick.candidate.ref); // ["a/late", "a/new", "b/new"]
+```
+
+The rank replaces the priority, the warm repository and the age in a queue. The overdue candidates, and each candidate of a better priority than one of them, still go first. The engine has no rank: a job has no field for it.
+
+The entry has `multiqueueOrder`, `multiqueuePick`, `multiqueueTargets` and `multiqueueProblems`. With no rank, one tick of the engine gives the picks of `multiqueueOrder` for the same facts. A test holds this for each case of the suite and for random inputs.
 
 ## The simulator
 
@@ -610,6 +782,68 @@ In the run without the job, the job still takes its work time first. But it give
 `compareSimulations(input, policies)` runs each policy on the same seeds. Each row has the paired difference of its volume from the first policy. `withPriorities(input, scores)` gives the rank of a score as priorities for the policy `strict-priority`. `costOfDelayScores(input)` gives the value for each day over the median work time, and `worthScores(input, result)` gives the worth over the median work time.
 
 `replaySimulation(record, input)` does the input of a stored record again. It gives `same: true` when the input has the hash of the record and the new record is the same. This holds also after a pass through JSON text. Otherwise `problems` names the fields that differ. An input with another hash does no run.
+## The topology policy space
+
+The entry `@mark1russell7/scheduler/topology` holds the ways to put work items into model sessions, and a cost model for each way.
+
+- `TOPOLOGY_SPACE` is a strategy space with eight axes, and each axis has a closed set of values. The axes are the session key, the sessions for each key and the session life. The context policy, the worker kind, the work in progress, the classes and the pick are axes too.
+- The context policy is `continue`, `clear`, `fork`, `resume` or `fresh`. The worker kind is `none`, `subagent` or `headless`.
+- The constraints of the space hold the rules between the axes. For example, `fresh` and `fork` need a worker, and `clear` needs one item in progress.
+- The presets `T1` to `T9` are the named configs of the space. `topologyProblems(point)` gives the problems of a point, and `topologyOf(config)` turns a config of a search back into a point.
+
+The check of the weights and the cost of one call come from the entry `/context`. The episode of this entry gives the parts of the cost in closed form, and its total is the total of `/context`.
+
+The weights of the tokens are an input, and the engine holds no weight as a constant. Thus one model gives the cost in price units and in meter tokens:
+
+- `episodeCost(calls, start, growth, cap, weights)` gives the cost of the calls of one episode. The context grows at each call. At the cap, the session compacts. Then each call has the mean cost of the compaction cycle. The parts of the cost are the reads, the writes, the start, the compaction and the output.
+- `continueCost`, `clearCost`, `freshCost`, `forkCost` and `resumeCost` give the cost of one item for each context policy. The cold-call ratios scale the calls of a fresh worker, a clear and a fork.
+- `contextChoice(calls, context, weights)` gives the cost of each policy and the choice of the rule. The rule keeps continue when the live session is the cheapest. Else it takes the cheapest of the other policies. After a wait longer than the cache life, a resume takes the place of continue.
+- `freshClosedForm(context, weights)` gives the closed form of a fresh worker against continue, before its first compaction. The form has the excess of the first call, the difference of the second call, the curvature and the roots.
+- `pairMergeUpsPerHour`, `countPairMergeUps` and `prCiDollars` give the merge-ups between sessions on one repository and the CI dollars of a pull request.
+- `workerLimits(wip, wipPerSession, limits)` gives the workers of each limit and the minimum. The limits are the demand, the plan pool, the CI money of a day, the process starts and the memory.
+
+```ts
+import { contextChoice, simulateTopologies, type ContextTerms } from "@mark1russell7/scheduler/topology";
+
+const price = { read: 0.05, write: 1.25, output: 5 };
+const meter = { read: 1, write: 1, output: 1 };
+const context: ContextTerms = {
+  cap: { cap: 217_000, post: 105_000 },
+  live: { growth: 1_388, output: 618 },
+  worker: { start: 60_000, cached: 0.34, growth: 2_125, output: 793 },
+  clear: { fixed: 55_000, item: 5_000 },
+  fork: { parent: 60_000, item: 5_000 },
+};
+
+contextChoice(30, context, price); // { live: "continue", costs: { continue: 431013, clear: 267191.4, fresh: 376638.75, fork: 342618.75 }, choice: "clear" }
+
+const result = simulateTopologies({
+  items: [
+    { id: "a", size: "S", repository: "web" },
+    { id: "b", size: "M", repository: "web", deps: ["a"] },
+    { id: "c", size: "M", repository: "api" },
+  ],
+  calls: { S: 30, M: 67 },
+  policies: ["T3", "T4", "T7"],
+  units: { price, meter },
+  context,
+  speed: { pace: 1, startHours: 0.1 },
+  wip: 3,
+  limits: { nonWorkers: 0 },
+  runs: 1,
+  seed: 1,
+});
+result.rows.map((row) => [row.policy, Math.round(row.cost["price"]?.total.p50 ?? 0), row.finishHours?.p50]);
+// [["T3", 2356204, 3], ["T4", 2211426, 2.2], ["T7", 1621997, 2]]
+```
+
+`simulateTopologies(input)` runs each topology on the same items and the same draws:
+
+- Each item has a size class. The calls of a size class are a number or a law of `@mark1russell7/rigor-generators`. The cold-call ratios and the pace of a worker can be laws too.
+- A topology with worker classes multiplies the cost of each item by `m_c + e_c·m_next`. A headless worker adds the cost of its runner. A topology with subagents or forks adds the cost of its parents over the finish.
+- The workers are the minimum of the limits. The finish of the set is the longest of three times. These are the work of the pool, the longest chain of dependencies and the work of the busiest key.
+- Each row has the cost in each unit with p10, p50 and p90 bands, and the mean of each part. It also has the workers, the finish, the peak sessions, the memory, the starts and the CI money.
+- The record holds the canonical hash (RFC 8785, SHA-256) of the input and of the rows. `checkTopologyRecord(input, record)` runs the input again and compares the hashes.
 
 ## The grants of a lease tree
 
@@ -699,14 +933,27 @@ plan.costs.map((cost) => [cost.policy, cost.ratio]); // continue 1, clear 0.62, 
 - A pick of the backfill policy after the head does not move the shadow time of the head later. When each job needs one slot, backfill gives the picks of first in first out.
 - A pick of the conservative backfill policy does not move the reservation of a waiting job later, also with groups. When each job needs one slot, it gives the picks of first in first out.
 - Conservative backfill and EASY backfill give other picks on a seeded set of states.
+- The replay of each recorded log of a lease broker gives the grants of the broker. The policies `fifo`, `strict-priority` and `backfill` give other grants.
+- Two fresh processes give the same picks for the recorded logs and for each policy of the registry. The determinism gate (`bench/replay.ts`) reads this in CI, and its flip adds a value of the process.
+- After each step of a reorg, the limits of each box fit in its capacity, on 400 seeded trees with 12 asks each. With the steps in the opposite order this test breaks a sum.
 - In no tick does a part of a group start while the rest of the group waits. Each policy of the registry and a seeded sample of hybrids keep a safe order and end each job of each load with groups. Without the group rule this test fails.
 - With aging, a stream of new jobs of a high priority does not hold back a job of a low priority without end.
 - A recorded history replays pick for pick, also from stored JSON text.
 - A replay of two lists in sequence gives the result of a replay of the two lists as one list.
 - The picks of each queue stay near its share of all picks, at each point of the order.
 - The picks do not change when the queues get other ids.
-- A record of the picks of the first implementation of the multiqueue holds each pick of the policy.
-- A record of the first implementation of the forward plan holds each pick, lane, start and end of the forward run. It has a recorded plan of a real queue of work, with 232 picks, and 120 seeded inputs.
+- The picks of one queue keep the order of the priorities. An overdue entry does not go before a better priority.
+- With an urgent tier for the priority 0, each entry of the priority 0 gets a pick before each other entry.
+- One tier of the overdue rule and the list of that one tier give the same picks.
+- While a queue with the flag `first` has an entry, no other queue gets a pick. With no flag, the picks do not change.
+- With a rank and no overdue rule, the picks of each queue keep the order of the input.
+- With the param `urgent`, no tick of the engine picks a job of a worse priority while an urgent job can start.
+- The urgent tier and the overdue tier of the engine policy give the picks of the flat entry for the same tiers.
+- A record of the picks of the multiqueue holds each pick of the policy. Only a breaking change of the order changes the record.
+- A record of the forward plan holds each pick, lane, start and end of the forward run. It has a recorded plan of a real queue of work, with 232 picks, and 120 seeded inputs.
+- A record of the plan of each scenario policy holds each pick, lane, start and end of the first implementation. It has the recorded plan and 60 seeded inputs, with a last tier, a first queue and an urgent rule. A run with no last tier or with no first queue fails this test.
+- Each state-order policy gives the stable sort of the jobs by its rank.
+- The jobs of the last tier do not change the picks of the other queues.
 - In a forward run, a lane runs one job at a time, and a job starts after each of its dependencies ends.
 - A recorded table holds the waits and the use of each policy on two recorded inputs. On seeded inputs, the use of each row is the busy time of the lanes.
 - A move of each time of the input moves each pick of a forward run by the same time.
@@ -723,6 +970,7 @@ plan.costs.map((cost) => [cost.policy, cost.ratio]); // continue 1, clear 0.62, 
 - On a tie, the context plan takes continue, resume, clear, fork and fresh in that order.
 - The context plan takes the policy with the lowest cost on a seeded set of inputs. The sign of the gain of a continue and of a parent agrees with its threshold.
 - The affinity order is a permutation that keeps each candidate after the first run of the first band in its place.
+- The pace of a meter does not give a larger count for a higher meter. A simulated week with one plan each day stays below 100 points on 200 seeded weeks.
 
 ## Limits
 
@@ -735,6 +983,9 @@ plan.costs.map((cost) => [cost.policy, cost.ratio]); // continue 1, clear 0.62, 
 - The forward run with lanes does not take a group, because each lane picks one job. A run with no lanes takes groups.
 - A tick with a limit of picks does not start a group with more jobs than the rest of the limit.
 - Conservative backfill plans with the estimates of the sizes. A run that is longer than its estimate can delay a reservation, as in EASY backfill.
+- A reorg of the levels is a plan. The host does each step and tells the engine the new capacity.
+- The lease queue policy reads counted amounts only. The measured memory, the loans, the conditions and the conflict rules of a broker stay in the broker.
+- Two ticks of the lease queue at one time read the queue as one tick.
 - A hybrid keeps no state between picks. A combinator with a memory across ticks, for example a rotation of its arguments, is not in the package.
 - The simulator gives each job one worker, and it takes no nested jobs and no start groups.
 - A stream of new jobs has the whole part of its rate on each day, and one more job with the chance of the fraction. It is not a Poisson draw.

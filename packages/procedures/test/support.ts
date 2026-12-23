@@ -4,24 +4,32 @@ import {
   emptyState,
   explain,
   forwardRun,
+  levelProblems,
+  levelReorg,
+  pacePlan,
   parseScenarioPolicy,
   placeJob,
   planPicks,
   policyTable,
   recordTick,
   replay,
+  scenarioRun,
   stateAt,
   tick,
   type ForwardInput,
   type Job,
+  type LevelTree,
+  type PaceInput,
   type PlacementInput,
   type PlanInput,
   type PolicySpec,
   type SchedulerEvent,
   type SchedulerState,
 } from "@mark1russell7/scheduler";
+import { multiqueueOrder } from "@mark1russell7/scheduler/multiqueue";
 import { affinityOrder, contextPlan, parentPlans, type ContextPlanInput } from "@mark1russell7/scheduler/context";
-import type { AffinityInput, CompareInput, ExplainInput, ParentsInput, ReplayInput, ScenarioPolicyInput, StateInput, TableInput, TickInput } from "../src/index.ts";
+import { contextChoice, simulateTopologies, type ContextTerms, type TopologyInput } from "@mark1russell7/scheduler/topology";
+import type { AffinityInput, CompareInput, ContextChoiceInput, ExplainInput, MultiqueueCallInput, ParentsInput, ReplayInput, ScenarioPolicyInput, ScenarioRunInput, StateInput, TableInput, TickInput } from "../src/index.ts";
 
 /** A text of the input. The signals of a good call do not hold it. */
 export const PRIVATE_TEXT = "synthetic-private-text";
@@ -109,13 +117,38 @@ const parentsInput: ParentsInput = {
   spread: 1,
   fileTokens: 20_000,
 };
+/** The terms of the context policies of a small synthetic example. */
+const context: ContextTerms = {
+  cap: { cap: 200_000, post: 100_000 },
+  live: { growth: 1_000, output: 500 },
+  worker: { start: 50_000, cached: 0.5, growth: 2_000, output: 700 },
+  clear: { fixed: 40_000, item: 5_000 },
+  fork: { parent: 50_000, item: 5_000 },
+};
+const topologyInput: TopologyInput = {
+  items: [
+    { id: `${PRIVATE_TEXT}/i1`, size: "small", repository: PRIVATE_TEXT },
+    { id: `${PRIVATE_TEXT}/i2`, size: "large", repository: PRIVATE_TEXT, deps: [`${PRIVATE_TEXT}/i1`] },
+  ],
+  calls: { small: 20, large: 120 },
+  policies: ["T3", "T4", "T7"],
+  units: { price: weights, meter: { read: 1, write: 1, output: 1 } },
+  context,
+  speed: { pace: 1 },
+  wip: 2,
+  limits: { nonWorkers: 1 },
+  runs: 2,
+  seed: 1,
+};
+// The engine does not read a field of the context that it does not know, and no signal holds the text of the field.
+const contextChoiceInput: ContextChoiceInput = { calls: 40, context: { ...context, note: PRIVATE_TEXT } as ContextTerms, weights };
 
 /**
  * One procedure with a good input, the value of the plain function, an input that the engine refuses, and the counts of the good call.
  * The policy ids are the value of the attribute `scheduler.policy` of a good call, or `undefined` for a call with no policy.
  */
 export interface Case {
-  readonly name: "tick" | "replay" | "explain" | "forward" | "picks" | "plan" | "compare" | "state" | "place" | "table" | "scenarioPolicy" | "contextPlan" | "affinity" | "parents";
+  readonly name: "tick" | "replay" | "explain" | "forward" | "picks" | "plan" | "compare" | "state" | "place" | "table" | "scenarioPolicy" | "contextPlan" | "affinity" | "parents" | "topology" | "contextChoice" | "pace" | "scenarioRun" | "levelCheck" | "levelReorg" | "multiqueue";
   readonly policyIds?: string | readonly string[];
   readonly input: object;
   readonly expected: () => unknown;
@@ -124,7 +157,49 @@ export interface Case {
   readonly counts: Readonly<Record<string, number>>;
 }
 
+// The queues have the private text as an id. The fair share gives a new tree with equal shares.
+const scenarioRunInput: ScenarioRunInput = { policy: { id: "fair-share", params: {} }, tree: { queues: [{ id: PRIVATE_TEXT, share: 3 }, { id: "docs", share: 1 }], spill: "docs", last: "rest" } };
+
 const unknownPolicy: PolicySpec = { kind: "no-such-policy" };
+
+/** The input of a pace plan with a measure. The extra field shows that no signal holds a text of a reading. */
+const paceInput: PaceInput = {
+  window: { start: 0, end: 604_800_000 },
+  now: 86_400_000,
+  readings: [{ at: 0, used: 0, units: 0 }, Object.assign({ at: 86_400_000, used: 12, units: 2 }, { note: PRIVATE_TEXT })],
+  units: 2,
+  rule: { max: 6 },
+};
+
+/** A host with two shares. The private text is the id of a share. */
+const levelTree: LevelTree = { policies: { host: "in-order" }, boxes: [{ id: "host", level: "host", capacity: 20, shares: [{ id: PRIVATE_TEXT, limit: 12, floor: 4 }, { id: "pool", limit: 6, floor: 2, step: 2 }] }] };
+/** The same host with less memory than its floors. The problems of the check name the box only. */
+const brokenLevels: LevelTree = { ...levelTree, boxes: levelTree.boxes.map((box) => ({ ...box, capacity: 5 })) };
+const levelAsk = { box: "host", share: "pool", amount: 4 };
+
+const HOUR_MS = 3_600_000;
+const candidate = (ref: string, queue: string, priority: number, waitHours: number) => ({ ref: `${PRIVATE_TEXT}/${ref}`, queue, priority, repo: PRIVATE_TEXT, since: (48 - waitHours) * HOUR_MS });
+/** A first queue and another queue, with an urgent tier and an overdue tier. The limit leaves the last candidate out. */
+const multiqueueInput: MultiqueueCallInput = {
+  queues: [{ id: "docs", share: 3 }, { id: PRIVATE_TEXT, share: 1, first: true }],
+  spill: "docs",
+  candidates: [
+    candidate("d-urgent", "docs", 0, 1),
+    candidate("d1", "docs", 2, 2),
+    candidate("d2", "docs", 2, 1),
+    candidate("d3", "docs", 3, 1),
+    candidate("f-share", PRIVATE_TEXT, 1, 1),
+    candidate("f-late", PRIVATE_TEXT, 1, 30),
+    candidate("f-urgent", PRIVATE_TEXT, 0, 1),
+  ],
+  claims: { docs: 1 },
+  served: { [PRIVATE_TEXT]: 2 },
+  warm: [PRIVATE_TEXT],
+  now: 48 * HOUR_MS,
+  agingMs: 24 * HOUR_MS,
+  overdue: [{ afterMs: 0, maxPriority: 0 }, { afterMs: 24 * HOUR_MS, maxPriority: 1 }],
+  limit: 6,
+};
 
 /** One case for each procedure. */
 export const CASES: readonly Case[] = [
@@ -212,6 +287,13 @@ export const CASES: readonly Case[] = [
     counts: { "scheduler.problems": 1 },
   },
   {
+    name: "scenarioRun",
+    input: scenarioRunInput,
+    expected: () => scenarioRun(scenarioRunInput.policy, scenarioRunInput.tree),
+    refused: { ...scenarioRunInput, policy: { id: "multiqueue", params: {} } },
+    counts: { "scheduler.queues": 2, "scheduler.policy.params": 2 },
+  },
+  {
     name: "contextPlan",
     input: contextPlanInput,
     expected: () => contextPlan(contextPlanInput),
@@ -231,6 +313,48 @@ export const CASES: readonly Case[] = [
     expected: () => parentPlans(parentsInput.jobs, parentsInput),
     refused: { ...parentsInput, jobs: [...parentsInput.jobs, ...parentsInput.jobs] },
     counts: { "scheduler.jobs": 3, "scheduler.groups": 1, "scheduler.groups.parent": 1 },
+  },
+  {
+    name: "topology",
+    input: topologyInput,
+    expected: () => simulateTopologies(topologyInput),
+    refused: { ...topologyInput, policies: ["T0"] },
+    counts: { "scheduler.items": 2, "scheduler.policies": 3, "scheduler.runs": 2, "scheduler.rows": 3 },
+  },
+  {
+    name: "contextChoice",
+    input: contextChoiceInput,
+    expected: () => contextChoice(40, context, weights),
+    refused: { ...contextChoiceInput, calls: -1 },
+    counts: { "scheduler.item.calls": 40, "scheduler.policies": 4 },
+  },
+  {
+    name: "pace",
+    input: paceInput,
+    expected: () => pacePlan(paceInput),
+    refused: { ...paceInput, now: 604_800_000 },
+    counts: { "scheduler.pace.readings": 2, "scheduler.pace.count": 2, "scheduler.pace.used": 12, "scheduler.pace.lead": pacePlan(paceInput).lead },
+  },
+  {
+    name: "levelCheck",
+    input: brokenLevels,
+    expected: () => ({ problems: levelProblems(brokenLevels) }),
+    counts: { "scheduler.level.boxes": 1, "scheduler.level.shares": 2, "scheduler.level.problems": 1 },
+  },
+  {
+    name: "levelReorg",
+    input: { tree: levelTree, ask: levelAsk },
+    expected: () => levelReorg(levelTree, levelAsk),
+    refused: { tree: brokenLevels, ask: levelAsk },
+    counts: { "scheduler.level.boxes": 1, "scheduler.level.shares": 2, "scheduler.level.amount": 4, "scheduler.level.steps": 2, "scheduler.level.short": 0 },
+  },
+  {
+    name: "multiqueue",
+    policyIds: "multiqueue",
+    input: multiqueueInput,
+    expected: () => ({ picks: multiqueueOrder(multiqueueInput, 6) }),
+    refused: { ...multiqueueInput, spill: "no-such-queue" },
+    counts: { "scheduler.queues": 2, "scheduler.queues.first": 1, "scheduler.jobs.candidates": 7, "scheduler.picks": 6, "scheduler.picks.urgent": 2, "scheduler.picks.overdue": 1, "scheduler.picks.share": 3 },
   },
 ];
 
