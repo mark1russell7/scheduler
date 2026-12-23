@@ -4,7 +4,7 @@
  * `scheduler.scenarioPolicy`, `scheduler.topology` and `scheduler.contextChoice`.
  * The procedures of the context plan are in `context.ts`, and `scheduler.pace` is in `pace.ts`.
  * `scheduler.levelCheck` and `scheduler.levelReorg` are in `levels.ts`, and `scheduler.scenarioRun` is in `scenario-run.ts`.
- * `scheduler.multiqueue` is in `multiqueue.ts`.
+ * `scheduler.multiqueue` is in `multiqueue.ts`, and `scheduler.multiqueueReplay` is in `multiqueue-replay.ts`.
  * The list `schedulerProcedures` holds each of them.
  *
  * Each procedure uses the plain function of `@mark1russell7/scheduler` with the policies of that package. The engine stays pure:
@@ -74,6 +74,7 @@ import {
   type TickInput,
 } from "./schemas.ts";
 import { contextProcedures } from "./context.ts";
+import { schedulerMultiqueueReplay } from "./multiqueue-replay.ts";
 import { schedulerMultiqueue } from "./multiqueue.ts";
 import { schedulerLevelCheck, schedulerLevelReorg } from "./levels.ts";
 import { schedulerPace } from "./pace.ts";
@@ -401,4 +402,5 @@ export const schedulerProcedures: readonly AnyProcedure[] = [
   schedulerLevelReorg,
   schedulerScenarioRun,
   schedulerMultiqueue,
+  schedulerMultiqueueReplay,
 ];

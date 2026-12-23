@@ -189,15 +189,23 @@ viewMeasure: build/index.d.ts#viewMeasure
 
 ## ./multiqueue (build/multiqueue/index.d.ts): names
 
+type HistoryJob: build/multiqueue/index.d.ts#HistoryJob
+type HistoryRun: build/multiqueue/index.d.ts#HistoryRun
+type HistoryStart: build/multiqueue/index.d.ts#HistoryStart
 MultiqueueCandidate: build/multiqueue/index.d.ts#MultiqueueCandidate
 MultiqueueInput: build/multiqueue/index.d.ts#MultiqueueInput
 MultiqueuePick: build/multiqueue/index.d.ts#MultiqueuePick
+type MultiqueueReplay: build/multiqueue/index.d.ts#MultiqueueReplay
+type MultiqueueReplayInput: build/multiqueue/index.d.ts#MultiqueueReplayInput
+type OpenWindow: build/multiqueue/index.d.ts#OpenWindow
 type OverdueRule: build/kernel.chunk.d.ts#OverdueRule
 type PickTier: build/kernel.chunk.d.ts#PickTier
 type QueueShare: build/kernel.chunk.d.ts#QueueShare
+type ReplayedPick: build/multiqueue/index.d.ts#ReplayedPick
 multiqueueOrder: build/multiqueue/index.d.ts#multiqueueOrder
 multiqueuePick: build/multiqueue/index.d.ts#multiqueuePick
 multiqueueProblems: build/multiqueue/index.d.ts#multiqueueProblems
+multiqueueReplay: build/multiqueue/index.d.ts#multiqueueReplay
 multiqueueTargets: build/multiqueue/index.d.ts#multiqueueTargets
 
 ## ./simulate (build/simulate/index.d.ts): names
@@ -1501,6 +1509,28 @@ export declare function liveTempIds(leases: readonly TreeLease[]): Set<string>;
 ### build/lease-tree.d.ts#unusedOf
 export declare function unusedOf(id: string, facts: TreeFacts): number;
 
+### build/multiqueue/index.d.ts#HistoryJob
+interface HistoryJob {
+  readonly ref: string;
+  readonly queue: string;
+  readonly priority: number;
+  readonly repo: string | null;
+  readonly open: readonly OpenWindow[];
+  readonly runMs: number;
+}
+
+### build/multiqueue/index.d.ts#HistoryRun
+interface HistoryRun {
+  readonly queue: string;
+  readonly end: number;
+}
+
+### build/multiqueue/index.d.ts#HistoryStart
+interface HistoryStart {
+  readonly at: number;
+  readonly worker: string;
+}
+
 ### build/multiqueue/index.d.ts#MultiqueueCandidate
 export interface MultiqueueCandidate {
   readonly ref: string;
@@ -1533,6 +1563,43 @@ export interface MultiqueuePick {
   readonly tier: PickTier;
 }
 
+### build/multiqueue/index.d.ts#MultiqueueReplay
+interface MultiqueueReplay {
+  readonly picks: readonly ReplayedPick[];
+  readonly idle: readonly number[];
+}
+
+### build/multiqueue/index.d.ts#MultiqueueReplayInput
+interface MultiqueueReplayInput {
+  readonly queues: readonly QueueShare[];
+  readonly spill: string | null;
+  readonly jobs: readonly HistoryJob[];
+  readonly starts: readonly HistoryStart[];
+  readonly running?: readonly HistoryRun[] | undefined;
+  readonly agingMs: number;
+  readonly servedMs: number;
+  readonly overdue?: OverdueRule | readonly OverdueRule[] | undefined;
+}
+
+### build/multiqueue/index.d.ts#OpenWindow
+interface OpenWindow {
+  readonly from: number;
+  readonly until: number | null;
+  readonly since: number;
+}
+
+### build/multiqueue/index.d.ts#ReplayedPick
+interface ReplayedPick {
+  readonly start: number;
+  readonly at: number;
+  readonly worker: string;
+  readonly ref: string;
+  readonly queue: string;
+  readonly waitMs: number;
+  readonly tier: PickTier;
+  readonly switched: boolean;
+}
+
 ### build/multiqueue/index.d.ts#multiqueueOrder
 export declare function multiqueueOrder(input: MultiqueueInput, limit?: number): MultiqueuePick[];
 
@@ -1541,6 +1608,9 @@ export declare function multiqueuePick(input: MultiqueueInput): MultiqueuePick |
 
 ### build/multiqueue/index.d.ts#multiqueueProblems
 export declare function multiqueueProblems(queues: readonly QueueShare[], spill: string | null): string[];
+
+### build/multiqueue/index.d.ts#multiqueueReplay
+export declare function multiqueueReplay(input: MultiqueueReplayInput): MultiqueueReplay;
 
 ### build/multiqueue/index.d.ts#multiqueueTargets
 export declare function multiqueueTargets(queues: readonly QueueShare[], spill: string | null, claims: Readonly<Record<string, number>>, hasWork: (id: string) => boolean, workers: number): Map<string, number>;

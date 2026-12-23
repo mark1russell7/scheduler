@@ -7,6 +7,8 @@
 import { shareOrder, shareProblems, shareTargets, type OverdueRule, type PickTier, type QueueShare } from "./kernel.ts";
 
 export type { OverdueRule, PickTier, QueueShare };
+export { multiqueueReplay } from "./replay.ts";
+export type { HistoryJob, HistoryRun, HistoryStart, MultiqueueReplay, MultiqueueReplayInput, OpenWindow, ReplayedPick } from "./replay.ts";
 
 /** One candidate: a piece of work that waits in a queue. */
 export interface MultiqueueCandidate {

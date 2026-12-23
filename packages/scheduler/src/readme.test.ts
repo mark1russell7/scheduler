@@ -37,7 +37,7 @@ import {
   type SchedulerEvent,
 } from "./index.ts";
 import { coreOf, tickOrder } from "../test/support.ts";
-import { multiqueueOrder } from "./multiqueue/index.ts";
+import { multiqueueOrder, multiqueueReplay } from "./multiqueue/index.ts";
 import { simulate, type SimulationInput } from "./simulate/index.ts";
 import { drawOf, footOf, type TreeFacts } from "./lease-tree.ts";
 import { contextChoice, simulateTopologies, type ContextTerms } from "./topology/index.ts";
@@ -345,5 +345,26 @@ describe("the example of the context plan in the README", () => {
       ["clear", 0.62],
       ["fresh", 0.87],
     ]);
+  });
+});
+
+describe("the example of the replay of a pick history in the README", () => {
+  it("gives the pick of the policy at each start of the history", () => {
+    const HOUR = 3_600_000;
+    const open = [{ from: 0, until: null, since: 0 }];
+    const { picks, idle } = multiqueueReplay({
+      queues: [{ id: "build", share: 1 }, { id: "docs", share: 1 }],
+      spill: null,
+      jobs: [
+        { ref: "build/1", queue: "build", priority: 1, repo: "app", open, runMs: 2 * HOUR },
+        { ref: "build/2", queue: "build", priority: 1, repo: "app", open, runMs: HOUR },
+        { ref: "docs/1", queue: "docs", priority: 2, repo: "site", open, runMs: HOUR },
+      ],
+      starts: [{ at: 0, worker: "one" }, { at: HOUR, worker: "two" }, { at: 3 * HOUR, worker: "one" }],
+      agingMs: 0,
+      servedMs: 24 * HOUR,
+    });
+    expect(picks.map((pick) => pick.ref)).toEqual(["build/1", "docs/1", "build/2"]);
+    expect(idle).toEqual([]);
   });
 });
