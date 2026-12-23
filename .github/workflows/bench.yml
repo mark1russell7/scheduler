@@ -76,9 +76,13 @@ jobs:
           node-version: 26
           cache: pnpm
       - uses: mark1russell7/template/.github/actions/pnpm-install@65585918a1ed98de2cc1bcaa236f3e9fb19a7771 # main
+      # A pull request cannot repair the lockfile of its base commit. A frozen install stops on a broken one, and then
+      # the gate has no read. This option repairs only the broken entries, and it does not change a correct lockfile.
+      # The install of the branch, one step before, stays frozen.
       - uses: mark1russell7/template/.github/actions/pnpm-install@65585918a1ed98de2cc1bcaa236f3e9fb19a7771 # main
         with:
           working-directory: base
+          args: --fix-lockfile
       - name: Measure the tick
         env:
           JOB: ${{ matrix.job }}
