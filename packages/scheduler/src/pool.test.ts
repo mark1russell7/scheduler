@@ -180,13 +180,26 @@ describe("the text of the pool", () => {
 describe("the refusals of the pool", () => {
   it("refuses a time that is not good and two accounts with one id", () => {
     const options = { now: NOW, budget: B, pace: B };
-    expect(() => poolOf(THREE, { ...options, now: Number.NaN })).toThrow(new RangeError("The time of the pool needs a finite number."));
+    expect(() => poolOf(THREE, { ...options, now: Number.NaN })).toThrow(new RangeError("The time of the pool needs a number in the range of a date."));
     expect(() => poolOf(THREE, { ...options, weekMs: 0 })).toThrow(new RangeError("The window of an account needs one minute or more."));
     expect(() => poolOf(THREE, { ...options, horizonMs: -1 })).toThrow(new RangeError("The time horizonMs needs a number that is not below 0."));
     expect(() => poolOf(THREE, { ...options, slackMs: Infinity })).toThrow(new RangeError("The time slackMs needs a number that is not below 0."));
     expect(() => poolOf([IN_USE, IN_USE], options)).toThrow(new RangeError("Two accounts of the pool have one id."));
     expect(() => accountsFromReadings([], { now: Number.NaN })).toThrow(RangeError);
     expect(() => accountsFromReadings([], { now: NOW, keepMs: -1 })).toThrow(new RangeError("The time keepMs needs a number that is not below 0."));
+  });
+
+  it("limits the steps of the forecast: the horizon has 1000 windows or fewer, and each time is in the range of a date", () => {
+    const options = { now: NOW, budget: B, pace: 1 };
+    const horizonMs = 1000 * POOL_WEEK_MS;
+    expect(poolOf(THREE, { ...options, horizonMs })).toMatchObject({ forecast: "lasts", horizonEnd: NOW + horizonMs });
+    expect(() => poolOf(THREE, { ...options, horizonMs: horizonMs + 1 })).toThrow(new RangeError("The horizon of a pool needs 1000 windows or fewer."));
+    const last = 8_640_000_000_000_000;
+    expect(poolOf([], { ...options, now: last }).horizonEnd).toBe(last + POOL_WEEK_MS);
+    expect(() => poolOf([], { ...options, now: last + 1 })).toThrow(new RangeError("The time of the pool needs a number in the range of a date."));
+    const reading = { at: NOW, percent: 10, resetsAt: -last };
+    expect(poolAccount({ account: "a", reading }, NOW).state).toBe("reset");
+    expect(poolAccount({ account: "a", reading: { ...reading, resetsAt: -last - 1 } }, NOW).state).toBe("unknown");
   });
 
   it("gives no forecast for a budget of 0, and lasts for a horizon of 0", () => {

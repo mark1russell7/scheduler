@@ -72,7 +72,7 @@ export interface PoolOptions {
   readonly budget: number;
   /** The tokens that the accounts use together in one day, or `null` when it is not known. */
   readonly pace: number | null;
-  /** The time after `now` that the forecast looks at, in milliseconds. The default is one week. */
+  /** The time after `now` that the forecast looks at, in milliseconds. The default is one window, and the limit is 1000 windows. */
   readonly horizonMs?: number | undefined;
   /** The length of the window, in milliseconds. The default is `POOL_WEEK_MS`. */
   readonly weekMs?: number | undefined;
@@ -112,14 +112,21 @@ export interface Pool {
   readonly horizonEnd: number;
 }
 
-const isTime = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
+/** The largest horizon of a forecast, in windows. It limits the steps of the drain. */
+const MAX_WINDOWS = 1000;
+
+/** The largest time of a `Date`, in milliseconds. A larger number plus one window can be the same number, and then the drain has no end. */
+const MAX_TIME_MS = 8_640_000_000_000_000;
+
+const isFiniteNumber = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
+const isTime = (value: unknown): value is number => isFiniteNumber(value) && Math.abs(value) <= MAX_TIME_MS;
 
 /** This function gives the problems of the times of a pool. An empty list tells that the times are good. */
 function timeProblems(times: { readonly now: number; readonly weekMs: number; readonly spans: Readonly<Record<string, number>> }): string[] {
   const problems: string[] = [];
-  if (!isTime(times.now)) problems.push("The time of the pool needs a finite number.");
-  if (!(isTime(times.weekMs) && times.weekMs >= MINUTE_MS)) problems.push("The window of an account needs one minute or more.");
-  for (const [name, span] of Object.entries(times.spans)) if (!(isTime(span) && span >= 0)) problems.push(`The time ${name} needs a number that is not below 0.`);
+  if (!isTime(times.now)) problems.push("The time of the pool needs a number in the range of a date.");
+  if (!(isFiniteNumber(times.weekMs) && times.weekMs >= MINUTE_MS)) problems.push("The window of an account needs one minute or more.");
+  for (const [name, span] of Object.entries(times.spans)) if (!(isFiniteNumber(span) && span >= 0)) problems.push(`The time ${name} needs a number that is not below 0.`);
   return problems;
 }
 
@@ -131,7 +138,7 @@ export function poolAccount(input: PoolAccountInput, now: number, weekMs: number
   if (reading === null || !isTime(reading.at) || !isTime(reading.resetsAt) || !(reading.percent >= 0 && reading.percent <= 100)) return unknown;
   // A reading from the future is a fault of a clock.
   if (reading.at > now + slackMs) return unknown;
-  const used = isTime(input.lastUsed) ? input.lastUsed : Number.NEGATIVE_INFINITY;
+  const used = isFiniteNumber(input.lastUsed) ? input.lastUsed : Number.NEGATIVE_INFINITY;
   if (reading.resetsAt > now) {
     if (used > reading.at + slackMs) return unknown;
     return { account, state: "read", left: 1 - reading.percent / 100, resetsAt: reading.resetsAt, readAt: reading.at };
@@ -180,21 +187,22 @@ function drain(accounts: readonly PoolAccount[], budget: number, rate: number, n
  * This function gives the pool of a group of accounts, and the time at which it is empty at the pace.
  * A budget that is not above 0 gives the forecast `no-reading`, and a pace that is not above 0 gives `no-pace`.
  *
- * @throws RangeError when a time is not good, or when two accounts have one id
+ * @throws RangeError when a time is not good, when the horizon is above 1000 windows, or when two accounts have one id
  */
 export function poolOf(inputs: readonly PoolAccountInput[], options: PoolOptions): Pool {
   const { now, weekMs = POOL_WEEK_MS, slackMs = POOL_SLACK_MS } = options;
   const horizonMs = options.horizonMs ?? weekMs;
   const problems = timeProblems({ now, weekMs, spans: { horizonMs, slackMs } });
+  if (horizonMs > MAX_WINDOWS * weekMs) problems.push(`The horizon of a pool needs ${MAX_WINDOWS} windows or fewer.`);
   if (new Set(inputs.map((input) => input.account)).size < inputs.length) problems.push("Two accounts of the pool have one id.");
   if (problems.length > 0) throw new RangeError(problems.join(" "));
   const horizonEnd = now + horizonMs;
-  const budget = isTime(options.budget) && options.budget > 0 ? options.budget : 0;
+  const budget = isFiniteNumber(options.budget) && options.budget > 0 ? options.budget : 0;
   const accounts = [...inputs].sort((a, b) => (a.account < b.account ? -1 : 1)).map((input) => poolAccount(input, now, weekMs, slackMs));
   const known = accounts.filter((account) => account.state !== "unknown");
   const left = known.reduce((sum, account) => sum + (account.left ?? 0) * budget, 0);
   const capacity = accounts.length * budget;
-  const pace = isTime(options.pace) && options.pace >= 0 ? options.pace : null;
+  const pace = isFiniteNumber(options.pace) && options.pace >= 0 ? options.pace : null;
   const paceShare = pace === null || capacity === 0 ? null : (pace * (weekMs / DAY_MS)) / capacity;
   const base = { accounts, known: known.length, unknown: accounts.length - known.length, left, capacity, pace, paceShare, horizonEnd };
   if (known.length === 0 || budget === 0) return { ...base, forecast: "no-reading", emptyAt: null };
@@ -240,7 +248,7 @@ export function accountsFromReadings(readings: readonly WeekReading[], options: 
   const problems = timeProblems({ now, weekMs, spans: { keepMs } });
   if (problems.length > 0) throw new RangeError(problems.join(" "));
   const good = readings
-    .filter((row) => isTime(row.at) && isTime(row.percent) && isTime(row.resetsAt) && row.at >= now - keepMs && row.at <= now + POOL_SLACK_MS)
+    .filter((row) => isTime(row.at) && isFiniteNumber(row.percent) && isTime(row.resetsAt) && row.at >= now - keepMs && row.at <= now + POOL_SLACK_MS)
     .sort((a, b) => a.at - b.at);
   const last = new Map<number, WeekReading>();
   for (const row of good) {
@@ -258,7 +266,7 @@ export function accountsFromReadings(readings: readonly WeekReading[], options: 
     .map(([key, reading]): PoolAccountInput => ({
       account: `reset-${key}`,
       reading,
-      lastUsed: key === live && isTime(options.lastUse) ? Math.max(options.lastUse, reading.at) : reading.at,
+      lastUsed: key === live && isFiniteNumber(options.lastUse) ? Math.max(options.lastUse, reading.at) : reading.at,
     }));
 }
 
@@ -269,10 +277,10 @@ export function accountsFromReadings(readings: readonly WeekReading[], options: 
  */
 export function paceOf(days: readonly number[], todayPart: number): number | null {
   if (days.length === 0) return null;
-  const part = isTime(todayPart) ? Math.min(1, Math.max(0, todayPart)) : 0;
+  const part = isFiniteNumber(todayPart) ? Math.min(1, Math.max(0, todayPart)) : 0;
   const time = days.length - 1 + part;
   if (time <= 0) return null;
-  return days.reduce((total, value) => total + (isTime(value) && value > 0 ? value : 0), 0) / time;
+  return days.reduce((total, value) => total + (isFiniteNumber(value) && value > 0 ? value : 0), 0) / time;
 }
 
 /** The numbers of a pool that its text needs. A host can store them and give the text later. */

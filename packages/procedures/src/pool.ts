@@ -49,7 +49,7 @@ export const poolInputSchema: z.ZodType<PoolInput> = z.strictObject({
   now: nowSchema,
   budget: z.number().describe("The tokens of one window of one account"),
   pace: z.number().nullable().describe("The tokens that the accounts use together in one day, or null when it is not known"),
-  horizonMs: z.number().optional().describe("The time that the forecast looks at, in milliseconds. The default is one window"),
+  horizonMs: z.number().optional().describe("The time that the forecast looks at, in milliseconds. The default is one window, and the limit is 1000 windows"),
   weekMs: weekSchema,
   slackMs: z.number().optional().describe("The clock step that counts as the same time, in milliseconds"),
 }) as z.ZodType<PoolInput>;
