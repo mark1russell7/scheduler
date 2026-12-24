@@ -1,6 +1,7 @@
 /** The tests of the procedures: each one gives the value of the plain function of the engine, and refuses a bad input. */
 import { comparePlans, explain, forwardRun, parseScenarioPolicy, planPicks, policyTable, recordTick, replay, stateAt, tick, type Job, type PolicySpec, type SchedulerEvent, type SchedulerState } from "@mark1russell7/scheduler";
 import { multiqueueOrder, type MultiqueueCandidate, type OverdueRule } from "@mark1russell7/scheduler/multiqueue";
+import { contextChoice, simulateTopologies, type TopologyInput, type TopologySimulation } from "@mark1russell7/scheduler/topology";
 import { seedOf } from "@mark1russell7/rigor-generators";
 import { createRegistry, invokePath, outputValue } from "@procedures/client";
 import fc from "fast-check";
@@ -215,5 +216,32 @@ describe("the procedures of the scheduler", () => {
       "scheduler.worth",
     ]);
     for (const procedure of schedulerProcedures) expect(procedure.metadata).toMatchObject({ effects: { reads: [], writes: [] } });
+  });
+});
+
+describe("the topology presets over the procedures", () => {
+  const PRESETS = ["T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8", "T9"];
+  const small = CASES.find((each) => each.name === "topology")?.input as TopologyInput;
+  // The presets with subagents, forks or worker classes read the terms of the parents and the terms of each class.
+  const input: TopologyInput = {
+    ...small,
+    policies: PRESETS,
+    parents: { callsPerHour: 6, resultTokens: 2_000, keepWarmOutput: 50, cacheLifeMinutes: 5 },
+    classes: { small: { weight: 0.5, escalation: 0.2, nextWeight: 1 }, large: { weight: 1, escalation: 0, nextWeight: 2 } },
+  };
+
+  it("gives a result for each preset T1 to T9, and the same record for the same seed", async () => {
+    const first = (await call("topology", input)) as TopologySimulation;
+    expect(first).toEqual(asJson(simulateTopologies(input)));
+    expect(first.rows.map((row) => row.policy)).toEqual(PRESETS);
+    const again = (await call("topology", input)) as TopologySimulation;
+    expect(again.record).toEqual(first.record);
+    const other = (await call("topology", { ...input, seed: input.seed + 1 })) as TopologySimulation;
+    expect(other.record).not.toEqual(first.record);
+  });
+
+  it("gives the context choice of the plain function for each count of calls", async () => {
+    const { weights, context } = CASES.find((each) => each.name === "contextChoice")?.input as { weights: Parameters<typeof contextChoice>[2]; context: Parameters<typeof contextChoice>[1] };
+    for (const calls of [1, 30, 67, 142, 600]) expect(await call("contextChoice", { calls, context, weights })).toEqual(asJson(contextChoice(calls, context, weights)));
   });
 });
