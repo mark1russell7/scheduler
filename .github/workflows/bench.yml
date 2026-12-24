@@ -1,11 +1,12 @@
-# The speed gate of the tick (packages/scheduler/bench). Each job times one tick of the branch against one tick of the
-# base commit, over seeded loads of 10, 100, 1000 and 10000 ready jobs, for each policy of the registry. It uses
-# freshRun of @mark1russell7/rigor-bench, so each arm of each pair is a fresh process. A time on a shared computer
-# tells nothing, thus the bench runs in CI only.
+# The speed gate of the tick and the replay (packages/scheduler/bench). Each job times the branch against the base commit.
+# - The tick: seeded loads of 10, 100, 1000 and 10000 ready jobs, for each policy of the registry.
+# - The replay: the recorded lease logs, a seeded list of events with 3 policies, and 2 seeded pick histories.
+# It uses freshRun of @mark1russell7/rigor-bench, so each arm of each pair is a fresh process. A time on a shared
+# computer tells nothing, thus the bench runs in CI only.
 #
-# The gate: the ratio head / base of each case is at most the limit of its count of ready jobs (tick-limits.json).
-# Each limit is the worst ratio of 5 CI jobs plus their spread. The read prints the limits that its jobs give.
-# The job flip slows the tick of the branch 2 times, and it passes only when the gate blocks.
+# The gate: the ratio head / base of each case is at most the limit of its group (tick-limits.json). A group is a count
+# of ready jobs, or the replays. Each limit is the worst ratio of 5 CI jobs plus their spread. The read prints the
+# limits that its jobs give. The job flip slows the tick and the replay 2 times, and it passes only when each gate blocks.
 # The job determinism runs the recorded logs and each policy in fresh processes. Each process must give the same picks,
 # and the picks of the logs must be the recorded grants. Its last step adds a value of the process, so the gate must block.
 # The job changes gives the match, and the job Bench OK gives the result.
@@ -83,7 +84,7 @@ jobs:
         with:
           working-directory: base
           args: --fix-lockfile
-      - name: Measure the tick
+      - name: Measure the tick and the replay
         env:
           JOB: ${{ matrix.job }}
         run: node packages/scheduler/bench/tick.ts measure --base base/packages/scheduler --job "$JOB" --out "records/job-$JOB.json"
@@ -118,7 +119,7 @@ jobs:
         run: node packages/scheduler/bench/tick.ts read --records records
 
   # The flip of the gate: the tick of the branch is 2 times slower, so the gate must block. It times one count of
-  # ready jobs only.
+  # ready jobs only. Then it does the same with the replays, so each of the two gates shows its block.
   flip:
     needs: changes
     if: needs.changes.outputs.match == 'true'
@@ -135,9 +136,13 @@ jobs:
           cache: pnpm
       - uses: mark1russell7/template/.github/actions/pnpm-install@65585918a1ed98de2cc1bcaa236f3e9fb19a7771 # main
       - name: Measure a slowed tick
-        run: node packages/scheduler/bench/tick.ts measure --base packages/scheduler --rungs 100 --slow 2 --out records/flip.json
+        run: node packages/scheduler/bench/tick.ts measure --base packages/scheduler --rungs 100 --slow 2 --out records/tick/flip.json
       - name: The gate blocks the slowed tick
-        run: node packages/scheduler/bench/tick.ts read --records records --expect block
+        run: node packages/scheduler/bench/tick.ts read --records records/tick --expect block
+      - name: Measure a slowed replay
+        run: node packages/scheduler/bench/tick.ts measure --base packages/scheduler --rungs replay --slow 2 --out records/replay/flip.json
+      - name: The gate blocks the slowed replay
+        run: node packages/scheduler/bench/tick.ts read --records records/replay --expect block
 
   determinism:
     needs: changes

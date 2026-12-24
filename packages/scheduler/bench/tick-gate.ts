@@ -1,21 +1,26 @@
 /**
- * The read of the speed gate of the tick. It is a pure function of the records of the CI jobs.
+ * The read of the speed gate of the tick and the replay. It is a pure function of the records of the CI jobs.
  *
  * Each job times each case of the tick with `freshRun` of `@mark1russell7/rigor-bench`. The arm `base` has the engine
  * of main, and the arm `head` has the engine of the branch. A case is a count of ready jobs and a policy, for
  * example `1000/fifo`. The gate compares the ratio `head / base` of each case with the limit of its count of ready jobs.
+ *
+ * The replays are one more group of cases, for example `replay/lease-log`. This group has one limit, as each count of ready jobs.
  */
 import { caseRatios, pooledLimitVerdict, runLimit, type CaseRead, type JobRecords, type RunLimit } from "@mark1russell7/rigor-bench";
 
 /** The fewest jobs that give a limit: the limit of a gate comes from 5 or more CI runs. */
 export const MIN_LIMIT_JOBS = 5;
 
-/** The limits of the gate, by the count of ready jobs. Each limit is a ratio of times, `head` over `base`. */
+/** The name of the group of the replays. It has the place of a count of ready jobs. */
+export const REPLAY_RUNG = "replay";
+
+/** The limits of the gate, by the count of ready jobs or the group of the replays. Each limit is a ratio of times, `head` over `base`. */
 export type RungLimits = Readonly<Record<string, number>>;
 
-/** The read of one count of ready jobs. */
+/** The read of one count of ready jobs, or of the group of the replays. */
 export interface RungRead {
-  /** The count of ready jobs. */
+  /** The count of ready jobs, or `replay`. */
   readonly rung: string;
   /** The worst ratio of the cases in each job. */
   readonly values: readonly number[];
@@ -36,20 +41,25 @@ export interface TickRead {
   readonly rungs: readonly RungRead[];
 }
 
-/** This function gives the id of the case of a count of ready jobs and a policy. */
-export function caseId(rung: number, policy: string): string {
-  return `${rung}/${policy}`;
+/** This function gives the id of the case of a count of ready jobs and a policy, or of the group `replay` and a replay. */
+export function caseId(rung: number | typeof REPLAY_RUNG, name: string): string {
+  return `${rung}/${name}`;
 }
 
 /**
- * This function gives the count of ready jobs and the policy of the id of a case.
+ * This function gives the two parts of the id of a case: the count of ready jobs or `replay`, and the policy or the replay.
  *
- * @throws RangeError when the id does not have the form `<count>/<policy>`
+ * @throws RangeError when the id does not have the form `<count>/<policy>` or `replay/<replay>`
  */
-export function parseCase(id: string): { readonly rung: number; readonly policy: string } {
-  const match = /^(\d+)\/([a-z-]+)$/.exec(id);
-  if (match === null) throw new RangeError(`The case ${id} does not have the form <count>/<policy>.`);
-  return { rung: Number(match[1]), policy: match[2] ?? "" };
+export function parseCase(id: string): { readonly rung: string; readonly name: string } {
+  const match = /^(\d+|replay)\/([a-z-]+)$/.exec(id);
+  if (match === null) throw new RangeError(`The case ${id} does not have the form <count>/<policy> or replay/<replay>.`);
+  return { rung: match[1] ?? "", name: match[2] ?? "" };
+}
+
+/** This function gives the place of a group in the read: the counts of ready jobs go up, and the replays come last. */
+function placeOf(rung: string): number {
+  return rung === REPLAY_RUNG ? Number.MAX_VALUE : Number(rung);
 }
 
 /** This function gives the job with only the records of one count of ready jobs. */
@@ -69,7 +79,7 @@ function rungJob(job: JobRecords, rung: string): JobRecords {
  * @param limits - The limit of each count of ready jobs. An empty record gives only the derived limits.
  */
 export function tickRead(jobs: readonly JobRecords[], limits: RungLimits): TickRead {
-  const names = [...new Set(jobs.flatMap((job) => job.candidate.map((record) => String(parseCase(record.case).rung))))].sort((a, b) => Number(a) - Number(b));
+  const names = [...new Set(jobs.flatMap((job) => job.candidate.map((record) => parseCase(record.case).rung)))].sort((a, b) => placeOf(a) - placeOf(b));
   const rungs = names.map((rung): RungRead => {
     const own = jobs.map((job) => rungJob(job, rung)).filter((job) => job.candidate.length > 0);
     const values = own.map((job) => Math.max(...caseRatios(job.candidate).map((item) => item.ratio)));
