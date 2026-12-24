@@ -1,5 +1,97 @@
 # @mark1russell7/scheduler
 
+## 0.2.0
+
+### Minor Changes
+
+- c23a1f6: The conservative backfill policy and the gang start of a group of jobs.
+  
+  - `conservative-backfill` is a new kind of policy. Each waiting job gets a reservation at the earliest time at which its claim fits, in the base order of first in first out. A later job starts out of order only when it delays no reservation. It takes the params of `backfill`. `CONSERVATIVE_BACKFILL_POLICY` is a new export.
+  - The optional field `group` of a job is the id of its group. The waiting jobs of a group start in the same tick, or no job of the group starts. A policy picks a group by any one of its jobs, and each started job is one pick with the levels of the choice. A job with no group starts as before.
+  - `stateProblems` reports a group with jobs in two queues, a group with two parents and a group that waits for itself. A submit event that makes a group wait for itself is refused.
+  - The reservation of a job of a group holds the sum of the claims of the group. The two backfill policies use the sum of the claims of a group too.
+  - The explain query has the new reason `group` and the new edge kind `group`. A job of a group that waits only for another job of its group gets this reason.
+  - The forward run with lanes refuses a job of a group, because each lane picks one job.
+  
+  The types `WaitReason` and `WaitEdgeKind` get the member `group`. A caller with an exhaustive switch over them needs a new case. Before 1.0.0, a breaking change raises MINOR, so this change is a MINOR change.
+- d9462a8: The overdue rule of the multiqueue keeps the order of the priorities. This is a MINOR change because the package is before 1.0.0 and the pick order changes, which is a breaking change of behavior.
+  
+  - In a queue, the order is the priority, then an overdue entry, then a warm affinity key, then the oldest entry. Before this change, an overdue entry went before each entry of a better priority.
+  - Across the queues, an overdue first entry gets the pick, also over the shares. Of the overdue first entries, the best priority goes first, then the oldest entry. Before this change, the oldest overdue first entry got the pick, also when an overdue first entry of a better priority waited.
+  - The overdue rule is one tier or a list of tiers. An entry is overdue when one tier holds it. A tier with `afterMs: 0` makes its priorities urgent. One rule object stays good.
+  - The multiqueue policy of the engine has two new params: `urgent`, with the default `false`, and `urgentMaxPriority`, with the default 0. With `urgent: true`, each job of a priority up to `urgentMaxPriority` is overdue at once. The policy then holds two tiers: the tier of `overdue` and the urgent tier. The defaults keep the picks of the old params.
+  
+  Only the golden records of inputs with an overdue rule change. These are 28 of the 160 seeded inputs of the multiqueue and 11 of the 120 seeded inputs of the forward run. The recorded plan of the forward run also changes.
+
+### Patch Changes
+
+- 0a542ff: `comparePlans` and `scheduler.compare` tell a move in the order. A job with the same start, worker and end, but another rank, has the new kind `order`. Before, it had the kind `same`. Each change also has the field `rankShift`. Both take any two lists of picks with the job, the rank, the worker and the times, not only a full plan.
+- f4c3e80: The entry `@mark1russell7/scheduler/context` gives the context plan of a job. It compares continue, resume, clear, fork and fresh. It has the affinity rule, the parent rule and the closed form of a fresh worker with its valid range. `@procedures/scheduler` adds `scheduler.contextPlan`, `scheduler.affinity` and `scheduler.parents`.
+- 337c53c: The forward run. The new function `forwardRun` runs a policy forward on a clock from a start to a horizon. Worker lanes are the units of a resource, and a lane keeps the affinity key of its last job warm. The jobs that run at the start end at their planned ends. The duration of a job is the median of its size, or one seeded draw from its law. Each job that does not start has a reason. The new function `forwardProblems` gives the problems of an input.
+- befdbce: Hybrid policies as terms of the combinators of `@mark1russell7/strategy-space`. A term is JSON data: a config of the policy space, or a combinator with its arguments. `resolveTerm(term, registry)` gives the policy of a term, and `hybridPolicy(kind, term, registry)` gives a definition with its own kind for a registry.
+  
+  - `sequence`: the first argument chooses a queue with its pick, and the second argument picks from the jobs of that queue.
+  - `fallback`: the second argument picks when the first gives no job.
+  - `portfolio`: each argument proposes one job, and the pick rule `vote`, `oldest`, `priority` or `deadline` chooses one.
+  - `dispatch`: a measure of the view (`ready`, `blocked`, `running`, `oldest-wait` or `utilization`) chooses the argument by its limits.
+  
+  `termProblems(term, registry)` gives the problems of a value, with the place of each problem. `policyTerm`, `termText`, `viewMeasure`, `POLICY_COMBINATORS`, `PORTFOLIO_PICKS`, `DISPATCH_MEASURES` and `MAX_TERM_DEPTH` are new exports too.
+- 4a6d0cb: A job id that is a key of `Object.prototype`, for example `constructor`, gets the same plan as other ids. Before, `forwardRun` and `planPicks` took a function or an object as a planned end, and `forwardProblems` skipped a check.
+- d9462a8: The package comes from a build with newer versions of the build tools. Its API does not change.
+- d9462a8: The policy `lease-queue` gives the grants of a lease broker: a nested job first, then an urgent tier, then the priority with aging in steps. The first job of the queue gets a hold, and a later job starts only when it cannot delay that job. `leaseHoldOf` gives the hold of a view. The replay of 42 recorded logs of a broker gives the same grants.
+- 4413db1: The grants of a tree of leases. The new entry `@mark1russell7/scheduler/lease-tree` imports no module. `footOf`, `drawnOf` and `unusedOf` give the room of a tree and the unused hold of a lease. `drawOf` gives the parts of a grant from the chain of outer leases, the free room and the lenders. `heldNodes`, `isStuck`, `blocksItself` and `deadlockStep` end a cycle of waits after a grace time. `leaseTreeOrder` and `liveTempIds` order the leases as a tree.
+- d9462a8: A policy for each level of a shared computer, as data: the rack, a host, a virtual machine and a job. `LEVEL_POLICY_SPACE` is the strategy space of the policies `fixed`, `in-order` and `most-room`. `levelProblems` is the config check: it refuses floors or limits over the capacity of a box. `levelReorg` gives the steps that let one share grow, with each shrink before the growth. `@procedures/scheduler` adds `scheduler.levelCheck` and `scheduler.levelReorg`.
+- d9462a8: The flat entry of the multiqueue takes a rank of the candidates. This is a PATCH change because the package is before 1.0.0 and the new field is optional.
+  
+  - `MultiqueueInput` has the new optional field `ranked`. With `true`, the order of the candidates is their rank. The rank then decides in a queue in place of the priority, the warm repository and the age.
+  - The overdue rule still goes first. An overdue candidate, and each candidate of a better priority than one of them, goes before the other candidates of its queue.
+  - With no `ranked`, each input gives the picks of the last version.
+- 17a3214: Nested jobs and no deadlock. A job can run inside a running job (`parent`), and it takes the unused needs of its parent first. A job can state its `claim`. Each start keeps a safe order of the running trees (the rule of the banker). The optional `reservation` rule holds the room of a large job inside a safe order. The new query `explain` gives the reason of each wait, the graph of the waits, its cycles and the stuck jobs.
+- d9462a8: The pace of a meter. `pacePlan` gives the count of units that lets an account with a meter last its window. The count goes down when the use is ahead of the pace, and up when it is behind. The readings measure the use of one unit. `paceEvent` gives the count as the capacity of a resource of the engine. `paceProblems` and `PACE_PARAMS` are new exports too. `@procedures/scheduler` adds `scheduler.pace`.
+- 8ec1071: The records of the picks. The new function `recordTick` gives the picks and the state of `tick`, and a record of each pick: the rule that chose the job and the jobs that the pick passed, each with its reasons. The new function `planPicks` gives the plan of a forward run as pick records, with a default horizon of one hour. The new function `comparePlans` gives the change of each job between two plans.
+- c0e1826: The machine of a job in a pool of machines. The new function `placeJob(input)` keeps a job at its home when the home has the room. If not, it gives the machine where the job is ready first, with the time to copy its files. A job with a zone does not leave it. The procedure `scheduler.place` gives the same value, with a span, a count, a duration and a log record.
+- 175f329: The replay of a real pick history with the multiqueue. This is a PATCH change because the packages are before 1.0.0 and each export is new.
+  
+  - `multiqueueReplay` of the entry `/multiqueue` gives one pick of the policy for each start of a history. The input has the jobs with their open windows and run lengths, the starts and the runs that go on.
+  - Each pick has its wait, the rule that gave it and the mark of a switch to another repository. The starts with no open job are in `idle`.
+  - `@procedures/scheduler` adds `scheduler.multiqueueReplay`. Its span and its log record have the counts of the jobs, the starts, the picks of each rule, the switches and the idle starts.
+- fdb8aa3: The replay table of the policies. `policyTable(input, policies, registry)` runs each policy on one input with `forwardRun`. Each row has the count of the jobs that start, a summary of the waits, the span of the run and the use of each resource. The package has the new dependency `@mark1russell7/rigor-statistics`.
+- 723137a: The run record of `simulate` has the new field `starts`: the day at which a worker took each job. A reader gets the wait of a job or of a queue from it. The option `keepRuns` gives the record.
+- d04f048: The policies of a scenario as a strategy space. `SCENARIO_POLICY_SPACE` has one option for each policy of a scenario (`multiqueue`, `priority`, `cost-of-delay`, `due-date`, `fair-share` and `worth-per-token`), with the range and the default of each param. The new function `parseScenarioPolicy` reads the policy block of a scenario document, and the config check of the space decides if the block is good. `scenarioPolicyOf` turns a config of a search back into a policy block. `scenarioPolicyConfig` gives the config of a block, and `isScenarioPolicyId` tells the id of a policy.
+- 031fa82: The share policies and backfill. The registry `POLICIES` has five more policies: `fair-share` (with decayed usage and the param `halfLifeMs`), `stride` (with the param `windowMs`), `lottery` (seeded draws by share) and `drf` (dominant resource fairness). Each one reads the tree of queues and the shares, and keeps no state between ticks. `backfill` is EASY backfill: the first job that cannot start gets a reservation at its shadow time, and a later job starts only when its estimate ends before that time or fits in the extra room.
+  
+  The view of a policy has two new optional fields: `blocked`, the jobs that cannot start, and `needed`, the jobs that a running job waits for. A view without them stays good.
+- 9f5a470: The simulator. The new entry `@mark1russell7/scheduler/simulate` runs a seeded Monte Carlo of a policy over the dependency graph of the jobs, with the tick of the engine on a clock.
+  
+  - The input is data: jobs with dependencies, a value for each day after the ship and an optional group, a lognormal size law for each size class, workers as a count or as counts by day, a review stage with fix rounds, speedup edges, streams of new jobs, a horizon and a policy.
+  - `simulate(input)` gives the value curve with p10, p50 and p90 bands, its velocity and acceleration, the value volume, the finish of each group at p50 and p80, the critical index and the worth of each job, and a record of the runs with the content hash of the input.
+  - `compareSimulations(input, policies)` runs each policy on the same seeds and gives the paired difference of each volume from the first policy.
+  - `fitSizeLaws`, `simulationProblems`, `simulationSeeds`, `withPriorities`, `costOfDelayScores` and `worthScores` are new exports of the entry too.
+  
+  The package has the new dependency `@mark1russell7/rigor-statistics`. Before 1.0.0, a new feature raises PATCH.
+- 232a083: The record of a simulation holds its result, and a replay checks it. The field `record` of `simulate` now has the bands of the curve (`curve`), the value volume (`volume`) and the worth of each job (`worth`), next to the content hash of the input, the policy and the seeds. It is plain JSON data.
+  
+  - `replaySimulation(record, input)` is new in the entry `@mark1russell7/scheduler/simulate`. It runs the input again and checks that the new record is the same. A record that went through JSON text gives the same answer.
+  - When the input does not have the hash of the record, no run is done and `problems` tells it. When a field differs, `problems` names the field.
+  
+  Before 1.0.0, a new feature raises PATCH.
+- 7552a43: The single-queue policies. The registry `POLICIES` has five more policies: `fifo`, `strict-priority` (with aging), `shortest-job`, `shortest-remaining` and `earliest-deadline`. Each policy is data with typed params, and each one is an option of the policy space. A tie goes to the earlier `since`, and then to the lower id.
+  
+  A job has the new optional field `deadline`. A state without it stays good. The new function `sizeRemaining` gives a quantile of the rest of a size after a done part.
+- 0d36742: The state of a plan at a time. The new function `stateAt(plan, at)` gives the place of each job: `backlog`, `queue`, `worker` or `done`. Each job is in exactly one place, and its places go in that order. `placeAt` and `JOB_PLACES` are new exports too. The new entry `@mark1russell7/scheduler/state-at` has only these functions, for a page in a browser. Each pick of `planPicks` has the new field `since`: the time from which the job can start. The plan has the new field `running`: the jobs that run at the start.
+- d9462a8: The other policies of a forward plan. The policies `priority-order`, `score-order` and `due-order` keep the order of the state in a tie. `Job.score` is a new optional field, and `score-order` reads it. `QueueTree.last` names the queue of a last tier: its jobs start only when no other queue gives a pick. `withLastTier` gives this tier to a policy of a host. A queue can have the flag `first`. A pick of the multiqueue has the field `tier`: `urgent`, `overdue` or `share`. A level of a pick has it only for `urgent` and `overdue`, so the stored histories do not change. `scenarioRun` gives the policy of the engine and the tree of queues for the policy of a scenario. `@procedures/scheduler` adds `scheduler.scenarioRun`.
+- d9462a8: The topology policy space and its cost model, in the new entry `@mark1russell7/scheduler/topology`.
+  
+  - `TOPOLOGY_SPACE` is a strategy space of the ways to put work items into model sessions. It has eight axes with closed sets of values, the constraints between them and the presets `T1` to `T9`.
+  - `episodeCost` gives the cost of the calls of one episode with a compaction cycle. The weights of the tokens are an input, so the cost is in each unit.
+  - `continueCost`, `clearCost`, `freshCost`, `forkCost` and `resumeCost` give the cost of one item for each context policy. `contextChoice` gives the policy of the rule, and `freshClosedForm` gives the closed form of a fresh worker against continue.
+  - `pairMergeUpsPerHour`, `countPairMergeUps` and `prCiDollars` give the coordination cost. `workerLimits` gives the workers of the demand, the plan pool, the CI money, the starts and the memory.
+  - `simulateTopologies` runs each topology on the same items and draws. It gives the cost, the finish, the workers and the peaks with bands. Its record has the canonical hash of the input and of the output.
+  
+  The new procedures `scheduler.topology` and `scheduler.contextChoice` give the same values, with a span, metrics and a log record for each call.
+  
+  Before 1.0.0, a new feature raises PATCH.
+
 ## 0.1.0
 
 ### Minor Changes
