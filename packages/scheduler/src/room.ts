@@ -92,8 +92,8 @@ export function addTo(sum: Record<string, number>, amounts: Amounts): void {
 
 /** This function tells if two records have the same amounts. */
 function same(left: Amounts, right: Amounts): boolean {
-  const keys = new Set([...Object.keys(left), ...Object.keys(right)]);
-  for (const key of keys) if ((left[key] ?? 0) !== (right[key] ?? 0)) return false;
+  for (const key of Object.keys(left)) if (left[key] !== (right[key] ?? 0)) return false;
+  for (const key of Object.keys(right)) if (right[key] !== (left[key] ?? 0)) return false;
   return true;
 }
 
@@ -180,10 +180,12 @@ export function freeOf(room: Room, resource: string): number {
 
 /** This function gives the id of the top job of a job that starts at this time: the first ancestor whose parent does not run. */
 export function rootOf(room: Room, job: Job): string {
+  // Most jobs have no parent. Such a job is its own top job, so the call makes no map of the running jobs.
+  if (typeof job.parent !== "string") return job.id;
   const running = new Map(room.running.map((each) => [each.id, each]));
   const seen = new Set<string>([job.id]);
   let root = job.id;
-  for (let parent = job.parent; typeof parent === "string" && running.has(parent) && !seen.has(parent); parent = running.get(parent)?.parent) {
+  for (let parent: string | undefined = job.parent; typeof parent === "string" && running.has(parent) && !seen.has(parent); parent = running.get(parent)?.parent) {
     root = parent;
     seen.add(parent);
   }

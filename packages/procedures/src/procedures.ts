@@ -3,6 +3,7 @@
  * `scheduler.picks`, `scheduler.plan`, `scheduler.compare`, `scheduler.state`, `scheduler.place`, `scheduler.table`,
  * `scheduler.scenarioPolicy`, `scheduler.topology` and `scheduler.contextChoice`.
  * The procedures of the context plan are in `context.ts`, and `scheduler.pace` is in `pace.ts`.
+ * `scheduler.pool` and `scheduler.poolAccounts` are in `pool.ts`, and `scheduler.planValue` is in `plan-value.ts`.
  * `scheduler.levelCheck` and `scheduler.levelReorg` are in `levels.ts`, and `scheduler.scenarioRun` is in `scenario-run.ts`.
  * `scheduler.multiqueue` is in `multiqueue.ts`, and `scheduler.multiqueueReplay` is in `multiqueue-replay.ts`.
  * The list `schedulerProcedures` holds each of them.
@@ -79,6 +80,8 @@ import { schedulerMultiqueue } from "./multiqueue.ts";
 import { schedulerWorth } from "./worth.ts";
 import { schedulerLevelCheck, schedulerLevelReorg } from "./levels.ts";
 import { schedulerPace } from "./pace.ts";
+import { schedulerPlanValue } from "./plan-value.ts";
+import { schedulerPool, schedulerPoolAccounts } from "./pool.ts";
 import { schedulerScenarioRun } from "./scenario-run.ts";
 import { schedulerScenarioScores } from "./scenario-scores.ts";
 import type { TopologyInput } from "@mark1russell7/scheduler/topology";
@@ -400,6 +403,9 @@ export const schedulerProcedures: readonly AnyProcedure[] = [
   schedulerTopology,
   schedulerContextChoice,
   schedulerPace,
+  schedulerPool,
+  schedulerPoolAccounts,
+  schedulerPlanValue,
   schedulerLevelCheck,
   schedulerLevelReorg,
   schedulerScenarioRun,

@@ -1,5 +1,6 @@
 /** The shared data of the tests: one small scheduler with a wait, and one call for each procedure. The data are synthetic. */
 import {
+  accountsFromReadings,
   comparePlans,
   emptyState,
   explain,
@@ -10,7 +11,9 @@ import {
   parseScenarioPolicy,
   placeJob,
   planPicks,
+  planValue,
   policyTable,
+  poolOf,
   recordTick,
   replay,
   scenarioRun,
@@ -23,6 +26,7 @@ import {
   type PaceInput,
   type PlacementInput,
   type PlanInput,
+  type PlanValueInput,
   type PolicySpec,
   type SchedulerEvent,
   type SchedulerState,
@@ -31,7 +35,7 @@ import { multiqueueOrder, multiqueueReplay, type HistoryJob, type MultiqueueRepl
 import { affinityOrder, contextPlan, parentPlans, type ContextPlanInput } from "@mark1russell7/scheduler/context";
 import { contextChoice, simulateTopologies, type ContextTerms, type TopologyInput } from "@mark1russell7/scheduler/topology";
 import { worthEdgesIn, worthOf, worthPaths, type WorthItem } from "@mark1russell7/scheduler/worth";
-import type { AffinityInput, CompareInput, ContextChoiceInput, ExplainInput, MultiqueueCallInput, ParentsInput, ReplayInput, ScenarioPolicyInput, ScenarioRunInput, ScenarioScoresInput, StateInput, TableInput, TickInput, WorthCallInput } from "../src/index.ts";
+import type { AffinityInput, CompareInput, ContextChoiceInput, ExplainInput, MultiqueueCallInput, ParentsInput, PoolAccountsInput, PoolInput, ReplayInput, ScenarioPolicyInput, ScenarioRunInput, ScenarioScoresInput, StateInput, TableInput, TickInput, WorthCallInput } from "../src/index.ts";
 
 /** A text of the input. The signals of a good call do not hold it. */
 export const PRIVATE_TEXT = "synthetic-private-text";
@@ -150,7 +154,7 @@ const contextChoiceInput: ContextChoiceInput = { calls: 40, context: { ...contex
  * The policy ids are the value of the attribute `scheduler.policy` of a good call, or `undefined` for a call with no policy.
  */
 export interface Case {
-  readonly name: "tick" | "replay" | "explain" | "forward" | "picks" | "plan" | "compare" | "state" | "place" | "table" | "scenarioPolicy" | "contextPlan" | "affinity" | "parents" | "topology" | "contextChoice" | "pace" | "scenarioRun" | "scenarioScores" | "levelCheck" | "levelReorg" | "multiqueue" | "multiqueueReplay" | "worth";
+  readonly name: "tick" | "replay" | "explain" | "forward" | "picks" | "plan" | "compare" | "state" | "place" | "table" | "scenarioPolicy" | "contextPlan" | "affinity" | "parents" | "topology" | "contextChoice" | "pace" | "pool" | "poolAccounts" | "planValue" | "scenarioRun" | "scenarioScores" | "levelCheck" | "levelReorg" | "multiqueue" | "multiqueueReplay" | "worth";
   readonly policyIds?: string | readonly string[];
   readonly input: object;
   readonly expected: () => unknown;
@@ -174,6 +178,25 @@ const paceInput: PaceInput = {
   units: 2,
   rule: { max: 6 },
 };
+
+const DAY_MS = 86_400_000;
+/** A group of two accounts: one with a reading, and one with a use after its reading. The private text is the id of an account. */
+const poolInput: PoolInput = {
+  accounts: [
+    { account: PRIVATE_TEXT, reading: { at: 0, percent: 80, resetsAt: 5 * DAY_MS }, lastUsed: 0 },
+    { account: "other", reading: { at: 0, percent: 10, resetsAt: 3 * DAY_MS }, lastUsed: DAY_MS },
+  ],
+  now: DAY_MS,
+  budget: 1000,
+  pace: 100,
+};
+/** A log with the readings of two accounts. The extra field shows that no signal holds a text of a reading. */
+const poolAccountsInput: PoolAccountsInput = {
+  readings: [{ at: 0, percent: 10, resetsAt: 3 * DAY_MS }, { at: 1, percent: 20, resetsAt: 5 * DAY_MS }, Object.assign({ at: 2, percent: 12, resetsAt: 3 * DAY_MS }, { note: PRIVATE_TEXT })],
+  now: DAY_MS,
+  lastUse: DAY_MS,
+};
+const planValueInput: PlanValueInput = { shipped: [{ at: 0, value: 1 }, Object.assign({ at: DAY_MS, value: 2.5 }, { job: PRIVATE_TEXT })], start: 0, days: 3 };
 
 /** A host with two shares. The private text is the id of a share. */
 const levelTree: LevelTree = { policies: { host: "in-order" }, boxes: [{ id: "host", level: "host", capacity: 20, shares: [{ id: PRIVATE_TEXT, limit: 12, floor: 4 }, { id: "pool", limit: 6, floor: 2, step: 2 }] }] };
@@ -364,6 +387,27 @@ export const CASES: readonly Case[] = [
     expected: () => pacePlan(paceInput),
     refused: { ...paceInput, now: 604_800_000 },
     counts: { "scheduler.pace.readings": 2, "scheduler.pace.count": 2, "scheduler.pace.used": 12, "scheduler.pace.lead": pacePlan(paceInput).lead },
+  },
+  {
+    name: "pool",
+    input: poolInput,
+    expected: () => poolOf(poolInput.accounts, poolInput),
+    refused: { ...poolInput, accounts: [...poolInput.accounts, ...poolInput.accounts] },
+    counts: { "scheduler.pool.accounts": 2, "scheduler.pool.unknown": 1, "scheduler.pool.left": poolOf(poolInput.accounts, poolInput).left, "scheduler.pool.capacity": 2000, "scheduler.pool.empty": 1 },
+  },
+  {
+    name: "poolAccounts",
+    input: poolAccountsInput,
+    expected: () => ({ accounts: accountsFromReadings(poolAccountsInput.readings, poolAccountsInput) }),
+    refused: { ...poolAccountsInput, weekMs: 0 },
+    counts: { "scheduler.pool.readings": 3, "scheduler.pool.accounts": 2 },
+  },
+  {
+    name: "planValue",
+    input: planValueInput,
+    expected: () => planValue(planValueInput),
+    refused: { ...planValueInput, days: -1 },
+    counts: { "scheduler.jobs": 2, "scheduler.value.days": 3, "scheduler.value.total": 3.5 },
   },
   {
     name: "levelCheck",

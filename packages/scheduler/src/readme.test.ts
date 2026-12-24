@@ -15,6 +15,10 @@ import {
   parseScenarioPolicy,
   pickDifference,
   planPicks,
+  planValue,
+  poolOf,
+  poolSummary,
+  poolText,
   placeJob,
   stateAt,
   policyOf,
@@ -54,6 +58,21 @@ describe("the examples of the README", () => {
     const feature = { value: 20, workTime: 1, priorityWeight: 2, dependents: 0, sizeWeight: 1 };
     expect([gate, feature].map((job) => scenarioScore("value-per-size", job))).toEqual([1, 20]);
     expect([gate, feature].map((job) => scenarioScore("priority-reach-per-size", job))).toEqual([40, 2]);
+  });
+
+  it("gives the pool of two accounts and the value of a plan", () => {
+    const DAY = 86_400_000;
+    const accounts = [
+      { account: "a", reading: { at: 0, percent: 90, resetsAt: 2 * DAY }, lastUsed: 0 },
+      { account: "b", reading: { at: 0, percent: 20, resetsAt: 5 * DAY }, lastUsed: 0 },
+    ];
+    const pool = poolOf(accounts, { now: 0, budget: 1000, pace: 500 });
+    expect(pool.left).toBeCloseTo(900, 9);
+    expect(pool.forecast).toBe("empty");
+    expect((pool.emptyAt ?? 0) / DAY).toBeCloseTo(1.8, 9);
+    expect(poolText(poolSummary(pool), "The team")).toContain("The team uses");
+    const shipped = [{ at: DAY, value: 2 }, { at: 3 * DAY, value: 5 }];
+    expect(planValue({ shipped, start: 0, days: 3 })).toEqual({ value: [0, 2, 2, 7], velocity: [2, 0, 5], acceleration: [-2, 5] });
   });
 
   it("gives the worth of each item of a graph of impacts", () => {
