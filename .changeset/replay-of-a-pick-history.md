@@ -1,5 +1,6 @@
 ---
 "@mark1russell7/scheduler": patch
+"@procedures/scheduler": patch
 ---
 
 The replay of a real pick history with the multiqueue. This is a PATCH change because the packages are before 1.0.0 and each export is new.

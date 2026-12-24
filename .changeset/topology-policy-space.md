@@ -1,5 +1,6 @@
 ---
 "@mark1russell7/scheduler": patch
+"@procedures/scheduler": patch
 ---
 
 The topology policy space and its cost model, in the new entry `@mark1russell7/scheduler/topology`.
