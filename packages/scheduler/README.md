@@ -404,6 +404,30 @@ scenarioRun({ id: "fair-share", params: {} }, queues).tree.queues.map((queue) =>
 | `due-date` | `due-order` | No change. |
 | `cost-of-delay`, `worth-per-token` | `score-order`. The caller sets the `score` of each job. | No change. |
 
+The names `cost-of-delay` and `worth-per-token` name a goal, and the caller sets the score. Thus two callers can use one name for two formulas. Each formula has an id of its own in `SCENARIO_SCORES`, so use the id when you tell which score a plan has:
+
+| Score | Formula | Policies |
+| --- | --- | --- |
+| `value-per-size` | `value / workTime` | `cost-of-delay`, `worth-per-token` |
+| `priority-reach-per-size` | `priorityWeight * (1 + dependents) / sizeWeight` | `cost-of-delay` |
+| `worth-per-size` | `worth / workTime` | `worth-per-token` |
+| `worth-per-used-token` | `worth / tokens` | `worth-per-token` |
+
+- `value` is the value points for each day after the job ships. `worth` is a sum of value points, for example from `worthOf`.
+- `workTime` is the median work time, in the same unit for each job. `tokens` is the count of tokens that the job uses.
+- `priorityWeight` and `sizeWeight` come from the tables of the caller. `dependents` is the count of the jobs that wait for the job.
+
+`scenarioScore(id, facts)` calculates one score. It throws a `RangeError` when a fact of the formula is not there or is out of its range. The two scores of `cost-of-delay` can give two orders:
+
+```ts
+import { scenarioScore } from "@mark1russell7/scheduler";
+
+const gate = { value: 1, workTime: 1, priorityWeight: 8, dependents: 4, sizeWeight: 1 };
+const feature = { value: 20, workTime: 1, priorityWeight: 2, dependents: 0, sizeWeight: 1 };
+[gate, feature].map((job) => scenarioScore("value-per-size", job)); // [1, 20]
+[gate, feature].map((job) => scenarioScore("priority-reach-per-size", job)); // [40, 2]
+```
+
 ## The pace of a meter
 
 An account has a meter that goes from 0 to 100 points in a window, for example a week. `pacePlan` gives the count of units that can run at once, so that the account lasts its window. The count is the capacity of a resource of the engine, and no caller counts again:
@@ -823,7 +847,7 @@ The result has these parts:
 
 In the run without the job, the job still takes its work time first. But it gives no value, it opens no dependent job and it starts no speedup. Thus the worth is the gain of the job, and its cost stays in its size. The job `b` of the example does not start without `a`, so the worth of `a` is the full volume.
 
-`compareSimulations(input, policies)` runs each policy on the same seeds. Each row has the paired difference of its volume from the first policy. `withPriorities(input, scores)` gives the rank of a score as priorities for the policy `strict-priority`. `costOfDelayScores(input)` gives the value for each day over the median work time, and `worthScores(input, result)` gives the worth over the median work time.
+`compareSimulations(input, policies)` runs each policy on the same seeds. Each row has the paired difference of its volume from the first policy. `withPriorities(input, scores)` gives the rank of a score as priorities for the policy `strict-priority`. `costOfDelayScores(input)` gives the score `value-per-size` of each job, and `valuePerSizeScores` is its second name. `worthScores(input, result)` gives the score `worth-per-size`.
 
 `replaySimulation(record, input)` does the input of a stored record again. It gives `same: true` when the input has the hash of the record and the new record is the same. This holds also after a pass through JSON text. Otherwise `problems` names the fields that differ. An input with another hash does no run.
 ## The worth of an item

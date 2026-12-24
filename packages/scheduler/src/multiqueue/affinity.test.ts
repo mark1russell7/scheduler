@@ -14,7 +14,7 @@ const HOUR = 3_600_000;
 const inputs = Array.from({ length: AFFINITY_CASES }, (_, index) => affinityCase(index));
 
 /** This function gives the picks of an input as one text: the ref, the facts of the queue and the rule of each pick. */
-const textOf = (picks: readonly MultiqueuePick[]): string => JSON.stringify(picks.map((pick) => [pick.candidate.ref, pick.target, pick.load, pick.aging, pick.tier]));
+const picksLine = (picks: readonly MultiqueuePick[]): string => JSON.stringify(picks.map((pick) => [pick.candidate.ref, pick.target, pick.load, pick.aging, pick.tier]));
 
 /** This function gives the place of a candidate in its queue as numbers, straight from the text of the rule. The smallest number goes first. */
 function rankOf(input: MultiqueueInput, candidate: MultiqueueCandidate): number[] {
@@ -32,7 +32,7 @@ function compare(a: readonly number[], b: readonly number[]): number {
 
 describe("the affinity of a candidate", () => {
   it("gives the picks of the first implementation for the 10,000 inputs", () => {
-    expect(fnv1a32(inputs.map((input) => textOf(multiqueueOrder(input))).join("\n")).toString(16)).toBe(FIRST_PICKS);
+    expect(fnv1a32(inputs.map((input) => picksLine(multiqueueOrder(input))).join("\n")).toString(16)).toBe(FIRST_PICKS);
   });
 
   it("gives the order of the rule in each queue: the priority, an overdue wait, a warm repository, the affinity, the age", () => {

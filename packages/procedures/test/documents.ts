@@ -23,6 +23,8 @@ import {
   parentsOutputSchema,
   scenarioRunInputSchema,
   scenarioRunOutputSchema,
+  scenarioScoresInputSchema,
+  scenarioScoresOutputSchema,
   worthInputSchema,
   worthOutputSchema,
 } from "../src/index.ts";
@@ -239,6 +241,8 @@ export const SCHEMA_DOCUMENTS: readonly SchemaDocuments[] = [
   full("the output of scenarioPolicy", scenarioPolicyOutputSchema, { policy: { id: "fair-share", params: { agingHours: 1 } }, id: "fair-share", problems: ["a problem"] }),
   full("the input of scenarioRun", scenarioRunInputSchema, { policy: { id: "multiqueue", params: { agingHours: 1 } }, tree }),
   full("the output of scenarioRun", scenarioRunOutputSchema, { policy, tree }),
+  full("the input of scenarioScores", scenarioScoresInputSchema, { score: "value-per-size", jobs: [{ id: "a", value: 1, worth: 2, priorityWeight: 3, dependents: 1, workTime: 4, sizeWeight: 2, tokens: 5 }] }),
+  full("the output of scenarioScores", scenarioScoresOutputSchema, { score: "value-per-size", formula: "value / workTime", jobs: [{ id: "a", score: 1 }] }),
   full(
     "the input of contextPlan",
     contextPlanInputSchema,

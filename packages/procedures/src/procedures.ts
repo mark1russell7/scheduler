@@ -80,6 +80,7 @@ import { schedulerWorth } from "./worth.ts";
 import { schedulerLevelCheck, schedulerLevelReorg } from "./levels.ts";
 import { schedulerPace } from "./pace.ts";
 import { schedulerScenarioRun } from "./scenario-run.ts";
+import { schedulerScenarioScores } from "./scenario-scores.ts";
 import type { TopologyInput } from "@mark1russell7/scheduler/topology";
 import { observed, type Counts } from "./telemetry.ts";
 
@@ -402,6 +403,7 @@ export const schedulerProcedures: readonly AnyProcedure[] = [
   schedulerLevelCheck,
   schedulerLevelReorg,
   schedulerScenarioRun,
+  schedulerScenarioScores,
   schedulerMultiqueue,
   schedulerMultiqueueReplay,
   schedulerWorth,

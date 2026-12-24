@@ -447,7 +447,8 @@ function medianDays(input: SimulationInput, size: string | number): number {
 
 /**
  * This function gives the cost of delay over the size of each job: its value for each day over the median of its work
- * time. A job with a median of 0 gets the score of an infinite number when its value is above 0, and 0 when not.
+ * time. The time is in days. A job with a median of 0 gets the score of an infinite number when its value is above 0, and 0 when not.
+ * The result is the score `value-per-size` of `SCENARIO_SCORES`. It reads no priority and no dependent job.
  */
 export function costOfDelayScores(input: SimulationInput): Record<string, number> {
   return Object.fromEntries(input.jobs.map((job) => {
@@ -457,7 +458,13 @@ export function costOfDelayScores(input: SimulationInput): Record<string, number
   }));
 }
 
-/** This function gives the worth of each job over the median of its work time. Thus it gives the rank by the worth for each unit of work. */
+/** This function is the second name of `costOfDelayScores`. The name tells the formula: the value for each day over the median work time. */
+export const valuePerSizeScores: typeof costOfDelayScores = costOfDelayScores;
+
+/**
+ * This function gives the worth of each job over the median of its work time, in days. Thus it gives the rank by the worth for each unit of work.
+ * It is the score `worth-per-size` of `SCENARIO_SCORES`. The worth is the estimate of the simulation, not the worth of the entry `/worth`.
+ */
 export function worthScores(input: SimulationInput, simulation: Pick<Simulation, "worth">): Record<string, number> {
   const sizes = new Map(input.jobs.map((job) => [job.id, medianDays(input, job.size)]));
   return Object.fromEntries(simulation.worth.map((each) => {

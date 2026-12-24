@@ -36,6 +36,8 @@ export { paceInputSchema, paceOutputSchema, schedulerPace } from "./pace.ts";
 export { scenarioRunInputSchema, scenarioRunOutputSchema, schedulerScenarioRun } from "./scenario-run.ts";
 export type { ScenarioRunInput } from "./scenario-run.ts";
 export type { CompareInput, ContextChoiceInput, ExplainInput, ReplayInput, ScenarioPolicyInput, StateInput, TableInput, TickInput } from "./schemas.ts";
+export { scenarioScoresInputSchema, scenarioScoresOutputSchema, schedulerScenarioScores } from "./scenario-scores.ts";
+export type { ScenarioScoresInput, ScenarioScoresResult } from "./scenario-scores.ts";
 export { schedulerWorth, worthInputSchema, worthOutputSchema } from "./worth.ts";
 export type { WorthCallInput, WorthCallResult, WorthDetail } from "./worth.ts";
 export { OTHER_POLICY, POLICY_ATTRIBUTE, PROCEDURE_ATTRIBUTE, SCHEDULER_METRICS, SCHEDULER_SCOPE, policyId } from "./telemetry.ts";

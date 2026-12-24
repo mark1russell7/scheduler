@@ -14,6 +14,7 @@ import {
   recordTick,
   replay,
   scenarioRun,
+  scenarioScore,
   stateAt,
   tick,
   type ForwardInput,
@@ -30,7 +31,7 @@ import { multiqueueOrder, multiqueueReplay, type HistoryJob, type MultiqueueRepl
 import { affinityOrder, contextPlan, parentPlans, type ContextPlanInput } from "@mark1russell7/scheduler/context";
 import { contextChoice, simulateTopologies, type ContextTerms, type TopologyInput } from "@mark1russell7/scheduler/topology";
 import { worthEdgesIn, worthOf, worthPaths, type WorthItem } from "@mark1russell7/scheduler/worth";
-import type { AffinityInput, CompareInput, ContextChoiceInput, ExplainInput, MultiqueueCallInput, ParentsInput, ReplayInput, ScenarioPolicyInput, ScenarioRunInput, StateInput, TableInput, TickInput, WorthCallInput } from "../src/index.ts";
+import type { AffinityInput, CompareInput, ContextChoiceInput, ExplainInput, MultiqueueCallInput, ParentsInput, ReplayInput, ScenarioPolicyInput, ScenarioRunInput, ScenarioScoresInput, StateInput, TableInput, TickInput, WorthCallInput } from "../src/index.ts";
 
 /** A text of the input. The signals of a good call do not hold it. */
 export const PRIVATE_TEXT = "synthetic-private-text";
@@ -149,7 +150,7 @@ const contextChoiceInput: ContextChoiceInput = { calls: 40, context: { ...contex
  * The policy ids are the value of the attribute `scheduler.policy` of a good call, or `undefined` for a call with no policy.
  */
 export interface Case {
-  readonly name: "tick" | "replay" | "explain" | "forward" | "picks" | "plan" | "compare" | "state" | "place" | "table" | "scenarioPolicy" | "contextPlan" | "affinity" | "parents" | "topology" | "contextChoice" | "pace" | "scenarioRun" | "levelCheck" | "levelReorg" | "multiqueue" | "multiqueueReplay" | "worth";
+  readonly name: "tick" | "replay" | "explain" | "forward" | "picks" | "plan" | "compare" | "state" | "place" | "table" | "scenarioPolicy" | "contextPlan" | "affinity" | "parents" | "topology" | "contextChoice" | "pace" | "scenarioRun" | "scenarioScores" | "levelCheck" | "levelReorg" | "multiqueue" | "multiqueueReplay" | "worth";
   readonly policyIds?: string | readonly string[];
   readonly input: object;
   readonly expected: () => unknown;
@@ -159,6 +160,8 @@ export interface Case {
 }
 
 // The queues have the private text as an id. The fair share gives a new tree with equal shares.
+const scenarioScoresInput: ScenarioScoresInput = { score: "value-per-size", jobs: [{ id: PRIVATE_TEXT, value: 6, workTime: 4 }, { id: "b", value: 0, workTime: 1 }] };
+
 const scenarioRunInput: ScenarioRunInput = { policy: { id: "fair-share", params: {} }, tree: { queues: [{ id: PRIVATE_TEXT, share: 3 }, { id: "docs", share: 1 }], spill: "docs", last: "rest" } };
 
 const unknownPolicy: PolicySpec = { kind: "no-such-policy" };
@@ -312,6 +315,13 @@ export const CASES: readonly Case[] = [
     expected: () => scenarioRun(scenarioRunInput.policy, scenarioRunInput.tree),
     refused: { ...scenarioRunInput, policy: { id: "multiqueue", params: {} } },
     counts: { "scheduler.queues": 2, "scheduler.policy.params": 2 },
+  },
+  {
+    name: "scenarioScores",
+    input: scenarioScoresInput,
+    expected: () => ({ score: "value-per-size", formula: "value / workTime", jobs: scenarioScoresInput.jobs.map((job) => ({ id: job.id, score: scenarioScore("value-per-size", job) })) }),
+    refused: { ...scenarioScoresInput, score: "worth-per-size" },
+    counts: { "scheduler.jobs": 2, "scheduler.scores.zero": 1 },
   },
   {
     name: "contextPlan",

@@ -6,5 +6,5 @@
  */
 export { SIMULATION_DAY_MS, SIMULATION_MAX_RUNS, SIMULATION_WORKERS, fitSizeLaws, simulationProblems } from "./input.ts";
 export type { ArrivalStream, FittedSizeLaw, ReviewStage, SimulationInput, SimulationJob, SizeFit, SizeLaw, SizeRecord, Speedup, SpeedupTarget, WorkerStep } from "./input.ts";
-export { SIMULATION_SCHEMA, compareSimulations, costOfDelayScores, replaySimulation, simulate, simulationSeeds, withPriorities, worthScores } from "./simulate.ts";
+export { SIMULATION_SCHEMA, compareSimulations, costOfDelayScores, replaySimulation, simulate, simulationSeeds, valuePerSizeScores, withPriorities, worthScores } from "./simulate.ts";
 export type { Band, ComparedPolicy, ComparisonRow, GroupFinish, JobWorth, MeanInterval, Replay, RunRecord, Simulation, SimulationRecord, ValueCurve } from "./simulate.ts";

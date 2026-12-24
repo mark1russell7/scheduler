@@ -209,6 +209,7 @@ describe("the procedures of the scheduler", () => {
       "scheduler.levelCheck",
       "scheduler.levelReorg",
       "scheduler.scenarioRun",
+      "scheduler.scenarioScores",
       "scheduler.multiqueue",
       "scheduler.multiqueueReplay",
       "scheduler.worth",

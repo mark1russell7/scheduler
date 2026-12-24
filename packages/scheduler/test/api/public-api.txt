@@ -114,6 +114,8 @@ SCENARIO_POLICIES: build/index.d.ts#SCENARIO_POLICIES
 SCENARIO_POLICY_PARAMS: build/index.d.ts#SCENARIO_POLICY_PARAMS
 SCENARIO_POLICY_SPACE: build/index.d.ts#SCENARIO_POLICY_SPACE
 SCENARIO_POLICY_SPACE_NAME: build/index.d.ts#SCENARIO_POLICY_SPACE_NAME
+SCENARIO_SCORES: build/index.d.ts#SCENARIO_SCORES
+SCENARIO_SCORE_IDS: build/index.d.ts#SCENARIO_SCORE_IDS
 SCORE_ORDER_POLICY: build/index.d.ts#SCORE_ORDER_POLICY
 SHORTEST_JOB_POLICY: build/index.d.ts#SHORTEST_JOB_POLICY
 SHORTEST_REMAINING_POLICY: build/index.d.ts#SHORTEST_REMAINING_POLICY
@@ -122,6 +124,10 @@ STRIDE_POLICY: build/index.d.ts#STRIDE_POLICY
 type ScenarioPolicy: build/index.d.ts#ScenarioPolicy
 type ScenarioPolicyId: build/index.d.ts#ScenarioPolicyId
 type ScenarioRun: build/index.d.ts#ScenarioRun
+type ScenarioScoreFact: build/index.d.ts#ScenarioScoreFact
+type ScenarioScoreFacts: build/index.d.ts#ScenarioScoreFacts
+type ScenarioScoreId: build/index.d.ts#ScenarioScoreId
+type ScenarioScoreRule: build/index.d.ts#ScenarioScoreRule
 type SchedulerEvent: build/index.d.ts#SchedulerEvent
 type SchedulerState: build/policy.chunk.d.ts#SchedulerState
 type ShareEntry: build/kernel.chunk.d.ts#ShareEntry
@@ -144,6 +150,7 @@ forwardProblems: build/index.d.ts#forwardProblems
 forwardRun: build/index.d.ts#forwardRun
 hybridPolicy: build/index.d.ts#hybridPolicy
 isScenarioPolicyId: build/index.d.ts#isScenarioPolicyId
+isScenarioScoreId: build/index.d.ts#isScenarioScoreId
 leaseHoldOf: build/index.d.ts#leaseHoldOf
 levelPoliciesOf: build/index.d.ts#levelPoliciesOf
 levelPolicyConfig: build/index.d.ts#levelPolicyConfig
@@ -174,6 +181,7 @@ resolveTerm: build/index.d.ts#resolveTerm
 scenarioPolicyConfig: build/index.d.ts#scenarioPolicyConfig
 scenarioPolicyOf: build/index.d.ts#scenarioPolicyOf
 scenarioRun: build/index.d.ts#scenarioRun
+scenarioScore: build/index.d.ts#scenarioScore
 shareOrder: build/kernel.chunk.d.ts#shareOrder
 shareProblems: build/kernel.chunk.d.ts#shareProblems
 shareTargets: build/kernel.chunk.d.ts#shareTargets
@@ -243,6 +251,7 @@ replaySimulation: build/simulate/index.d.ts#replaySimulation
 simulate: build/simulate/index.d.ts#simulate
 simulationProblems: build/simulate/index.d.ts#simulationProblems
 simulationSeeds: build/simulate/index.d.ts#simulationSeeds
+valuePerSizeScores: build/simulate/index.d.ts#valuePerSizeScores
 withPriorities: build/simulate/index.d.ts#withPriorities
 worthScores: build/simulate/index.d.ts#worthScores
 
@@ -1166,6 +1175,12 @@ export declare const SCENARIO_POLICY_SPACE: StrategySpace;
 ### build/index.d.ts#SCENARIO_POLICY_SPACE_NAME
 export declare const SCENARIO_POLICY_SPACE_NAME = "scheduler-scenario-policy";
 
+### build/index.d.ts#SCENARIO_SCORES
+export declare const SCENARIO_SCORES: Readonly<Record<ScenarioScoreId, ScenarioScoreRule>>;
+
+### build/index.d.ts#SCENARIO_SCORE_IDS
+export declare const SCENARIO_SCORE_IDS: readonly ["value-per-size", "priority-reach-per-size", "worth-per-size", "worth-per-used-token"];
+
 ### build/index.d.ts#SCORE_ORDER_POLICY
 export declare const SCORE_ORDER_POLICY: PolicyDefinition;
 
@@ -1194,6 +1209,32 @@ type ScenarioPolicyId = (typeof SCENARIO_POLICIES)[number];
 interface ScenarioRun {
   readonly policy: PolicySpec;
   readonly tree: QueueTree;
+}
+
+### build/index.d.ts#ScenarioScoreFact
+type ScenarioScoreFact = keyof ScenarioScoreFacts;
+
+### build/index.d.ts#ScenarioScoreFacts
+interface ScenarioScoreFacts {
+  readonly value?: number | undefined;
+  readonly worth?: number | undefined;
+  readonly priorityWeight?: number | undefined;
+  readonly dependents?: number | undefined;
+  readonly workTime?: number | undefined;
+  readonly sizeWeight?: number | undefined;
+  readonly tokens?: number | undefined;
+}
+
+### build/index.d.ts#ScenarioScoreId
+type ScenarioScoreId = (typeof SCENARIO_SCORE_IDS)[number];
+
+### build/index.d.ts#ScenarioScoreRule
+interface ScenarioScoreRule {
+  readonly formula: string;
+  readonly over: readonly ScenarioScoreFact[];
+  readonly under: ScenarioScoreFact;
+  readonly policies: readonly ScenarioPolicyId[];
+  readonly about: string;
 }
 
 ### build/index.d.ts#SchedulerEvent
@@ -1298,6 +1339,9 @@ export declare function hybridPolicy(kind: string, term: PolicyTerm, registry?: 
 ### build/index.d.ts#isScenarioPolicyId
 export declare function isScenarioPolicyId(value: unknown): value is ScenarioPolicyId;
 
+### build/index.d.ts#isScenarioScoreId
+export declare function isScenarioScoreId(value: unknown): value is ScenarioScoreId;
+
 ### build/index.d.ts#leaseHoldOf
 export declare function leaseHoldOf(view: PolicyView, params: PolicyParams): LeaseHold | undefined;
 
@@ -1363,6 +1407,9 @@ export declare function scenarioPolicyOf(config: StrategyConfig): ScenarioPolicy
 
 ### build/index.d.ts#scenarioRun
 export declare function scenarioRun(policy: ScenarioPolicy, tree: QueueTree): ScenarioRun;
+
+### build/index.d.ts#scenarioScore
+export declare function scenarioScore(id: ScenarioScoreId, facts: ScenarioScoreFacts): number;
 
 ### build/index.d.ts#termProblems
 export declare function termProblems(term: unknown, registry?: PolicyRegistry): string[];
@@ -2023,6 +2070,9 @@ export declare function simulationProblems(input: SimulationInput, registry?: Po
 
 ### build/simulate/index.d.ts#simulationSeeds
 export declare function simulationSeeds(input: Pick<SimulationInput, "seed" | "runs">): number[];
+
+### build/simulate/index.d.ts#valuePerSizeScores
+export declare const valuePerSizeScores: typeof costOfDelayScores;
 
 ### build/simulate/index.d.ts#withPriorities
 export declare function withPriorities(input: SimulationInput, scores: Readonly<Record<string, number>>): SimulationInput;

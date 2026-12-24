@@ -26,6 +26,7 @@ import {
   replay,
   scenarioPolicyOf,
   scenarioRun,
+  scenarioScore,
   stateProblems,
   termProblems,
   tick,
@@ -49,6 +50,10 @@ describe("the examples of the README", () => {
     const queues: QueueTree = { queues: [{ id: "build", share: 2 }, { id: "docs", share: 1 }], spill: null, last: "other" };
     expect(scenarioRun({ id: "cost-of-delay", params: {} }, queues).policy).toEqual({ kind: "score-order" });
     expect(scenarioRun({ id: "fair-share", params: {} }, queues).tree.queues.map((queue) => queue.share)).toEqual([1, 1]);
+    const gate = { value: 1, workTime: 1, priorityWeight: 8, dependents: 4, sizeWeight: 1 };
+    const feature = { value: 20, workTime: 1, priorityWeight: 2, dependents: 0, sizeWeight: 1 };
+    expect([gate, feature].map((job) => scenarioScore("value-per-size", job))).toEqual([1, 20]);
+    expect([gate, feature].map((job) => scenarioScore("priority-reach-per-size", job))).toEqual([40, 2]);
   });
 
   it("gives the worth of each item of a graph of impacts", () => {

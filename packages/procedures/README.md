@@ -30,6 +30,7 @@ The package is not on npm at this time: `"private": true` in its `package.json` 
 | `scheduler.levelCheck` | `policies` and `boxes` | The problems of a tree of boxes: the value of `levelProblems`. An empty list is a good tree. |
 | `scheduler.levelReorg` | `tree` and `ask` | The steps that let one share of a box grow: the value of `levelReorg`. |
 | `scheduler.scenarioRun` | `policy`: the policy that `scheduler.scenarioPolicy` gives, `tree`: the tree of the queues | The policy of the engine and the tree of queues for `scheduler.forward`: the value of `scenarioRun`. |
+| `scheduler.scenarioScores` | `score`: the id of a score, `jobs`: each job with the facts of the formula | The formula, and the score of each job: the value of `scenarioScore`. |
 | `scheduler.multiqueue` | The input of `multiqueueOrder`: `queues`, `spill`, `candidates`, `claims`, `warm`, `now`, `agingMs`, the optional `ranked`, `served` and `overdue`, and an optional `limit` | `picks`: the value of `multiqueueOrder`. The `tier` of each pick is `urgent`, `overdue` or `share`. |
 | `scheduler.multiqueueReplay` | The input of `multiqueueReplay`: `queues`, `spill`, `jobs`, `starts`, `agingMs`, `servedMs`, and the optional `running` and `overdue` | `picks` and `idle`: the value of `multiqueueReplay`. Each start of the history gets one pick, or it is in `idle`. |
 | `scheduler.worth` | `items`, and an optional `horizonDays`, `options` and `detail` | The worth of each item over a graph of impacts: the value of `worthOf` of the entry `/worth`. With `detail`, it also has the paths of one item and the edges that come in to it. |
@@ -84,7 +85,7 @@ The procedures of the context plan have no policy id. The span and the log recor
 
 Those of `scheduler.levelCheck` and `scheduler.levelReorg` have the counts of the boxes, the shares, the problems and the steps. They have no id of a box or a share.
 
-The span and the log record of `scheduler.pace` have the count of the readings, the count of the units, the use and the lead. Those of `scheduler.scenarioRun` have the count of the top queues and of the params, and no policy id.
+The span and the log record of `scheduler.pace` have the count of the readings, the count of the units, the use and the lead. Those of `scheduler.scenarioRun` have the count of the top queues and of the params, and no policy id. Those of `scheduler.scenarioScores` have the count of the jobs and the count of the scores of 0.
 
 The span and the log record of `scheduler.multiqueue` have the policy id `multiqueue`. They have the count of the queues, of the first queues, of the candidates and of the picks. The counts `scheduler.picks.urgent`, `scheduler.picks.overdue` and `scheduler.picks.share` tell the rule that gave the picks. No signal of a good call holds the id of a queue or a candidate.
 

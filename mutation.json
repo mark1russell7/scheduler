@@ -38,6 +38,7 @@
           "src/replay.ts",
           "src/scenario-policy.ts",
           "src/scenario-run.ts",
+          "src/scenario-score.ts",
           "src/size.ts"
         ]
       },
