@@ -114,6 +114,8 @@ SCENARIO_POLICIES: build/index.d.ts#SCENARIO_POLICIES
 SCENARIO_POLICY_PARAMS: build/index.d.ts#SCENARIO_POLICY_PARAMS
 SCENARIO_POLICY_SPACE: build/index.d.ts#SCENARIO_POLICY_SPACE
 SCENARIO_POLICY_SPACE_NAME: build/index.d.ts#SCENARIO_POLICY_SPACE_NAME
+SCENARIO_SCORES: build/index.d.ts#SCENARIO_SCORES
+SCENARIO_SCORE_IDS: build/index.d.ts#SCENARIO_SCORE_IDS
 SCORE_ORDER_POLICY: build/index.d.ts#SCORE_ORDER_POLICY
 SHORTEST_JOB_POLICY: build/index.d.ts#SHORTEST_JOB_POLICY
 SHORTEST_REMAINING_POLICY: build/index.d.ts#SHORTEST_REMAINING_POLICY
@@ -122,6 +124,10 @@ STRIDE_POLICY: build/index.d.ts#STRIDE_POLICY
 type ScenarioPolicy: build/index.d.ts#ScenarioPolicy
 type ScenarioPolicyId: build/index.d.ts#ScenarioPolicyId
 type ScenarioRun: build/index.d.ts#ScenarioRun
+type ScenarioScoreFact: build/index.d.ts#ScenarioScoreFact
+type ScenarioScoreFacts: build/index.d.ts#ScenarioScoreFacts
+type ScenarioScoreId: build/index.d.ts#ScenarioScoreId
+type ScenarioScoreRule: build/index.d.ts#ScenarioScoreRule
 type SchedulerEvent: build/index.d.ts#SchedulerEvent
 type SchedulerState: build/policy.chunk.d.ts#SchedulerState
 type ShareEntry: build/kernel.chunk.d.ts#ShareEntry
@@ -144,6 +150,7 @@ forwardProblems: build/index.d.ts#forwardProblems
 forwardRun: build/index.d.ts#forwardRun
 hybridPolicy: build/index.d.ts#hybridPolicy
 isScenarioPolicyId: build/index.d.ts#isScenarioPolicyId
+isScenarioScoreId: build/index.d.ts#isScenarioScoreId
 leaseHoldOf: build/index.d.ts#leaseHoldOf
 levelPoliciesOf: build/index.d.ts#levelPoliciesOf
 levelPolicyConfig: build/index.d.ts#levelPolicyConfig
@@ -174,6 +181,7 @@ resolveTerm: build/index.d.ts#resolveTerm
 scenarioPolicyConfig: build/index.d.ts#scenarioPolicyConfig
 scenarioPolicyOf: build/index.d.ts#scenarioPolicyOf
 scenarioRun: build/index.d.ts#scenarioRun
+scenarioScore: build/index.d.ts#scenarioScore
 shareOrder: build/kernel.chunk.d.ts#shareOrder
 shareProblems: build/kernel.chunk.d.ts#shareProblems
 shareTargets: build/kernel.chunk.d.ts#shareTargets
@@ -243,6 +251,7 @@ replaySimulation: build/simulate/index.d.ts#replaySimulation
 simulate: build/simulate/index.d.ts#simulate
 simulationProblems: build/simulate/index.d.ts#simulationProblems
 simulationSeeds: build/simulate/index.d.ts#simulationSeeds
+valuePerSizeScores: build/simulate/index.d.ts#valuePerSizeScores
 withPriorities: build/simulate/index.d.ts#withPriorities
 worthScores: build/simulate/index.d.ts#worthScores
 
@@ -415,6 +424,26 @@ topologyOf: build/topology/index.d.ts#topologyOf
 topologyPreset: build/topology/index.d.ts#topologyPreset
 topologyProblems: build/topology/index.d.ts#topologyProblems
 workerLimits: build/topology/index.d.ts#workerLimits
+
+## ./worth (build/worth/index.d.ts): names
+
+ItemWorth: build/worth/index.d.ts#ItemWorth
+WORTH_DAMPING: build/worth/index.d.ts#WORTH_DAMPING
+WORTH_HORIZON_DAYS: build/worth/index.d.ts#WORTH_HORIZON_DAYS
+WorthEdge: build/worth/index.d.ts#WorthEdge
+WorthEdgeIn: build/worth/index.d.ts#WorthEdgeIn
+WorthEdgeMath: build/worth/index.d.ts#WorthEdgeMath
+WorthGroup: build/worth/index.d.ts#WorthGroup
+WorthItem: build/worth/index.d.ts#WorthItem
+WorthOptions: build/worth/index.d.ts#WorthOptions
+WorthPath: build/worth/index.d.ts#WorthPath
+WorthPathOptions: build/worth/index.d.ts#WorthPathOptions
+WorthResult: build/worth/index.d.ts#WorthResult
+savedPart: build/worth/index.d.ts#savedPart
+worthEdgesIn: build/worth/index.d.ts#worthEdgesIn
+worthOf: build/worth/index.d.ts#worthOf
+worthPaths: build/worth/index.d.ts#worthPaths
+worthProblems: build/worth/index.d.ts#worthProblems
 
 ## Declarations
 
@@ -1146,6 +1175,12 @@ export declare const SCENARIO_POLICY_SPACE: StrategySpace;
 ### build/index.d.ts#SCENARIO_POLICY_SPACE_NAME
 export declare const SCENARIO_POLICY_SPACE_NAME = "scheduler-scenario-policy";
 
+### build/index.d.ts#SCENARIO_SCORES
+export declare const SCENARIO_SCORES: Readonly<Record<ScenarioScoreId, ScenarioScoreRule>>;
+
+### build/index.d.ts#SCENARIO_SCORE_IDS
+export declare const SCENARIO_SCORE_IDS: readonly ["value-per-size", "priority-reach-per-size", "worth-per-size", "worth-per-used-token"];
+
 ### build/index.d.ts#SCORE_ORDER_POLICY
 export declare const SCORE_ORDER_POLICY: PolicyDefinition;
 
@@ -1174,6 +1209,32 @@ type ScenarioPolicyId = (typeof SCENARIO_POLICIES)[number];
 interface ScenarioRun {
   readonly policy: PolicySpec;
   readonly tree: QueueTree;
+}
+
+### build/index.d.ts#ScenarioScoreFact
+type ScenarioScoreFact = keyof ScenarioScoreFacts;
+
+### build/index.d.ts#ScenarioScoreFacts
+interface ScenarioScoreFacts {
+  readonly value?: number | undefined;
+  readonly worth?: number | undefined;
+  readonly priorityWeight?: number | undefined;
+  readonly dependents?: number | undefined;
+  readonly workTime?: number | undefined;
+  readonly sizeWeight?: number | undefined;
+  readonly tokens?: number | undefined;
+}
+
+### build/index.d.ts#ScenarioScoreId
+type ScenarioScoreId = (typeof SCENARIO_SCORE_IDS)[number];
+
+### build/index.d.ts#ScenarioScoreRule
+interface ScenarioScoreRule {
+  readonly formula: string;
+  readonly over: readonly ScenarioScoreFact[];
+  readonly under: ScenarioScoreFact;
+  readonly policies: readonly ScenarioPolicyId[];
+  readonly about: string;
 }
 
 ### build/index.d.ts#SchedulerEvent
@@ -1278,6 +1339,9 @@ export declare function hybridPolicy(kind: string, term: PolicyTerm, registry?: 
 ### build/index.d.ts#isScenarioPolicyId
 export declare function isScenarioPolicyId(value: unknown): value is ScenarioPolicyId;
 
+### build/index.d.ts#isScenarioScoreId
+export declare function isScenarioScoreId(value: unknown): value is ScenarioScoreId;
+
 ### build/index.d.ts#leaseHoldOf
 export declare function leaseHoldOf(view: PolicyView, params: PolicyParams): LeaseHold | undefined;
 
@@ -1344,6 +1408,9 @@ export declare function scenarioPolicyOf(config: StrategyConfig): ScenarioPolicy
 ### build/index.d.ts#scenarioRun
 export declare function scenarioRun(policy: ScenarioPolicy, tree: QueueTree): ScenarioRun;
 
+### build/index.d.ts#scenarioScore
+export declare function scenarioScore(id: ScenarioScoreId, facts: ScenarioScoreFacts): number;
+
 ### build/index.d.ts#termProblems
 export declare function termProblems(term: unknown, registry?: PolicyRegistry): string[];
 
@@ -1377,6 +1444,7 @@ export interface ShareEntry {
   readonly queue: string;
   readonly priority: number;
   readonly affinity: string | null;
+  readonly overlap?: number | undefined;
   readonly since: number;
 }
 
@@ -1537,6 +1605,7 @@ export interface MultiqueueCandidate {
   readonly queue: string;
   readonly priority: number;
   readonly repo: string | null;
+  readonly affinity?: number | undefined;
   readonly since: number;
 }
 
@@ -2001,6 +2070,9 @@ export declare function simulationProblems(input: SimulationInput, registry?: Po
 
 ### build/simulate/index.d.ts#simulationSeeds
 export declare function simulationSeeds(input: Pick<SimulationInput, "seed" | "runs">): number[];
+
+### build/simulate/index.d.ts#valuePerSizeScores
+export declare const valuePerSizeScores: typeof costOfDelayScores;
 
 ### build/simulate/index.d.ts#withPriorities
 export declare function withPriorities(input: SimulationInput, scores: Readonly<Record<string, number>>): SimulationInput;
@@ -2560,3 +2632,104 @@ export declare function topologyProblems(value: unknown): string[];
 
 ### build/topology/index.d.ts#workerLimits
 export declare function workerLimits(wip: number, wipPerSession: number, limits: LimitTerms): WorkerLimits;
+
+### build/worth/index.d.ts#ItemWorth
+export interface ItemWorth {
+  readonly ref: string;
+  readonly direct: number;
+  readonly gain: number;
+  readonly worth: number;
+  readonly hours: number;
+  readonly perHour: number;
+  readonly edges: readonly WorthEdgeMath[];
+}
+
+### build/worth/index.d.ts#WORTH_DAMPING
+export declare const WORTH_DAMPING = .85;
+
+### build/worth/index.d.ts#WORTH_HORIZON_DAYS
+export declare const WORTH_HORIZON_DAYS = 30;
+
+### build/worth/index.d.ts#WorthEdge
+export interface WorthEdge {
+  readonly to: string;
+  readonly factor: number;
+}
+
+### build/worth/index.d.ts#WorthEdgeIn
+export interface WorthEdgeIn {
+  readonly from: string;
+  readonly to: string;
+  readonly factor: number;
+  readonly worth: number;
+}
+
+### build/worth/index.d.ts#WorthEdgeMath
+export interface WorthEdgeMath extends WorthEdge {
+  readonly kind: "item" | "group" | "none";
+  readonly targets: number;
+  readonly savedHours: number;
+  readonly direct: number;
+  readonly through: number;
+}
+
+### build/worth/index.d.ts#WorthGroup
+export interface WorthGroup {
+  readonly id: string;
+  readonly share: number;
+}
+
+### build/worth/index.d.ts#WorthItem
+export interface WorthItem {
+  readonly ref: string;
+  readonly value: number;
+  readonly valueOnce?: number | undefined;
+  readonly hours: number;
+  readonly groups?: readonly WorthGroup[] | undefined;
+  readonly speeds?: readonly WorthEdge[] | undefined;
+}
+
+### build/worth/index.d.ts#WorthOptions
+export interface WorthOptions {
+  readonly damping?: number | undefined;
+  readonly maxSteps?: number | undefined;
+  readonly tolerance?: number | undefined;
+}
+
+### build/worth/index.d.ts#WorthPath
+export interface WorthPath {
+  readonly refs: readonly string[];
+  readonly worth: number;
+}
+
+### build/worth/index.d.ts#WorthPathOptions
+export interface WorthPathOptions {
+  readonly damping?: number | undefined;
+  readonly maxEdges?: number | undefined;
+  readonly limit?: number | undefined;
+}
+
+### build/worth/index.d.ts#WorthResult
+export interface WorthResult {
+  readonly horizonDays: number;
+  readonly damping: number;
+  readonly items: readonly ItemWorth[];
+  readonly steps: number;
+  readonly converged: boolean;
+  readonly capped: number;
+}
+
+### build/worth/index.d.ts#savedPart
+export declare function savedPart(factor: number): number;
+
+### build/worth/index.d.ts#worthEdgesIn
+export declare function worthEdgesIn(items: readonly WorthItem[], ref: string, result: WorthResult): WorthEdgeIn[];
+
+### build/worth/index.d.ts#worthOf
+export declare function worthOf(items: readonly WorthItem[], horizonDays?: number, options?: WorthOptions): WorthResult;
+
+### build/worth/index.d.ts#worthPaths
+export declare function worthPaths(items: readonly WorthItem[], ref: string, horizonDays?: number, options?: WorthPathOptions): WorthPath[];
+
+### build/worth/index.d.ts#worthProblems
+export declare function worthProblems(items: readonly WorthItem[]): string[];

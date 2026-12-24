@@ -2,7 +2,7 @@
  * The state-order policies of the scheduler engine. In a tie, the order of the waiting jobs of the state decides.
  *
  * - `priority-order`: the lowest priority number first, with no aging.
- * - `score-order`: the highest `score` first, for example the cost of delay over the size, or the worth of a job for each token.
+ * - `score-order`: the highest `score` first, for example one of the scores of `SCENARIO_SCORES`.
  * - `due-order`: the earliest `deadline` first, then the lowest priority number.
  *
  * A host that keeps its jobs in an order of its own uses these policies. The single-queue policies decide a tie by the wait and the id.

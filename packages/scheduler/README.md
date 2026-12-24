@@ -4,7 +4,7 @@ One scheduler engine as data. It decides which jobs start next on shared resourc
 
 The engine is one pure function. It reads no clock, it does no I/O, and it draws only from a seed of the state. Thus the same inputs give the same picks, and a recorded history replays pick for pick.
 
-The package is not on npm at this time. In this repository, use it with `workspace:*`.
+The package is on npm. In this repository, use it with `workspace:*`.
 
 ## What the package gives
 
@@ -20,6 +20,7 @@ The package is not on npm at this time. In this repository, use it with `workspa
 - **The forward run.** `forwardRun(input)` runs a policy forward on a clock to a horizon, on worker lanes, with the sizes as laws.
 - **The grants of a lease tree.** The entry `/lease-tree` gives the room of a tree of leases, the draw of an inner lease and the end of a cycle of waits.
 - **The simulator.** The entry `/simulate` runs a seeded Monte Carlo of a policy. It gives the value curve with bands and the worth of each job.
+- **The worth of an item.** The entry `/worth` gives the worth of each item over a graph of impacts. It is the value of the item and the value that it brings forward in other items.
 - **The context plan.** The entry `/context` gives the cost of continue, resume, clear, fork and fresh for one job. It also gives the affinity term of a pick and the rule of a parent session.
 - **The replay table.** `policyTable(input, policies)` gives the waits and the use of each resource for each policy on one input.
 - **The records of the picks.** `recordTick` gives the rule of each pick and the jobs that it passed. `planPicks` gives the plan of the next hour as pick records.
@@ -403,6 +404,30 @@ scenarioRun({ id: "fair-share", params: {} }, queues).tree.queues.map((queue) =>
 | `due-date` | `due-order` | No change. |
 | `cost-of-delay`, `worth-per-token` | `score-order`. The caller sets the `score` of each job. | No change. |
 
+The names `cost-of-delay` and `worth-per-token` name a goal, and the caller sets the score. Thus two callers can use one name for two formulas. Each formula has an id of its own in `SCENARIO_SCORES`, so use the id when you tell which score a plan has:
+
+| Score | Formula | Policies |
+| --- | --- | --- |
+| `value-per-size` | `value / workTime` | `cost-of-delay`, `worth-per-token` |
+| `priority-reach-per-size` | `priorityWeight * (1 + dependents) / sizeWeight` | `cost-of-delay` |
+| `worth-per-size` | `worth / workTime` | `worth-per-token` |
+| `worth-per-used-token` | `worth / tokens` | `worth-per-token` |
+
+- `value` is the value points for each day after the job ships. `worth` is a sum of value points, for example from `worthOf`.
+- `workTime` is the median work time, in the same unit for each job. `tokens` is the count of tokens that the job uses.
+- `priorityWeight` and `sizeWeight` come from the tables of the caller. `dependents` is the count of the jobs that wait for the job.
+
+`scenarioScore(id, facts)` calculates one score. It throws a `RangeError` when a fact of the formula is not there or is out of its range. The two scores of `cost-of-delay` can give two orders:
+
+```ts
+import { scenarioScore } from "@mark1russell7/scheduler";
+
+const gate = { value: 1, workTime: 1, priorityWeight: 8, dependents: 4, sizeWeight: 1 };
+const feature = { value: 20, workTime: 1, priorityWeight: 2, dependents: 0, sizeWeight: 1 };
+[gate, feature].map((job) => scenarioScore("value-per-size", job)); // [1, 20]
+[gate, feature].map((job) => scenarioScore("priority-reach-per-size", job)); // [40, 2]
+```
+
 ## The pace of a meter
 
 An account has a meter that goes from 0 to 100 points in a window, for example a week. `pacePlan` gives the count of units that can run at once, so that the account lasts its window. The count is the capacity of a resource of the engine, and no caller counts again:
@@ -722,6 +747,17 @@ multiqueueOrder({ ...input, overdue: tiers }).map((pick) => pick.candidate.ref);
 
 The engine policy holds two tiers: the tier of the param `overdue`, and the urgent tier of the param `urgent`. The params `{ overdue: true, overdueAfterMs: DAY, overdueMaxPriority: 1, urgent: true, urgentMaxPriority: 0 }` give the tiers of this example.
 
+A candidate can have an `affinity`: the part of its files that a recent run also needed, from 0 to 1. In a queue, the order is the priority, an overdue wait, a warm repository, the larger affinity and the age. Thus a candidate with no shared file waits only until it is overdue:
+
+```ts
+const near = (ref: string, affinity: number, since: number) => ({ ref, queue: "a", priority: 1, repo: null, affinity, since });
+const files = { ...input, candidates: [near("old", 0, 0), near("half", 0.5, DAY), near("all", 1, DAY)], now: DAY };
+multiqueueOrder(files).map((pick) => pick.candidate.ref); // ["all", "half", "old"]
+multiqueueOrder({ ...files, overdue: { afterMs: DAY, maxPriority: 1 } }).map((pick) => pick.candidate.ref); // ["old", "all", "half"]
+```
+
+The caller calculates the affinity, for example from the files of the last run of the worker. A job of the engine has no such field: its `affinity` is a key, and a warm key decides. `multiqueueReplay` has none too, because the last run changes from start to start.
+
 A caller can have its own rank of the candidates, for example the worth of each candidate for each hour of work. With `ranked: true`, the order of the candidates is this rank, and the best candidate is the first of the list:
 
 ```ts
@@ -729,7 +765,7 @@ A caller can have its own rank of the candidates, for example the worth of each 
 multiqueueOrder({ ...input, ranked: true }).map((pick) => pick.candidate.ref); // ["a/late", "a/new", "b/new"]
 ```
 
-The rank replaces the priority, the warm repository and the age in a queue. The overdue candidates, and each candidate of a better priority than one of them, still go first. The engine has no rank: a job has no field for it.
+The rank replaces the priority, the warm repository, the affinity and the age in a queue. The overdue candidates, and each candidate of a better priority than one of them, still go first. The engine has no rank: a job has no field for it.
 
 ### The replay of a pick history
 
@@ -811,9 +847,45 @@ The result has these parts:
 
 In the run without the job, the job still takes its work time first. But it gives no value, it opens no dependent job and it starts no speedup. Thus the worth is the gain of the job, and its cost stays in its size. The job `b` of the example does not start without `a`, so the worth of `a` is the full volume.
 
-`compareSimulations(input, policies)` runs each policy on the same seeds. Each row has the paired difference of its volume from the first policy. `withPriorities(input, scores)` gives the rank of a score as priorities for the policy `strict-priority`. `costOfDelayScores(input)` gives the value for each day over the median work time, and `worthScores(input, result)` gives the worth over the median work time.
+`compareSimulations(input, policies)` runs each policy on the same seeds. Each row has the paired difference of its volume from the first policy. `withPriorities(input, scores)` gives the rank of a score as priorities for the policy `strict-priority`. `costOfDelayScores(input)` gives the score `value-per-size` of each job, and `valuePerSizeScores` is its second name. `worthScores(input, result)` gives the score `worth-per-size`.
 
 `replaySimulation(record, input)` does the input of a stored record again. It gives `same: true` when the input has the hash of the record and the new record is the same. This holds also after a pass through JSON text. Otherwise `problems` names the fields that differ. An input with another hash does no run.
+## The worth of an item
+
+An item can make other items faster. The entry `@mark1russell7/scheduler/worth` gives the worth of each item over such a graph of impacts. It is a pure calculation with no runs and no clock:
+
+```ts
+import { worthOf, worthPaths, type WorthItem } from "@mark1russell7/scheduler/worth";
+
+const items: WorthItem[] = [
+  { ref: "tool", value: 0, hours: 4, speeds: [{ to: "app", factor: 2 }] },
+  { ref: "app", value: 24, hours: 10, speeds: [{ to: "docs", factor: 1.25 }] },
+  { ref: "docs", value: 48, hours: 20, groups: [{ id: "writing", share: 1 }] },
+];
+
+const result = worthOf(items);
+result.items.map((item) => item.direct); // [0, 720, 1440]
+result.items[1]?.gain; // 8: "app" saves 4 hours of "docs", and "docs" gives 48 points in 24 hours
+worthPaths(items, "tool").map((path) => path.refs.join(" > ")); // ["tool > app", "tool > app > docs"]
+```
+
+| Term | Formula |
+| --- | --- |
+| The direct value | `value x horizonDays + valueOnce`. The default horizon is 30 days. |
+| The saved part of an edge | `1 - 1 / factor`. A factor of 1 or less saves nothing. |
+| The span of a target | `hours / 24 / horizonDays`, 1 at most |
+| The value that an edge brings forward | The sum over its targets of `saved part x share x span x (direct + damping x gain)` |
+| The gain of an item | The sum of its edges, up to the direct value of all items |
+| The worth of an item | `direct + gain`. `perHour` is the worth divided by the hours. |
+
+- An edge names an item or a group. A group edge counts for each member with its share, and not for the item of the edge.
+- The damping has the default 0.85. The first edge of a path has no damping, and each later edge has it one time.
+- A graph can have cycles. The iteration starts at a gain of 0 and only goes up to its limit. `converged` tells that it came to its end, and `capped` counts the items at the limit.
+- `worthPaths(items, ref)` gives the paths of one item with the most value. `worthEdgesIn(items, ref, result)` gives the edges that make one item faster.
+- `worthProblems(items)` gives the problems of a graph, for example a repeated ref. `worthOf` refuses no graph: it reads a bad number as 0.
+
+The simulator gives another worth: the volume that a run loses without the job. That worth reads the policy, the workers and the dependencies. The worth of this entry reads only the values, the hours and the edges.
+
 ## The topology policy space
 
 The entry `@mark1russell7/scheduler/topology` holds the ways to put work items into model sessions, and a cost model for each way.
@@ -976,6 +1048,7 @@ plan.costs.map((cost) => [cost.policy, cost.ratio]); // continue 1, clear 0.62, 
 - The picks do not change when the queues get other ids.
 - The picks of one queue keep the order of the priorities. An overdue entry does not go before a better priority.
 - With an urgent tier for the priority 0, each entry of the priority 0 gets a pick before each other entry.
+- With an affinity, 10,000 seeded inputs give the picks of the first implementation of the policy. The order in each queue is the order of the rule.
 - One tier of the overdue rule and the list of that one tier give the same picks.
 - While a queue with the flag `first` has an entry, no other queue gets a pick. With no flag, the picks do not change.
 - With a rank and no overdue rule, the picks of each queue keep the order of the input.
@@ -1003,6 +1076,8 @@ plan.costs.map((cost) => [cost.policy, cost.ratio]); // continue 1, clear 0.62, 
 - The context plan takes the policy with the lowest cost on a seeded set of inputs. The sign of the gain of a continue and of a parent agrees with its threshold.
 - The affinity order is a permutation that keeps each candidate after the first run of the first band in its place.
 - The pace of a meter does not give a larger count for a higher meter. A simulated week with one plan each day stays below 100 points on 200 seeded weeks.
+- The worth of an item with no edge is its own value over the horizon. An added edge does not lower a worth, and the order of the items does not change it.
+- In a graph of impacts with no cycle and no group, the gain of an item is the sum of its paths. The edges that come in to all items have the value that the items give.
 
 ## Limits
 

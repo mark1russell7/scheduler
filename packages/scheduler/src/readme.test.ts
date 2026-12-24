@@ -26,6 +26,7 @@ import {
   replay,
   scenarioPolicyOf,
   scenarioRun,
+  scenarioScore,
   stateProblems,
   termProblems,
   tick,
@@ -39,6 +40,7 @@ import {
 import { coreOf, tickOrder } from "../test/support.ts";
 import { multiqueueOrder, multiqueueReplay } from "./multiqueue/index.ts";
 import { simulate, type SimulationInput } from "./simulate/index.ts";
+import { worthOf, worthPaths, type WorthItem } from "./worth/index.ts";
 import { drawOf, footOf, type TreeFacts } from "./lease-tree.ts";
 import { contextChoice, simulateTopologies, type ContextTerms } from "./topology/index.ts";
 
@@ -48,6 +50,22 @@ describe("the examples of the README", () => {
     const queues: QueueTree = { queues: [{ id: "build", share: 2 }, { id: "docs", share: 1 }], spill: null, last: "other" };
     expect(scenarioRun({ id: "cost-of-delay", params: {} }, queues).policy).toEqual({ kind: "score-order" });
     expect(scenarioRun({ id: "fair-share", params: {} }, queues).tree.queues.map((queue) => queue.share)).toEqual([1, 1]);
+    const gate = { value: 1, workTime: 1, priorityWeight: 8, dependents: 4, sizeWeight: 1 };
+    const feature = { value: 20, workTime: 1, priorityWeight: 2, dependents: 0, sizeWeight: 1 };
+    expect([gate, feature].map((job) => scenarioScore("value-per-size", job))).toEqual([1, 20]);
+    expect([gate, feature].map((job) => scenarioScore("priority-reach-per-size", job))).toEqual([40, 2]);
+  });
+
+  it("gives the worth of each item of a graph of impacts", () => {
+    const items: WorthItem[] = [
+      { ref: "tool", value: 0, hours: 4, speeds: [{ to: "app", factor: 2 }] },
+      { ref: "app", value: 24, hours: 10, speeds: [{ to: "docs", factor: 1.25 }] },
+      { ref: "docs", value: 48, hours: 20, groups: [{ id: "writing", share: 1 }] },
+    ];
+    const result = worthOf(items);
+    expect(result.items.map((item) => item.direct)).toEqual([0, 720, 1440]);
+    expect(result.items[1]?.gain).toBeCloseTo(8);
+    expect(worthPaths(items, "tool").map((path) => path.refs.join(" > "))).toEqual(["tool > app", "tool > app > docs"]);
   });
 
   it("gives the picks of the first example", () => {
@@ -179,6 +197,10 @@ describe("the examples of the README", () => {
     ];
     expect(multiqueueOrder({ ...input, overdue: tiers }).map((pick) => pick.candidate.ref)).toEqual(["a/new", "b/new", "a/late"]);
     // With a rank, the order of the candidates decides in a queue.
+    const near = (ref: string, affinity: number, since: number) => ({ ref, queue: "a", priority: 1, repo: null, affinity, since });
+    const files = { ...input, candidates: [near("old", 0, 0), near("half", 0.5, DAY), near("all", 1, DAY)], now: DAY };
+    expect(multiqueueOrder(files).map((pick) => pick.candidate.ref)).toEqual(["all", "half", "old"]);
+    expect(multiqueueOrder({ ...files, overdue: { afterMs: DAY, maxPriority: 1 } }).map((pick) => pick.candidate.ref)).toEqual(["old", "all", "half"]);
     expect(multiqueueOrder({ ...input, ranked: true }).map((pick) => pick.candidate.ref)).toEqual(["a/late", "a/new", "b/new"]);
     // The params of the engine policy give the same tiers and the same picks.
     const params = { overdue: true, overdueAfterMs: DAY, overdueMaxPriority: 1, urgent: true, urgentMaxPriority: 0 };

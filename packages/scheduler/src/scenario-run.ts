@@ -37,8 +37,9 @@ function equalShares(queues: readonly Queue[]): Queue[] {
  * - `fair-share`: the policy `multiqueue` with no aging and a window of one day, on a tree with equal shares and no spill queue.
  * - `priority`: the policy `priority-order`.
  * - `due-date`: the policy `due-order`. It reads the `deadline` of each job.
- * - `cost-of-delay`: the policy `score-order`. The caller puts the cost of delay over the size in the `score` of each job.
- * - `worth-per-token`: the policy `score-order`. The caller puts the worth for each token in the `score` of each job.
+ * - `cost-of-delay` and `worth-per-token`: the policy `score-order`. The caller puts one score of `SCENARIO_SCORES` in the `score` of each job.
+ *
+ * The names `cost-of-delay` and `worth-per-token` do not tell the formula of the score. The function `scenarioScore` has one id for each formula.
  *
  * @throws RangeError when a param of the policy has no number
  */

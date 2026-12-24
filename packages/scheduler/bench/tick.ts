@@ -1,9 +1,10 @@
 /**
- * The tick bench: the time of one tick over seeded loads, for each policy of the registry. It starts in CI only,
- * because the load of a shared computer makes a local time useless.
+ * The speed bench: the time of one tick over seeded loads, for each policy of the registry, and the time of each replay.
+ * It starts in CI only, because the load of a shared computer makes a local time useless.
  *
- * - `node tick.ts measure --base <folder> --out <file> [--job <index>] [--rungs <counts>] [--slow <factor>]`
+ * - `node tick.ts measure --base <folder> --out <file> [--job <index>] [--rungs <groups>] [--slow <factor>]`
  *   times the engine of this folder against the engine of the folder `--base`, and writes the records of the job.
+ *   A group is a count of ready jobs, or `replay` for the replays. The default is each group.
  * - `node tick.ts read --records <folder> [--expect <outcome>]` reads the records of all jobs. It applies the limits
  *   of `tick-limits.json`, prints the limits that the jobs give, and fails when the gate does not pass.
  *   With `--expect block`, it fails when the gate does not block: the flip test of the gate.
@@ -16,7 +17,8 @@ import { gateLine, writeGateLine, type JobRecords } from "@mark1russell7/rigor-b
 import { freshRun } from "@mark1russell7/rigor-bench/fresh";
 import { createPrinter } from "@mark1russell7/text/print";
 import { POLICIES } from "../src/index.ts";
-import { caseId, tickRead, type RungLimits } from "./tick-gate.ts";
+import { REPLAYS } from "./replay-loads.ts";
+import { REPLAY_RUNG, caseId, tickRead, type RungLimits } from "./tick-gate.ts";
 import { RUNGS } from "./tick-loads.ts";
 
 /** The rounds of each job. Three arms balance the order in each 6 rounds. */
@@ -39,13 +41,14 @@ const { values, positionals } = parseArgs({
 
 if (positionals[0] === "measure") {
   if (values.base === undefined || values.out === undefined) throw new RangeError("The command measure needs --base and --out.");
-  const rungs = values.rungs === undefined ? RUNGS : values.rungs.split(",").map(Number);
+  const groups = values.rungs === undefined ? [...RUNGS.map(String), REPLAY_RUNG] : values.rungs.split(",");
+  const cases = groups.flatMap((group) => (group === REPLAY_RUNG ? REPLAYS.map((name) => caseId(REPLAY_RUNG, name)) : [...POLICIES.keys()].map((policy) => caseId(Number(group), policy))));
   const arm = (engine: string, slow: string): string[] => [process.execPath, join(here, "tick-arm.ts"), "--engine", resolve(engine), "--slow", slow];
   const job = Number(values.job);
   const run = await freshRun({
     base: { id: "base", command: arm(values.base, "1") },
     candidates: [{ id: "head", command: arm(join(here, ".."), values.slow) }],
-    cases: rungs.flatMap((rung) => [...POLICIES.keys()].map((policy) => caseId(rung, policy))),
+    cases,
     rounds: ROUNDS,
     roundOffset: job * ROUNDS,
     job: values.job,
@@ -69,9 +72,9 @@ if (positionals[0] === "measure") {
   printer.line(`jobs: ${jobs.map((job) => `${job.job} on ${job.env.cpu}`).join(", ")}`);
   printer.table(
     read.rungs.map((rung) => [rung.rung, rung.values.map((value) => value.toFixed(3)).join(" "), rung.derived?.limit ?? "-", rung.limit ?? "-", rung.cases.filter((item) => item.outcome !== "within").map((item) => `${item.case}=${item.outcome}`).join(" ") || "within"]),
-    { head: ["ready jobs", "worst ratio of each job", "limit of these jobs", "limit of the gate", "cases out of the limit"] },
+    { head: ["ready jobs or replay", "worst ratio of each job", "limit of these jobs", "limit of the gate", "cases out of the limit"] },
   );
-  writeGateLine(gateLine(read.rungs.flatMap((rung) => rung.cases), { title: "tick speed gate", enforced: values.expect === "pass" }));
+  writeGateLine(gateLine(read.rungs.flatMap((rung) => rung.cases), { title: "tick and replay speed gate", enforced: values.expect === "pass" }));
   printer.line(`outcome: ${read.outcome}, expected: ${values.expect}`);
   if (read.outcome !== values.expect) process.exitCode = 1;
 } else {

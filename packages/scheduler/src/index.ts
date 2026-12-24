@@ -15,6 +15,8 @@ export { POLICIES } from "./policies.ts";
 export { SCENARIO_PARAM_ABOUT, SCENARIO_POLICIES, SCENARIO_POLICY_PARAMS, SCENARIO_POLICY_SPACE, SCENARIO_POLICY_SPACE_NAME, isScenarioPolicyId, parseScenarioPolicy, scenarioPolicyConfig, scenarioPolicyOf } from "./scenario-policy.ts";
 export type { ParsedScenarioPolicy, ScenarioPolicy, ScenarioPolicyId } from "./scenario-policy.ts";
 export { scenarioRun } from "./scenario-run.ts";
+export { SCENARIO_SCORES, SCENARIO_SCORE_IDS, isScenarioScoreId, scenarioScore } from "./scenario-score.ts";
+export type { ScenarioScoreFact, ScenarioScoreFacts, ScenarioScoreId, ScenarioScoreRule } from "./scenario-score.ts";
 export type { ScenarioRun } from "./scenario-run.ts";
 export { DISPATCH_MEASURES, MAX_TERM_DEPTH, POLICY_COMBINATORS, PORTFOLIO_PICKS, hybridPolicy, policyTerm, resolveTerm, termProblems, termText, viewMeasure } from "./hybrid.ts";
 export type { DispatchMeasure, PolicyTerm, PortfolioPick } from "./hybrid.ts";

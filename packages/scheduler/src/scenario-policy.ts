@@ -24,6 +24,8 @@ const YEAR_HOURS = 8760;
  *
  * - `multiqueue`: `agingHours` and `windowHours`, from 0 to 8760 hours. The default of each is 24 hours.
  * - `worth-per-token`: `values`, the source of the worth of each item: `priors` or `measured`.
+ *
+ * The policies `cost-of-delay` and `worth-per-token` name a goal and not a formula. `SCENARIO_SCORES` has the exact formula of each score.
  */
 export const SCENARIO_POLICY_PARAMS: Readonly<Record<ScenarioPolicyId, readonly SpaceParam[]>> = {
   multiqueue: [

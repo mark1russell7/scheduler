@@ -59,7 +59,7 @@ export interface Job {
   readonly deadline?: number | undefined;
   /**
    * The score of the job for a host with its own rank, or no value for a job with no score. A higher score comes first.
-   * The tick does not read it. The policy `score-order` reads it, for example as the cost of delay over the size.
+   * The tick does not read it. The policy `score-order` reads it, for example a score of `SCENARIO_SCORES`.
    */
   readonly score?: number | undefined;
   /**

@@ -23,6 +23,10 @@ import {
   parentsOutputSchema,
   scenarioRunInputSchema,
   scenarioRunOutputSchema,
+  scenarioScoresInputSchema,
+  scenarioScoresOutputSchema,
+  worthInputSchema,
+  worthOutputSchema,
 } from "../src/index.ts";
 import {
   compareInputSchema,
@@ -208,7 +212,7 @@ const levelTree = {
 };
 
 const tiers = [{ afterMs: 0, maxPriority: 0 }, { afterMs: 5, maxPriority: 1 }];
-const flatCandidate = { ref: "c1", queue: "a", priority: 0, repo: "r", since: 1 };
+const flatCandidate = { ref: "c1", queue: "a", priority: 0, repo: "r", affinity: 0.5, since: 1 };
 const multiqueue = { queues: [{ id: "a", share: 1, first: true }], spill: "a", candidates: [flatCandidate], ranked: true, claims: { a: 1 }, served: { a: 2 }, warm: ["r"], now: 5, agingMs: 1, limit: 3 };
 
 /** The full documents of each schema with a known shape. The input of `scheduler.scenarioPolicy` takes a block of any form, so it is not here. */
@@ -237,6 +241,8 @@ export const SCHEMA_DOCUMENTS: readonly SchemaDocuments[] = [
   full("the output of scenarioPolicy", scenarioPolicyOutputSchema, { policy: { id: "fair-share", params: { agingHours: 1 } }, id: "fair-share", problems: ["a problem"] }),
   full("the input of scenarioRun", scenarioRunInputSchema, { policy: { id: "multiqueue", params: { agingHours: 1 } }, tree }),
   full("the output of scenarioRun", scenarioRunOutputSchema, { policy, tree }),
+  full("the input of scenarioScores", scenarioScoresInputSchema, { score: "value-per-size", jobs: [{ id: "a", value: 1, worth: 2, priorityWeight: 3, dependents: 1, workTime: 4, sizeWeight: 2, tokens: 5 }] }),
+  full("the output of scenarioScores", scenarioScoresOutputSchema, { score: "value-per-size", formula: "value / workTime", jobs: [{ id: "a", score: 1 }] }),
   full(
     "the input of contextPlan",
     contextPlanInputSchema,
@@ -321,4 +327,19 @@ export const SCHEMA_DOCUMENTS: readonly SchemaDocuments[] = [
   full("the output of levelReorg", levelReorgOutputSchema, { granted: true, short: 0, steps: [{ box: "host", share: "s", from: 4, to: 6 }], tree: levelTree }),
   full("the input of multiqueue", multiqueueInputSchema, { ...multiqueue, overdue: tiers }, { ...multiqueue, overdue: { afterMs: 5, maxPriority: 1 } }),
   full("the output of multiqueue", multiqueueOutputSchema, { picks: (["urgent", "overdue", "share"] as const).map((tier) => ({ candidate: flatCandidate, target: 1, load: 0, aging: 0.5, tier })) }),
+  full("the input of worth", worthInputSchema, {
+    items: [{ ref: "i1", value: 1, valueOnce: 2, hours: 3, groups: [{ id: "g", share: 0.5 }], speeds: [{ to: "g", factor: 2 }] }],
+    horizonDays: 20,
+    options: { damping: 0.5, maxSteps: 9, tolerance: 0.001 },
+    detail: { ref: "i1", maxEdges: 2, limit: 3 },
+  }),
+  full("the output of worth", worthOutputSchema, {
+    horizonDays: 20,
+    damping: 0.5,
+    items: [{ ref: "i1", direct: 1, gain: 2, worth: 3, hours: 3, perHour: 1, edges: (["item", "group", "none"] as const).map((kind) => ({ to: "g", factor: 2, kind, targets: 1, savedHours: 1, direct: 1, through: 1 })) }],
+    steps: 2,
+    converged: true,
+    capped: 0,
+    detail: { ref: "i1", paths: [{ refs: ["i1", "g"], worth: 1 }], edgesIn: [{ from: "i2", to: "i1", factor: 2, worth: 1 }] },
+  }),
 ];

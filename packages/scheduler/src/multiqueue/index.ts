@@ -20,6 +20,11 @@ export interface MultiqueueCandidate {
   readonly priority: number;
   /** The repository of the candidate, or `null`. A candidate of a warm repository comes before an equal candidate. */
   readonly repo: string | null;
+  /**
+   * The affinity of the candidate: the part of its files that a recent run also needed, from 0 to 1. A candidate with no value has the affinity 0.
+   * A larger affinity decides after the warm repository and before the age. An overdue candidate does not wait for it.
+   */
+  readonly affinity?: number | undefined;
   /** The time, in milliseconds, from which the candidate waits. */
   readonly since: number;
 }
@@ -33,7 +38,7 @@ export interface MultiqueueInput {
   readonly candidates: readonly MultiqueueCandidate[];
   /**
    * With `true`, the order of the candidates is their rank, for example by their worth for each hour of work.
-   * The rank then decides in a queue, after the overdue rule. It replaces the priority, the warm repository and the age.
+   * The rank then decides in a queue, after the overdue rule. It replaces the priority, the warm repository, the affinity and the age.
    */
   readonly ranked?: boolean | undefined;
   /** The count of the live claims of each queue: the candidates that workers have at the time of the picks. */
@@ -108,6 +113,7 @@ export function multiqueueOrder(input: MultiqueueInput, limit: number = Number.P
     queue: candidate.queue,
     priority: candidate.priority,
     affinity: candidate.repo,
+    overlap: candidate.affinity,
     since: candidate.since,
     candidate,
   }));
