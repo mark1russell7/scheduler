@@ -47,6 +47,7 @@ const candidate = z.looseObject({
   queue: z.string().describe("The id of its queue. A candidate of an unknown queue gets no pick"),
   priority: z.number().describe("The priority. The value 0 comes first"),
   repo: z.string().nullable().describe("The repository of the candidate, or null"),
+  affinity: z.number().optional().describe("The part of the files of the candidate that a recent run also needed, from 0 to 1. A larger part goes before the age"),
   since: z.number().describe("The time from which the candidate waits, in milliseconds"),
 });
 

@@ -210,7 +210,7 @@ const levelTree = {
 };
 
 const tiers = [{ afterMs: 0, maxPriority: 0 }, { afterMs: 5, maxPriority: 1 }];
-const flatCandidate = { ref: "c1", queue: "a", priority: 0, repo: "r", since: 1 };
+const flatCandidate = { ref: "c1", queue: "a", priority: 0, repo: "r", affinity: 0.5, since: 1 };
 const multiqueue = { queues: [{ id: "a", share: 1, first: true }], spill: "a", candidates: [flatCandidate], ranked: true, claims: { a: 1 }, served: { a: 2 }, warm: ["r"], now: 5, agingMs: 1, limit: 3 };
 
 /** The full documents of each schema with a known shape. The input of `scheduler.scenarioPolicy` takes a block of any form, so it is not here. */

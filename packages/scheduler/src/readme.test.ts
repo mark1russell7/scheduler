@@ -192,6 +192,10 @@ describe("the examples of the README", () => {
     ];
     expect(multiqueueOrder({ ...input, overdue: tiers }).map((pick) => pick.candidate.ref)).toEqual(["a/new", "b/new", "a/late"]);
     // With a rank, the order of the candidates decides in a queue.
+    const near = (ref: string, affinity: number, since: number) => ({ ref, queue: "a", priority: 1, repo: null, affinity, since });
+    const files = { ...input, candidates: [near("old", 0, 0), near("half", 0.5, DAY), near("all", 1, DAY)], now: DAY };
+    expect(multiqueueOrder(files).map((pick) => pick.candidate.ref)).toEqual(["all", "half", "old"]);
+    expect(multiqueueOrder({ ...files, overdue: { afterMs: DAY, maxPriority: 1 } }).map((pick) => pick.candidate.ref)).toEqual(["old", "all", "half"]);
     expect(multiqueueOrder({ ...input, ranked: true }).map((pick) => pick.candidate.ref)).toEqual(["a/late", "a/new", "b/new"]);
     // The params of the engine policy give the same tiers and the same picks.
     const params = { overdue: true, overdueAfterMs: DAY, overdueMaxPriority: 1, urgent: true, urgentMaxPriority: 0 };

@@ -2,10 +2,10 @@
  * The share rule of one level of queues. Each queue has a share of the workers. The queue that is furthest below its
  * target gets the next pick.
  *
- * - In a queue, the order is the priority, then an overdue entry, then a warm affinity key, then the oldest entry.
+ * - In a queue, the order is the priority, then an overdue entry, then a warm affinity key, then the larger overlap, then the oldest entry.
  * - An overdue entry goes before the other entries of its priority. It does not go before an entry of a better priority.
  * - Across the queues, an overdue first entry gets the next pick, also over the shares. The best priority goes first.
- * - With a rank, the order of the input replaces the affinity key and the age. The overdue rule still goes first.
+ * - With a rank, the order of the input replaces the affinity key, the overlap and the age. The overdue rule still goes first.
  *
  * The rule has no clock and no state. Each fact is in its input, so the same input gives the same picks.
  */
@@ -30,6 +30,11 @@ export interface ShareEntry {
   readonly priority: number;
   /** The affinity key of the entry, or `null`. An entry with a warm key comes before an equal entry with a cold key. */
   readonly affinity: string | null;
+  /**
+   * The part of the files of the entry that a recent run also needed, from 0 to 1. An entry with no value has the overlap 0.
+   * It decides after the affinity key and before the age. Thus an entry with no overlap waits only until it is overdue.
+   */
+  readonly overlap?: number | undefined;
   /** The time, in milliseconds, from which the entry waits. */
   readonly since: number;
 }
@@ -192,7 +197,7 @@ interface Queued<E> {
  *
  * - The priority comes first. Thus an overdue entry does not go before an entry of a better priority.
  * - In one priority, an overdue entry goes first, and the oldest overdue entry goes before the others.
- * - Then the order is a warm affinity key, the oldest entry and the order of the input.
+ * - Then the order is a warm affinity key, the larger overlap, the oldest entry and the order of the input.
  */
 function inQueueOrder<E extends ShareEntry>(entries: readonly Placed<E>[], warm: ReadonlySet<string>, late: (entry: E) => boolean): Queued<E>[] {
   const isWarm = (entry: E): number => Number(entry.affinity !== null && warm.has(entry.affinity));
@@ -204,6 +209,7 @@ function inQueueOrder<E extends ShareEntry>(entries: readonly Placed<E>[], warm:
         Number(b.late) - Number(a.late) ||
         (a.late ? a.entry.since - b.entry.since : 0) ||
         b.warm - a.warm ||
+        (b.entry.overlap ?? 0) - (a.entry.overlap ?? 0) ||
         a.entry.since - b.entry.since ||
         a.index - b.index,
     )
@@ -239,7 +245,7 @@ function inRankOrder<E extends ShareEntry>(entries: readonly Placed<E>[], late: 
  * - While a queue with the flag `first` has an entry, only the queues with the flag compete. The loads of all queues still count.
  * - When the first entry of a queue is overdue, an overdue first entry gets the pick, also over the shares.
  * - Of the overdue first entries, the best priority goes first, then the oldest entry. The score decides the last tie.
- * - With `ranked`, the place in the input replaces the age in these two rules, and it replaces the affinity key in a queue.
+ * - With `ranked`, the place in the input replaces the age in these two rules. In a queue, it also replaces the affinity key and the overlap.
  *
  * @param input - The queues, the entries and the counts.
  * @param limit - The largest count of picks. Without it, the function picks each entry of a known queue.

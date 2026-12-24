@@ -723,6 +723,17 @@ multiqueueOrder({ ...input, overdue: tiers }).map((pick) => pick.candidate.ref);
 
 The engine policy holds two tiers: the tier of the param `overdue`, and the urgent tier of the param `urgent`. The params `{ overdue: true, overdueAfterMs: DAY, overdueMaxPriority: 1, urgent: true, urgentMaxPriority: 0 }` give the tiers of this example.
 
+A candidate can have an `affinity`: the part of its files that a recent run also needed, from 0 to 1. In a queue, the order is the priority, an overdue wait, a warm repository, the larger affinity and the age. Thus a candidate with no shared file waits only until it is overdue:
+
+```ts
+const near = (ref: string, affinity: number, since: number) => ({ ref, queue: "a", priority: 1, repo: null, affinity, since });
+const files = { ...input, candidates: [near("old", 0, 0), near("half", 0.5, DAY), near("all", 1, DAY)], now: DAY };
+multiqueueOrder(files).map((pick) => pick.candidate.ref); // ["all", "half", "old"]
+multiqueueOrder({ ...files, overdue: { afterMs: DAY, maxPriority: 1 } }).map((pick) => pick.candidate.ref); // ["old", "all", "half"]
+```
+
+The caller calculates the affinity, for example from the files of the last run of the worker. A job of the engine has no such field: its `affinity` is a key, and a warm key decides. `multiqueueReplay` has none too, because the last run changes from start to start.
+
 A caller can have its own rank of the candidates, for example the worth of each candidate for each hour of work. With `ranked: true`, the order of the candidates is this rank, and the best candidate is the first of the list:
 
 ```ts
@@ -730,7 +741,7 @@ A caller can have its own rank of the candidates, for example the worth of each 
 multiqueueOrder({ ...input, ranked: true }).map((pick) => pick.candidate.ref); // ["a/late", "a/new", "b/new"]
 ```
 
-The rank replaces the priority, the warm repository and the age in a queue. The overdue candidates, and each candidate of a better priority than one of them, still go first. The engine has no rank: a job has no field for it.
+The rank replaces the priority, the warm repository, the affinity and the age in a queue. The overdue candidates, and each candidate of a better priority than one of them, still go first. The engine has no rank: a job has no field for it.
 
 ### The replay of a pick history
 
@@ -1013,6 +1024,7 @@ plan.costs.map((cost) => [cost.policy, cost.ratio]); // continue 1, clear 0.62, 
 - The picks do not change when the queues get other ids.
 - The picks of one queue keep the order of the priorities. An overdue entry does not go before a better priority.
 - With an urgent tier for the priority 0, each entry of the priority 0 gets a pick before each other entry.
+- With an affinity, 10,000 seeded inputs give the picks of the first implementation of the policy. The order in each queue is the order of the rule.
 - One tier of the overdue rule and the list of that one tier give the same picks.
 - While a queue with the flag `first` has an entry, no other queue gets a pick. With no flag, the picks do not change.
 - With a rank and no overdue rule, the picks of each queue keep the order of the input.

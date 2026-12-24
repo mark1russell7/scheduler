@@ -82,7 +82,7 @@ const multiqueueArb: fc.Arbitrary<MultiqueueCallInput> = fc.record(
     queues: fc.tuple(...["a", "b", "c"].map((id) => fc.record({ id: fc.constant(id), share: fc.integer({ min: 1, max: 5 }), first: fc.boolean() }, { requiredKeys: ["id", "share"] }))),
     spill: fc.constantFrom(null, "b"),
     candidates: fc
-      .array(fc.record({ queue: fc.constantFrom("a", "b", "c", "d"), priority: fc.integer({ min: 0, max: 3 }), repo: fc.constantFrom(null, "r1", "r2"), since: fc.integer({ min: 0, max: 1000 }) }), { maxLength: 12 })
+      .array(fc.record({ queue: fc.constantFrom("a", "b", "c", "d"), priority: fc.integer({ min: 0, max: 3 }), repo: fc.constantFrom(null, "r1", "r2"), affinity: fc.constantFrom(0, 0.5, 1), since: fc.integer({ min: 0, max: 1000 }) }), { maxLength: 12 })
       .map((list): MultiqueueCandidate[] => list.map((each, i) => ({ ref: `c${i}`, ...each }))),
     ranked: fc.boolean(),
     claims: fc.dictionary(fc.constantFrom("a", "b", "c"), fc.integer({ min: 0, max: 3 })),

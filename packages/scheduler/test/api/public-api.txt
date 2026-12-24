@@ -1397,6 +1397,7 @@ export interface ShareEntry {
   readonly queue: string;
   readonly priority: number;
   readonly affinity: string | null;
+  readonly overlap?: number | undefined;
   readonly since: number;
 }
 
@@ -1557,6 +1558,7 @@ export interface MultiqueueCandidate {
   readonly queue: string;
   readonly priority: number;
   readonly repo: string | null;
+  readonly affinity?: number | undefined;
   readonly since: number;
 }
 
