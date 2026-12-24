@@ -1,5 +1,17 @@
 # @procedures/scheduler
 
+## 0.1.1
+
+### Patch Changes
+
+- 27ff61e: A candidate of `scheduler.multiqueue` has the optional field `affinity`, from 0 to 1. This is a PATCH change because the package is before 1.0.0 and the field is optional.
+- 27ff61e: The procedure `scheduler.worth` gives the worth of each item over a graph of impacts, and the paths and the incoming edges of one item. It refuses a graph with a problem. Each call has a span, a count, a duration and a log record. This is a PATCH change because the package is before 1.0.0 and the procedure is new.
+- 27ff61e: The procedure `scheduler.scenarioScores` gives one score of a scenario for each job, by the exact formula of `SCENARIO_SCORES`. It refuses a job without a fact of the formula. This is a PATCH change because the package is before 1.0.0 and the procedure is new.
+- Updated dependencies [27ff61e]
+- Updated dependencies [27ff61e]
+- Updated dependencies [27ff61e]
+  - @mark1russell7/scheduler@0.2.1
+
 ## 0.1.0
 
 ### Minor Changes
