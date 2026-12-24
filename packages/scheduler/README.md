@@ -492,7 +492,7 @@ import { planValue } from "@mark1russell7/scheduler";
 
 const shipped = [{ at: DAY, value: 2 }, { at: 3 * DAY, value: 5 }];
 planValue({ shipped, start: 0, days: 3 });
-// { value: [0, 2, 2, 5], velocity: [2, 0, 3], acceleration: [-2, 3] }
+// { value: [0, 2, 2, 7], velocity: [2, 0, 5], acceleration: [-2, 5] }
 ```
 
 The end of each pick of `forwardRun` is the time of its job. One plan has one time for each job, so the curve has no band. The entry `/simulate` gives the curve with bands, from many seeded runs.

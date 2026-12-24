@@ -72,7 +72,7 @@ describe("the examples of the README", () => {
     expect((pool.emptyAt ?? 0) / DAY).toBeCloseTo(1.8, 9);
     expect(poolText(poolSummary(pool), "The team")).toContain("The team uses");
     const shipped = [{ at: DAY, value: 2 }, { at: 3 * DAY, value: 5 }];
-    expect(planValue({ shipped, start: 0, days: 3 })).toEqual({ value: [0, 2, 2, 5], velocity: [2, 0, 3], acceleration: [-2, 3] });
+    expect(planValue({ shipped, start: 0, days: 3 })).toEqual({ value: [0, 2, 2, 7], velocity: [2, 0, 5], acceleration: [-2, 5] });
   });
 
   it("gives the worth of each item of a graph of impacts", () => {
