@@ -4,7 +4,7 @@ The engine of [`@mark1russell7/scheduler`](https://github.com/mark1russell7/sche
 
 Each procedure uses the plain function of the engine, and the engine stays pure. Thus the same input gives the same output. The procedures declare no effect.
 
-The package is not on npm at this time. In this repository, use it with `workspace:*`.
+The package is not on npm at this time: `"private": true` in its `package.json` holds the first publish. In this repository, use it with `workspace:*`. Remove that line for the first publish, which a person does.
 
 ## The procedures
 
