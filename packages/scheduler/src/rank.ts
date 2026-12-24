@@ -8,14 +8,14 @@ import type { PolicyChoice } from "./policy.ts";
 /** The rank of a job: a list of numbers. The policy compares two ranks number by number, and the lower rank comes first. */
 export type Rank = readonly number[];
 
-/** This function tells if the rank `a` of the job `aId` comes before the rank `b` of the job `bId`. Equal ranks go to the lower id. */
-function before(a: Rank, aId: string, b: Rank, bId: string): boolean {
+/** This function compares the rank `a` of the job `aId` with the rank `b` of the job `bId`. A result below 0 puts `a` first. Equal ranks go to the lower id. */
+function compare(a: Rank, aId: string, b: Rank, bId: string): number {
   for (let index = 0; index < a.length; index += 1) {
     const left = a[index] ?? 0;
     const right = b[index] ?? 0;
-    if (left !== right) return left < right;
+    if (left !== right) return left < right ? -1 : left > right ? 1 : 0;
   }
-  return aId < bId;
+  return aId < bId ? -1 : aId > bId ? 1 : 0;
 }
 
 /**
@@ -26,7 +26,7 @@ export function lowest(ready: readonly Job[], rank: (job: Job) => Rank): PolicyC
   let best: { readonly job: Job; readonly rank: Rank } | undefined;
   for (const job of ready) {
     const value = [...rank(job), job.since];
-    if (best === undefined || before(value, job.id, best.rank, best.job.id)) best = { job, rank: value };
+    if (best === undefined || compare(value, job.id, best.rank, best.job.id) < 0) best = { job, rank: value };
   }
   return best === undefined ? null : { job: best.job.id };
 }
@@ -35,9 +35,6 @@ export function lowest(ready: readonly Job[], rank: (job: Job) => Rank): PolicyC
 export function ranked(jobs: readonly Job[], rank: (job: Job) => Rank): Job[] {
   return jobs
     .map((job) => ({ job, rank: [...rank(job), job.since] }))
-    .sort((a, b) => {
-      if (before(a.rank, a.job.id, b.rank, b.job.id)) return -1;
-      return before(b.rank, b.job.id, a.rank, a.job.id) ? 1 : 0;
-    })
+    .sort((a, b) => compare(a.rank, a.job.id, b.rank, b.job.id))
     .map((item) => item.job);
 }
