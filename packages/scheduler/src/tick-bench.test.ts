@@ -131,8 +131,8 @@ describe("the read of the speed gate", () => {
 describe("the limits of the gate", () => {
   const file = JSON.parse(readFileSync(new URL("../bench/tick-limits.json", import.meta.url), "utf8")) as { readonly rungs: Readonly<Record<string, { readonly values: readonly number[]; readonly limit: number }>> };
 
-  it("has a limit for each count of ready jobs, and each limit comes from 5 or more CI runs", () => {
-    expect(Object.keys(file.rungs).map(Number)).toEqual(RUNGS);
+  it("has a limit for each count of ready jobs and for the replays, and each limit comes from 5 or more CI runs", () => {
+    expect(Object.keys(file.rungs)).toEqual([...RUNGS.map(String), REPLAY_RUNG]);
     for (const [rung, entry] of Object.entries(file.rungs)) {
       expect(entry.values.length, rung).toBeGreaterThanOrEqual(MIN_LIMIT_JOBS);
       expect(entry.limit, rung).toBe(runLimit(entry.values, { digits: 2 }).limit);
