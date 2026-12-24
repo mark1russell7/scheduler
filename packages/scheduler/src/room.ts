@@ -185,7 +185,7 @@ export function rootOf(room: Room, job: Job): string {
   const running = new Map(room.running.map((each) => [each.id, each]));
   const seen = new Set<string>([job.id]);
   let root = job.id;
-  for (let parent = job.parent; typeof parent === "string" && running.has(parent) && !seen.has(parent); parent = running.get(parent)?.parent) {
+  for (let parent: string | undefined = job.parent; typeof parent === "string" && running.has(parent) && !seen.has(parent); parent = running.get(parent)?.parent) {
     root = parent;
     seen.add(parent);
   }

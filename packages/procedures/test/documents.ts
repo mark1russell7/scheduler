@@ -21,6 +21,12 @@ import {
   paceOutputSchema,
   parentsInputSchema,
   parentsOutputSchema,
+  planValueInputSchema,
+  planValueOutputSchema,
+  poolAccountsInputSchema,
+  poolAccountsOutputSchema,
+  poolInputSchema,
+  poolOutputSchema,
   scenarioRunInputSchema,
   scenarioRunOutputSchema,
   scenarioScoresInputSchema,
@@ -72,6 +78,8 @@ const sizes: Job["size"][] = [
   { family: "mixture", parts: [{ weight: 1, part: { family: "recorded", values: [3] } }] },
   { family: "recorded", values: [1, 2] },
 ];
+
+const poolAccounts = [{ account: "a", reading: { at: 1, percent: 2, resetsAt: 9 }, lastUsed: 1 }];
 
 const jobOf = (size: Job["size"], i: number): Job => ({
   id: `j${i}`,
@@ -321,6 +329,27 @@ export const SCHEMA_DOCUMENTS: readonly SchemaDocuments[] = [
     rule: { start: 1, min: 1, max: 4, stopAt: 95, band: 5, measureHours: 6 },
   }),
   full("the output of pace", paceOutputSchema, ...(["stop", "measure", "band"] as const).map((basis) => ({ count: 1, basis, used: 1, gone: 1, lead: 0, perUnitHour: 1, forecast: 90 }))),
+  full("the input of pool", poolInputSchema, { accounts: poolAccounts, now: 5, budget: 100, pace: 10, horizonMs: 50, weekMs: 60_000, slackMs: 1 }),
+  full(
+    "the output of pool",
+    poolOutputSchema,
+    ...(["empty", "lasts", "no-pace", "no-reading"] as const).map((forecast) => ({
+      accounts: (["read", "reset", "unknown"] as const).map((state) => ({ account: state, state, left: 1, resetsAt: 9, readAt: 1 })),
+      known: 2,
+      unknown: 1,
+      left: 200,
+      capacity: 300,
+      pace: 10,
+      paceShare: 0.2,
+      forecast,
+      emptyAt: 7,
+      horizonEnd: 55,
+    })),
+  ),
+  full("the input of poolAccounts", poolAccountsInputSchema, { readings: [{ at: 1, percent: 2, resetsAt: 9 }], now: 5, lastUse: 4, keepMs: 100, weekMs: 60_000 }),
+  full("the output of poolAccounts", poolAccountsOutputSchema, { accounts: poolAccounts }),
+  full("the input of planValue", planValueInputSchema, { shipped: [{ at: 1, value: 2 }], start: 0, days: 2 }),
+  full("the output of planValue", planValueOutputSchema, { value: [0, 2, 2], velocity: [2, 0], acceleration: [-2] }),
   full("the input of levelCheck", levelTreeSchema, levelTree),
   full("the output of levelCheck", levelCheckOutputSchema, { problems: ["a problem"] }),
   full("the input of levelReorg", levelReorgInputSchema, { tree: levelTree, ask: { box: "host", share: "s", amount: 2 } }),

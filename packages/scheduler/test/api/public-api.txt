@@ -60,6 +60,8 @@ POLICIES: build/index.d.ts#POLICIES
 POLICY_COMBINATORS: build/index.d.ts#POLICY_COMBINATORS
 POLICY_SPACE: build/policy.chunk.d.ts#POLICY_SPACE
 POLICY_STAGE: build/policy.chunk.d.ts#POLICY_STAGE
+POOL_SLACK_MS: build/index.d.ts#POOL_SLACK_MS
+POOL_WEEK_MS: build/index.d.ts#POOL_WEEK_MS
 PORTFOLIO_PICKS: build/index.d.ts#PORTFOLIO_PICKS
 PRIORITY_ORDER_POLICY: build/index.d.ts#PRIORITY_ORDER_POLICY
 type PaceBasis: build/index.d.ts#PaceBasis
@@ -91,6 +93,8 @@ type PlanComparison: build/index.d.ts#PlanComparison
 type PlanInput: build/index.d.ts#PlanInput
 type PlanSlot: build/index.d.ts#PlanSlot
 type PlanState: build/state-at.d.ts#PlanState
+type PlanValue: build/index.d.ts#PlanValue
+type PlanValueInput: build/index.d.ts#PlanValueInput
 type PlannedPick: build/index.d.ts#PlannedPick
 type PolicyChoice: build/policy.chunk.d.ts#PolicyChoice
 type PolicyDefinition: build/policy.chunk.d.ts#PolicyDefinition
@@ -100,6 +104,14 @@ type PolicyRow: build/index.d.ts#PolicyRow
 type PolicySpec: build/policy.chunk.d.ts#PolicySpec
 type PolicyTerm: build/index.d.ts#PolicyTerm
 type PolicyView: build/policy.chunk.d.ts#PolicyView
+type Pool: build/index.d.ts#Pool
+type PoolAccount: build/index.d.ts#PoolAccount
+type PoolAccountInput: build/index.d.ts#PoolAccountInput
+type PoolAccountState: build/index.d.ts#PoolAccountState
+type PoolForecast: build/index.d.ts#PoolForecast
+type PoolOptions: build/index.d.ts#PoolOptions
+type PoolReadingsOptions: build/index.d.ts#PoolReadingsOptions
+type PoolSummary: build/index.d.ts#PoolSummary
 type PortfolioPick: build/index.d.ts#PortfolioPick
 type Queue: build/policy.chunk.d.ts#Queue
 type QueueShare: build/kernel.chunk.d.ts#QueueShare
@@ -133,6 +145,7 @@ type SchedulerState: build/policy.chunk.d.ts#SchedulerState
 type ShareEntry: build/kernel.chunk.d.ts#ShareEntry
 type ShareInput: build/kernel.chunk.d.ts#ShareInput
 type SharePick: build/kernel.chunk.d.ts#SharePick
+type ShippedValue: build/index.d.ts#ShippedValue
 type TickResult: build/index.d.ts#TickResult
 type TimedPlan: build/state-at.d.ts#TimedPlan
 type Unplanned: build/index.d.ts#Unplanned
@@ -141,9 +154,12 @@ type WaitEdge: build/index.d.ts#WaitEdge
 type WaitEdgeKind: build/index.d.ts#WaitEdgeKind
 type WaitReason: build/index.d.ts#WaitReason
 type WaitSummary: build/index.d.ts#WaitSummary
+type WeekReading: build/index.d.ts#WeekReading
+accountsFromReadings: build/index.d.ts#accountsFromReadings
 applyEvent: build/index.d.ts#applyEvent
 applyLevelStep: build/index.d.ts#applyLevelStep
 comparePlans: build/index.d.ts#comparePlans
+dailyChange: build/index.d.ts#dailyChange
 emptyState: build/policy.chunk.d.ts#emptyState
 explain: build/index.d.ts#explain
 forwardProblems: build/index.d.ts#forwardProblems
@@ -158,6 +174,7 @@ levelProblems: build/index.d.ts#levelProblems
 levelReorg: build/index.d.ts#levelReorg
 numberParam: build/policy.chunk.d.ts#numberParam
 paceEvent: build/index.d.ts#paceEvent
+paceOf: build/index.d.ts#paceOf
 pacePlan: build/index.d.ts#pacePlan
 paceProblems: build/index.d.ts#paceProblems
 parseScenarioPolicy: build/index.d.ts#parseScenarioPolicy
@@ -165,6 +182,7 @@ pickDifference: build/index.d.ts#pickDifference
 placeAt: build/state-at.d.ts#placeAt
 placeJob: build/index.d.ts#placeJob
 planPicks: build/index.d.ts#planPicks
+planValue: build/index.d.ts#planValue
 policyConfig: build/policy.chunk.d.ts#policyConfig
 policyOf: build/policy.chunk.d.ts#policyOf
 policyProblems: build/policy.chunk.d.ts#policyProblems
@@ -172,10 +190,15 @@ policyRegistry: build/policy.chunk.d.ts#policyRegistry
 policySpace: build/policy.chunk.d.ts#policySpace
 policyTable: build/index.d.ts#policyTable
 policyTerm: build/index.d.ts#policyTerm
+poolAccount: build/index.d.ts#poolAccount
+poolOf: build/index.d.ts#poolOf
+poolSummary: build/index.d.ts#poolSummary
+poolText: build/index.d.ts#poolText
 queuePaths: build/policy.chunk.d.ts#queuePaths
 readyJobs: build/index.d.ts#readyJobs
 recordTick: build/index.d.ts#recordTick
 replay: build/index.d.ts#replay
+resetKey: build/index.d.ts#resetKey
 resolvePolicy: build/policy.chunk.d.ts#resolvePolicy
 resolveTerm: build/index.d.ts#resolveTerm
 scenarioPolicyConfig: build/index.d.ts#scenarioPolicyConfig
@@ -193,6 +216,7 @@ stateProblems: build/policy.chunk.d.ts#stateProblems
 termProblems: build/index.d.ts#termProblems
 termText: build/index.d.ts#termText
 tick: build/index.d.ts#tick
+valueCurve: build/index.d.ts#valueCurve
 viewMeasure: build/index.d.ts#viewMeasure
 
 ## ./multiqueue (build/multiqueue/index.d.ts): names
@@ -948,6 +972,12 @@ export declare const POLICIES: PolicyRegistry;
 ### build/index.d.ts#POLICY_COMBINATORS
 export declare const POLICY_COMBINATORS: readonly Combinator[];
 
+### build/index.d.ts#POOL_SLACK_MS
+export declare const POOL_SLACK_MS = 6e5;
+
+### build/index.d.ts#POOL_WEEK_MS
+export declare const POOL_WEEK_MS: number;
+
 ### build/index.d.ts#PORTFOLIO_PICKS
 export declare const PORTFOLIO_PICKS: readonly PortfolioPick[];
 
@@ -1132,6 +1162,20 @@ interface PlanSlot {
   readonly end: number;
 }
 
+### build/index.d.ts#PlanValue
+interface PlanValue {
+  readonly value: readonly number[];
+  readonly velocity: readonly number[];
+  readonly acceleration: readonly number[];
+}
+
+### build/index.d.ts#PlanValueInput
+interface PlanValueInput {
+  readonly shipped: readonly ShippedValue[];
+  readonly start: number;
+  readonly days: number;
+}
+
 ### build/index.d.ts#PlannedPick
 interface PlannedPick extends PickRecord {
   readonly rank: number;
@@ -1151,6 +1195,71 @@ interface PolicyRow {
 
 ### build/index.d.ts#PolicyTerm
 type PolicyTerm = StrategyTerm;
+
+### build/index.d.ts#Pool
+interface Pool {
+  readonly accounts: readonly PoolAccount[];
+  readonly known: number;
+  readonly unknown: number;
+  readonly left: number;
+  readonly capacity: number;
+  readonly pace: number | null;
+  readonly paceShare: number | null;
+  readonly forecast: PoolForecast;
+  readonly emptyAt: number | null;
+  readonly horizonEnd: number;
+}
+
+### build/index.d.ts#PoolAccount
+interface PoolAccount {
+  readonly account: string;
+  readonly state: PoolAccountState;
+  readonly left: number | null;
+  readonly resetsAt: number | null;
+  readonly readAt: number | null;
+}
+
+### build/index.d.ts#PoolAccountInput
+interface PoolAccountInput {
+  readonly account: string;
+  readonly reading?: WeekReading | null | undefined;
+  readonly lastUsed?: number | null | undefined;
+}
+
+### build/index.d.ts#PoolAccountState
+type PoolAccountState = "read" | "reset" | "unknown";
+
+### build/index.d.ts#PoolForecast
+type PoolForecast = "empty" | "lasts" | "no-pace" | "no-reading";
+
+### build/index.d.ts#PoolOptions
+interface PoolOptions {
+  readonly now: number;
+  readonly budget: number;
+  readonly pace: number | null;
+  readonly horizonMs?: number | undefined;
+  readonly weekMs?: number | undefined;
+  readonly slackMs?: number | undefined;
+}
+
+### build/index.d.ts#PoolReadingsOptions
+interface PoolReadingsOptions {
+  readonly now: number;
+  readonly lastUse?: number | null | undefined;
+  readonly keepMs?: number | undefined;
+  readonly weekMs?: number | undefined;
+}
+
+### build/index.d.ts#PoolSummary
+interface PoolSummary {
+  readonly accounts: number;
+  readonly unknown: number;
+  readonly capacity: number;
+  readonly pace: number | null;
+  readonly paceShare: number | null;
+  readonly forecast: PoolForecast;
+  readonly emptyAt: number | null;
+}
 
 ### build/index.d.ts#PortfolioPick
 type PortfolioPick = "vote" | "oldest" | "priority" | "deadline";
@@ -1243,6 +1352,12 @@ type SchedulerEvent = FactEvent | {
   readonly at: number;
 };
 
+### build/index.d.ts#ShippedValue
+interface ShippedValue {
+  readonly at: number;
+  readonly value: number;
+}
+
 ### build/index.d.ts#TickResult
 interface TickResult {
   readonly picks: readonly JobPick[];
@@ -1315,6 +1430,16 @@ interface WaitSummary {
   readonly max: number;
 }
 
+### build/index.d.ts#WeekReading
+interface WeekReading {
+  readonly at: number;
+  readonly percent: number;
+  readonly resetsAt: number;
+}
+
+### build/index.d.ts#accountsFromReadings
+export declare function accountsFromReadings(readings: readonly WeekReading[], options: PoolReadingsOptions): PoolAccountInput[];
+
 ### build/index.d.ts#applyEvent
 export declare function applyEvent(state: SchedulerState, event: FactEvent): SchedulerState;
 
@@ -1323,6 +1448,9 @@ export declare function applyLevelStep(tree: LevelTree, step: LevelStep): LevelT
 
 ### build/index.d.ts#comparePlans
 export declare function comparePlans(base: ComparedPlan, other: ComparedPlan): PlanComparison;
+
+### build/index.d.ts#dailyChange
+export declare function dailyChange(curve: readonly number[]): number[];
 
 ### build/index.d.ts#explain
 export declare function explain(state: SchedulerState, now: number, options?: ExplainOptions): Explanation;
@@ -1360,6 +1488,9 @@ export declare function levelReorg(tree: LevelTree, ask: LevelAsk): LevelReorg;
 ### build/index.d.ts#paceEvent
 export declare function paceEvent(plan: PacePlan, resource: string, at: number): FactEvent;
 
+### build/index.d.ts#paceOf
+export declare function paceOf(days: readonly number[], todayPart: number): number | null;
+
 ### build/index.d.ts#pacePlan
 export declare function pacePlan(input: PaceInput): PacePlan;
 
@@ -1378,11 +1509,26 @@ export declare function placeJob(input: PlacementInput): Placement;
 ### build/index.d.ts#planPicks
 export declare function planPicks(input: PlanInput, registry?: PolicyRegistry): Plan;
 
+### build/index.d.ts#planValue
+export declare function planValue(input: PlanValueInput): PlanValue;
+
 ### build/index.d.ts#policyTable
 export declare function policyTable(input: Omit<ForwardInput, "policy">, policies: readonly PolicySpec[], registry?: PolicyRegistry): PolicyRow[];
 
 ### build/index.d.ts#policyTerm
 export declare function policyTerm(policy: PolicySpec): PolicyTerm;
+
+### build/index.d.ts#poolAccount
+export declare function poolAccount(input: PoolAccountInput, now: number, weekMs?: number, slackMs?: number): PoolAccount;
+
+### build/index.d.ts#poolOf
+export declare function poolOf(inputs: readonly PoolAccountInput[], options: PoolOptions): Pool;
+
+### build/index.d.ts#poolSummary
+export declare function poolSummary(pool: Pool): PoolSummary;
+
+### build/index.d.ts#poolText
+export declare function poolText(pool: PoolSummary, user?: string): string;
 
 ### build/index.d.ts#readyJobs
 export declare function readyJobs(state: SchedulerState, now?: number): Job[];
@@ -1392,6 +1538,9 @@ export declare function recordTick(state: SchedulerState, policy: PolicySpec, no
 
 ### build/index.d.ts#replay
 export declare function replay(initial: SchedulerState, policy: PolicySpec, events: readonly SchedulerEvent[], registry?: PolicyRegistry): TickResult;
+
+### build/index.d.ts#resetKey
+export declare function resetKey(resetsAt: number, weekMs?: number): number;
 
 ### build/index.d.ts#resolveTerm
 export declare function resolveTerm(term: PolicyTerm, registry?: PolicyRegistry): ResolvedPolicy;
@@ -1419,6 +1568,9 @@ export declare function termText(term: PolicyTerm): string;
 
 ### build/index.d.ts#tick
 export declare function tick(state: SchedulerState, policy: PolicySpec, now: number, registry?: PolicyRegistry): TickResult;
+
+### build/index.d.ts#valueCurve
+export declare function valueCurve(shipped: readonly ShippedValue[], start: number, days: number): number[];
 
 ### build/index.d.ts#viewMeasure
 export declare function viewMeasure(view: PolicyView, measure: DispatchMeasure): number;

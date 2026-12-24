@@ -33,6 +33,8 @@ The package is on npm. In this repository, use it with `workspace:*`.
 - **The lease queue policy.** It gives the grants of a lease broker: an urgent tier, aging in steps, and a hold for the first job of the queue.
 - **A policy for each level.** The rack, a host, a virtual machine and a job each have a policy as data. A config check refuses a tree that can break the sum of a box.
 - **Hybrid policies.** A term of the combinators `sequence`, `fallback`, `portfolio` and `dispatch` joins policies into one policy. A term is JSON data.
+- **The pool of many accounts.** `poolOf` adds the capacity that is left in the weekly window of each account, and gives the time at which the pool is empty.
+- **The value of a plan.** `planValue` gives the value curve of one plan, with its velocity and its acceleration.
 - **The policies of a scenario.** `SCENARIO_POLICY_SPACE` is a strategy space of the policies that a scenario names. `parseScenarioPolicy` is its config check.
 
 Each value is plain JSON. A host can store a state, a policy, the events and the picks, and read them again.
@@ -456,6 +458,44 @@ const event = paceEvent(plan, "sessions", 24 * HOUR);
 | `stopAt` | 1 to 100 | 97 |
 | `band` | 0 to 50 | 3 |
 | `measureHours` | 0 to 8760 | 24 |
+
+## The pool of many accounts
+
+A group can use more than one account, and each account has its own weekly window. `poolOf` adds the capacity that is left in each window. It drains the pool at one pace and gives the time at which the pool is empty:
+
+```ts
+import { poolOf, poolSummary, poolText } from "@mark1russell7/scheduler";
+
+const DAY = 86_400_000;
+const accounts = [
+  { account: "a", reading: { at: 0, percent: 90, resetsAt: 2 * DAY }, lastUsed: 0 },
+  { account: "b", reading: { at: 0, percent: 20, resetsAt: 5 * DAY }, lastUsed: 0 },
+];
+const pool = poolOf(accounts, { now: 0, budget: 1000, pace: 500 });
+// pool.left is 900 tokens. The pool is empty after 1.8 days, so pool.forecast is "empty"
+poolText(poolSummary(pool), "The team");
+```
+
+- A reading is good until the next use of its account. An account with a use after its reading is `unknown`, and the pool leaves it out.
+- An account with a reset after its reading and no later use has a full window.
+- The drain takes the account with the nearest reset first. No other order of the accounts lasts longer.
+- `accountsFromReadings` finds the accounts in a log that names no account, because each account has its own reset time.
+- `paceOf` gives the tokens of one day from the tokens of the last days.
+- `pacePlan` is the rule for one account: it gives a count of units. `poolOf` is the forecast for many accounts, and it gives a time.
+
+## The value of a plan
+
+`planValue` gives the sum of the values of the jobs that end by each day of one plan. The velocity is its change on each day, and the acceleration is the change of the velocity. Each number has one decimal:
+
+```ts
+import { planValue } from "@mark1russell7/scheduler";
+
+const shipped = [{ at: DAY, value: 2 }, { at: 3 * DAY, value: 5 }];
+planValue({ shipped, start: 0, days: 3 });
+// { value: [0, 2, 2, 5], velocity: [2, 0, 3], acceleration: [-2, 3] }
+```
+
+The end of each pick of `forwardRun` is the time of its job. One plan has one time for each job, so the curve has no band. The entry `/simulate` gives the curve with bands, from many seeded runs.
 
 ## A policy for each level
 
@@ -1076,6 +1116,8 @@ plan.costs.map((cost) => [cost.policy, cost.ratio]); // continue 1, clear 0.62, 
 - The context plan takes the policy with the lowest cost on a seeded set of inputs. The sign of the gain of a continue and of a parent agrees with its threshold.
 - The affinity order is a permutation that keeps each candidate after the first run of the first band in its place.
 - The pace of a meter does not give a larger count for a higher meter. A simulated week with one plan each day stays below 100 points on 200 seeded weeks.
+- The empty time of a pool agrees with a drain hour by hour on 300 seeded groups of accounts. A drain in a random order does not last longer.
+- The value curve of a plan is the sum of the jobs that end by each day, and its changes add up to it.
 - The worth of an item with no edge is its own value over the horizon. An added edge does not lower a worth, and the order of the items does not change it.
 - In a graph of impacts with no cycle and no group, the gain of an item is the sum of its paths. The edges that come in to all items have the value that the items give.
 
@@ -1096,4 +1138,5 @@ plan.costs.map((cost) => [cost.policy, cost.ratio]); // continue 1, clear 0.62, 
 - A hybrid keeps no state between picks. A combinator with a memory across ticks, for example a rotation of its arguments, is not in the package.
 - The simulator gives each job one worker, and it takes no nested jobs and no start groups.
 - A stream of new jobs has the whole part of its rate on each day, and one more job with the chance of the fraction. It is not a Poisson draw.
+- The pool gives each account the same budget. Two accounts with one reset minute are one account in `accountsFromReadings`.
 - The roadmap of the repository has the next steps.

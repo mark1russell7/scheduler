@@ -28,6 +28,10 @@ export { LEVELS, LEVEL_POLICIES, LEVEL_POLICY_SPACE, LEVEL_POLICY_SPACE_NAME, ap
 export type { LevelAsk, LevelBox, LevelId, LevelPolicies, LevelPolicyId, LevelReorg, LevelShare, LevelStep, LevelTree } from "./level-policy.ts";
 export { PACE_PARAMS, paceEvent, pacePlan, paceProblems } from "./pace.ts";
 export type { PaceBasis, PaceInput, PacePlan, PaceReading, PaceRule } from "./pace.ts";
+export { POOL_SLACK_MS, POOL_WEEK_MS, accountsFromReadings, paceOf, poolAccount, poolOf, poolSummary, poolText, resetKey } from "./pool.ts";
+export type { Pool, PoolAccount, PoolAccountInput, PoolAccountState, PoolForecast, PoolOptions, PoolReadingsOptions, PoolSummary, WeekReading } from "./pool.ts";
+export { dailyChange, planValue, valueCurve } from "./plan-value.ts";
+export type { PlanValue, PlanValueInput, ShippedValue } from "./plan-value.ts";
 export { forwardProblems, forwardRun } from "./forward.ts";
 export type { ForwardDurations, ForwardInput, ForwardLane, ForwardLanes, ForwardPick, ForwardRun, Unplanned, UnplannedReason } from "./forward.ts";
 export { policyTable } from "./table.ts";
