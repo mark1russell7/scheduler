@@ -26,3 +26,14 @@ trustPolicyIgnoreAfter: 10080
 trustPolicyExclude:
   - "@mark1russell7/*"
   - "@procedures/*"
+
+# Each override closes an advisory of a transitive package. No release of its parent has the repair.
+# Look again at each override on 2027-01-24, or earlier when its end comes.
+overrides:
+  # The Stryker core 10.2.0 asks for typed-rest-client ~2.3.0, which pins qs 6.15.1. That qs has GHSA-q8mj-m7cp-5q26,
+  # GHSA-x5fp-wj9c-mxmx, GHSA-4mjr-xmp4-gh2g and GHSA-6pq8-jhm2-2vcw. Only typed-rest-client 3 has a repaired qs.
+  # End: a Stryker core on typed-rest-client 3.
+  "typed-rest-client>qs": "^6.16.1"
+  # The Stryker core 10.2.0 asks for minimatch ~10.2.4, and no 10.x has the repair of GHSA-g3hv-75wg-m249 and
+  # GHSA-c859-jr93-m5j4. End: a Stryker core that accepts minimatch 11.0.10 or later.
+  "@stryker-mutator/core>minimatch": "^11.0.10"
