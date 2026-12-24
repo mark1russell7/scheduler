@@ -416,6 +416,26 @@ topologyPreset: build/topology/index.d.ts#topologyPreset
 topologyProblems: build/topology/index.d.ts#topologyProblems
 workerLimits: build/topology/index.d.ts#workerLimits
 
+## ./worth (build/worth/index.d.ts): names
+
+ItemWorth: build/worth/index.d.ts#ItemWorth
+WORTH_DAMPING: build/worth/index.d.ts#WORTH_DAMPING
+WORTH_HORIZON_DAYS: build/worth/index.d.ts#WORTH_HORIZON_DAYS
+WorthEdge: build/worth/index.d.ts#WorthEdge
+WorthEdgeIn: build/worth/index.d.ts#WorthEdgeIn
+WorthEdgeMath: build/worth/index.d.ts#WorthEdgeMath
+WorthGroup: build/worth/index.d.ts#WorthGroup
+WorthItem: build/worth/index.d.ts#WorthItem
+WorthOptions: build/worth/index.d.ts#WorthOptions
+WorthPath: build/worth/index.d.ts#WorthPath
+WorthPathOptions: build/worth/index.d.ts#WorthPathOptions
+WorthResult: build/worth/index.d.ts#WorthResult
+savedPart: build/worth/index.d.ts#savedPart
+worthEdgesIn: build/worth/index.d.ts#worthEdgesIn
+worthOf: build/worth/index.d.ts#worthOf
+worthPaths: build/worth/index.d.ts#worthPaths
+worthProblems: build/worth/index.d.ts#worthProblems
+
 ## Declarations
 
 ### build/context/index.d.ts#AffinityCandidate
@@ -2560,3 +2580,104 @@ export declare function topologyProblems(value: unknown): string[];
 
 ### build/topology/index.d.ts#workerLimits
 export declare function workerLimits(wip: number, wipPerSession: number, limits: LimitTerms): WorkerLimits;
+
+### build/worth/index.d.ts#ItemWorth
+export interface ItemWorth {
+  readonly ref: string;
+  readonly direct: number;
+  readonly gain: number;
+  readonly worth: number;
+  readonly hours: number;
+  readonly perHour: number;
+  readonly edges: readonly WorthEdgeMath[];
+}
+
+### build/worth/index.d.ts#WORTH_DAMPING
+export declare const WORTH_DAMPING = .85;
+
+### build/worth/index.d.ts#WORTH_HORIZON_DAYS
+export declare const WORTH_HORIZON_DAYS = 30;
+
+### build/worth/index.d.ts#WorthEdge
+export interface WorthEdge {
+  readonly to: string;
+  readonly factor: number;
+}
+
+### build/worth/index.d.ts#WorthEdgeIn
+export interface WorthEdgeIn {
+  readonly from: string;
+  readonly to: string;
+  readonly factor: number;
+  readonly worth: number;
+}
+
+### build/worth/index.d.ts#WorthEdgeMath
+export interface WorthEdgeMath extends WorthEdge {
+  readonly kind: "item" | "group" | "none";
+  readonly targets: number;
+  readonly savedHours: number;
+  readonly direct: number;
+  readonly through: number;
+}
+
+### build/worth/index.d.ts#WorthGroup
+export interface WorthGroup {
+  readonly id: string;
+  readonly share: number;
+}
+
+### build/worth/index.d.ts#WorthItem
+export interface WorthItem {
+  readonly ref: string;
+  readonly value: number;
+  readonly valueOnce?: number | undefined;
+  readonly hours: number;
+  readonly groups?: readonly WorthGroup[] | undefined;
+  readonly speeds?: readonly WorthEdge[] | undefined;
+}
+
+### build/worth/index.d.ts#WorthOptions
+export interface WorthOptions {
+  readonly damping?: number | undefined;
+  readonly maxSteps?: number | undefined;
+  readonly tolerance?: number | undefined;
+}
+
+### build/worth/index.d.ts#WorthPath
+export interface WorthPath {
+  readonly refs: readonly string[];
+  readonly worth: number;
+}
+
+### build/worth/index.d.ts#WorthPathOptions
+export interface WorthPathOptions {
+  readonly damping?: number | undefined;
+  readonly maxEdges?: number | undefined;
+  readonly limit?: number | undefined;
+}
+
+### build/worth/index.d.ts#WorthResult
+export interface WorthResult {
+  readonly horizonDays: number;
+  readonly damping: number;
+  readonly items: readonly ItemWorth[];
+  readonly steps: number;
+  readonly converged: boolean;
+  readonly capped: number;
+}
+
+### build/worth/index.d.ts#savedPart
+export declare function savedPart(factor: number): number;
+
+### build/worth/index.d.ts#worthEdgesIn
+export declare function worthEdgesIn(items: readonly WorthItem[], ref: string, result: WorthResult): WorthEdgeIn[];
+
+### build/worth/index.d.ts#worthOf
+export declare function worthOf(items: readonly WorthItem[], horizonDays?: number, options?: WorthOptions): WorthResult;
+
+### build/worth/index.d.ts#worthPaths
+export declare function worthPaths(items: readonly WorthItem[], ref: string, horizonDays?: number, options?: WorthPathOptions): WorthPath[];
+
+### build/worth/index.d.ts#worthProblems
+export declare function worthProblems(items: readonly WorthItem[]): string[];

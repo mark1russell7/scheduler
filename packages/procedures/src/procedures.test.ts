@@ -211,6 +211,7 @@ describe("the procedures of the scheduler", () => {
       "scheduler.scenarioRun",
       "scheduler.multiqueue",
       "scheduler.multiqueueReplay",
+      "scheduler.worth",
     ]);
     for (const procedure of schedulerProcedures) expect(procedure.metadata).toMatchObject({ effects: { reads: [], writes: [] } });
   });

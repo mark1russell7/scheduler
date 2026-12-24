@@ -29,7 +29,8 @@ import {
 import { multiqueueOrder, multiqueueReplay, type HistoryJob, type MultiqueueReplayInput } from "@mark1russell7/scheduler/multiqueue";
 import { affinityOrder, contextPlan, parentPlans, type ContextPlanInput } from "@mark1russell7/scheduler/context";
 import { contextChoice, simulateTopologies, type ContextTerms, type TopologyInput } from "@mark1russell7/scheduler/topology";
-import type { AffinityInput, CompareInput, ContextChoiceInput, ExplainInput, MultiqueueCallInput, ParentsInput, ReplayInput, ScenarioPolicyInput, ScenarioRunInput, StateInput, TableInput, TickInput } from "../src/index.ts";
+import { worthEdgesIn, worthOf, worthPaths, type WorthItem } from "@mark1russell7/scheduler/worth";
+import type { AffinityInput, CompareInput, ContextChoiceInput, ExplainInput, MultiqueueCallInput, ParentsInput, ReplayInput, ScenarioPolicyInput, ScenarioRunInput, StateInput, TableInput, TickInput, WorthCallInput } from "../src/index.ts";
 
 /** A text of the input. The signals of a good call do not hold it. */
 export const PRIVATE_TEXT = "synthetic-private-text";
@@ -148,7 +149,7 @@ const contextChoiceInput: ContextChoiceInput = { calls: 40, context: { ...contex
  * The policy ids are the value of the attribute `scheduler.policy` of a good call, or `undefined` for a call with no policy.
  */
 export interface Case {
-  readonly name: "tick" | "replay" | "explain" | "forward" | "picks" | "plan" | "compare" | "state" | "place" | "table" | "scenarioPolicy" | "contextPlan" | "affinity" | "parents" | "topology" | "contextChoice" | "pace" | "scenarioRun" | "levelCheck" | "levelReorg" | "multiqueue" | "multiqueueReplay";
+  readonly name: "tick" | "replay" | "explain" | "forward" | "picks" | "plan" | "compare" | "state" | "place" | "table" | "scenarioPolicy" | "contextPlan" | "affinity" | "parents" | "topology" | "contextChoice" | "pace" | "scenarioRun" | "levelCheck" | "levelReorg" | "multiqueue" | "multiqueueReplay" | "worth";
   readonly policyIds?: string | readonly string[];
   readonly input: object;
   readonly expected: () => unknown;
@@ -211,6 +212,14 @@ const multiqueueInput: MultiqueueCallInput = {
   overdue: [{ afterMs: 0, maxPriority: 0 }, { afterMs: 24 * HOUR_MS, maxPriority: 1 }],
   limit: 6,
 };
+
+/** A graph with an item edge and a group edge. The private text is in each ref and in the id of the group. */
+const worthItems: WorthItem[] = [
+  { ref: `${PRIVATE_TEXT}/w1`, value: 1, hours: 8, speeds: [{ to: `${PRIVATE_TEXT}/w2`, factor: 2 }, { to: PRIVATE_TEXT, factor: 1.5 }] },
+  { ref: `${PRIVATE_TEXT}/w2`, value: 5, valueOnce: 3, hours: 20, groups: [{ id: PRIVATE_TEXT, share: 0.5 }], speeds: [{ to: `${PRIVATE_TEXT}/w3`, factor: 4 }] },
+  { ref: `${PRIVATE_TEXT}/w3`, value: 9, hours: 40, groups: [{ id: PRIVATE_TEXT, share: 1 }] },
+];
+const worthInput: WorthCallInput = { items: worthItems, horizonDays: 20, options: { damping: 0.5 }, detail: { ref: `${PRIVATE_TEXT}/w2`, limit: 5 } };
 
 /** One case for each procedure. */
 export const CASES: readonly Case[] = [
@@ -374,6 +383,17 @@ export const CASES: readonly Case[] = [
     expected: () => multiqueueReplay(multiqueueReplayInput),
     refused: { ...multiqueueReplayInput, starts: [...multiqueueReplayInput.starts].reverse() },
     counts: { "scheduler.queues": 2, "scheduler.jobs": 3, "scheduler.starts": 4, "scheduler.picks": 3, "scheduler.picks.urgent": 1, "scheduler.picks.overdue": 0, "scheduler.picks.share": 2, "scheduler.picks.switched": 2, "scheduler.starts.idle": 1 },
+  },
+  {
+    name: "worth",
+    input: worthInput,
+    expected: () => {
+      const result = worthOf(worthItems, 20, { damping: 0.5 });
+      const ref = `${PRIVATE_TEXT}/w2`;
+      return { ...result, detail: { ref, paths: worthPaths(worthItems, ref, 20, { damping: 0.5, limit: 5 }), edgesIn: worthEdgesIn(worthItems, ref, result) } };
+    },
+    refused: { ...worthInput, items: [...worthItems, ...worthItems] },
+    counts: { "scheduler.items": 3, "scheduler.edges": 3, "scheduler.worth.steps": 3, "scheduler.worth.converged": 1, "scheduler.worth.capped": 0 },
   },
 ];
 

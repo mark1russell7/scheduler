@@ -39,6 +39,7 @@ import {
 import { coreOf, tickOrder } from "../test/support.ts";
 import { multiqueueOrder, multiqueueReplay } from "./multiqueue/index.ts";
 import { simulate, type SimulationInput } from "./simulate/index.ts";
+import { worthOf, worthPaths, type WorthItem } from "./worth/index.ts";
 import { drawOf, footOf, type TreeFacts } from "./lease-tree.ts";
 import { contextChoice, simulateTopologies, type ContextTerms } from "./topology/index.ts";
 
@@ -48,6 +49,18 @@ describe("the examples of the README", () => {
     const queues: QueueTree = { queues: [{ id: "build", share: 2 }, { id: "docs", share: 1 }], spill: null, last: "other" };
     expect(scenarioRun({ id: "cost-of-delay", params: {} }, queues).policy).toEqual({ kind: "score-order" });
     expect(scenarioRun({ id: "fair-share", params: {} }, queues).tree.queues.map((queue) => queue.share)).toEqual([1, 1]);
+  });
+
+  it("gives the worth of each item of a graph of impacts", () => {
+    const items: WorthItem[] = [
+      { ref: "tool", value: 0, hours: 4, speeds: [{ to: "app", factor: 2 }] },
+      { ref: "app", value: 24, hours: 10, speeds: [{ to: "docs", factor: 1.25 }] },
+      { ref: "docs", value: 48, hours: 20, groups: [{ id: "writing", share: 1 }] },
+    ];
+    const result = worthOf(items);
+    expect(result.items.map((item) => item.direct)).toEqual([0, 720, 1440]);
+    expect(result.items[1]?.gain).toBeCloseTo(8);
+    expect(worthPaths(items, "tool").map((path) => path.refs.join(" > "))).toEqual(["tool > app", "tool > app > docs"]);
   });
 
   it("gives the picks of the first example", () => {

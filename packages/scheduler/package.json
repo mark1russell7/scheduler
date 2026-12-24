@@ -36,6 +36,7 @@
     "./state-at": "./src/state-at.ts",
     "./context": "./src/context/index.ts",
     "./topology": "./src/topology/index.ts",
+    "./worth": "./src/worth/index.ts",
     "./package.json": "./package.json"
   },
   "files": [
@@ -78,6 +79,10 @@
       "./topology": {
         "types": "./build/topology/index.d.ts",
         "default": "./build/topology/index.js"
+      },
+      "./worth": {
+        "types": "./build/worth/index.d.ts",
+        "default": "./build/worth/index.js"
       },
       "./package.json": "./package.json"
     }

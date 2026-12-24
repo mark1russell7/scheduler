@@ -76,6 +76,7 @@ import {
 import { contextProcedures } from "./context.ts";
 import { schedulerMultiqueueReplay } from "./multiqueue-replay.ts";
 import { schedulerMultiqueue } from "./multiqueue.ts";
+import { schedulerWorth } from "./worth.ts";
 import { schedulerLevelCheck, schedulerLevelReorg } from "./levels.ts";
 import { schedulerPace } from "./pace.ts";
 import { schedulerScenarioRun } from "./scenario-run.ts";
@@ -403,4 +404,5 @@ export const schedulerProcedures: readonly AnyProcedure[] = [
   schedulerScenarioRun,
   schedulerMultiqueue,
   schedulerMultiqueueReplay,
+  schedulerWorth,
 ];

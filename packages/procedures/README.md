@@ -32,6 +32,7 @@ The package is not on npm at this time: `"private": true` in its `package.json` 
 | `scheduler.scenarioRun` | `policy`: the policy that `scheduler.scenarioPolicy` gives, `tree`: the tree of the queues | The policy of the engine and the tree of queues for `scheduler.forward`: the value of `scenarioRun`. |
 | `scheduler.multiqueue` | The input of `multiqueueOrder`: `queues`, `spill`, `candidates`, `claims`, `warm`, `now`, `agingMs`, the optional `ranked`, `served` and `overdue`, and an optional `limit` | `picks`: the value of `multiqueueOrder`. The `tier` of each pick is `urgent`, `overdue` or `share`. |
 | `scheduler.multiqueueReplay` | The input of `multiqueueReplay`: `queues`, `spill`, `jobs`, `starts`, `agingMs`, `servedMs`, and the optional `running` and `overdue` | `picks` and `idle`: the value of `multiqueueReplay`. Each start of the history gets one pick, or it is in `idle`. |
+| `scheduler.worth` | `items`, and an optional `horizonDays`, `options` and `detail` | The worth of each item over a graph of impacts: the value of `worthOf` of the entry `/worth`. With `detail`, it also has the paths of one item and the edges that come in to it. |
 
 Each time is in milliseconds and comes from the input, because the engine has no clock.
 
@@ -88,6 +89,8 @@ The span and the log record of `scheduler.pace` have the count of the readings, 
 The span and the log record of `scheduler.multiqueue` have the policy id `multiqueue`. They have the count of the queues, of the first queues, of the candidates and of the picks. The counts `scheduler.picks.urgent`, `scheduler.picks.overdue` and `scheduler.picks.share` tell the rule that gave the picks. No signal of a good call holds the id of a queue or a candidate.
 
 Those of `scheduler.multiqueueReplay` have the same policy id. They have the count of the queues, the jobs, the starts and the picks of each rule. The count `scheduler.picks.switched` tells how many times a worker changed its repository, and `scheduler.starts.idle` tells the starts with no pick.
+
+The span and the log record of `scheduler.worth` have the counts of the items and the edges, and no policy id. The count `scheduler.worth.steps` tells the steps of the iteration. `scheduler.worth.converged` is 1 when the iteration came to its end, and `scheduler.worth.capped` counts the items at the limit. No signal of a good call holds the ref of an item.
 
 The package registers no provider. A host starts OpenTelemetry, for example with `@mark1russell7/otel-ts/node`. With no provider, the signals do nothing.
 

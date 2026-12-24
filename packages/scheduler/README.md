@@ -4,7 +4,7 @@ One scheduler engine as data. It decides which jobs start next on shared resourc
 
 The engine is one pure function. It reads no clock, it does no I/O, and it draws only from a seed of the state. Thus the same inputs give the same picks, and a recorded history replays pick for pick.
 
-The package is not on npm at this time. In this repository, use it with `workspace:*`.
+The package is on npm. In this repository, use it with `workspace:*`.
 
 ## What the package gives
 
@@ -20,6 +20,7 @@ The package is not on npm at this time. In this repository, use it with `workspa
 - **The forward run.** `forwardRun(input)` runs a policy forward on a clock to a horizon, on worker lanes, with the sizes as laws.
 - **The grants of a lease tree.** The entry `/lease-tree` gives the room of a tree of leases, the draw of an inner lease and the end of a cycle of waits.
 - **The simulator.** The entry `/simulate` runs a seeded Monte Carlo of a policy. It gives the value curve with bands and the worth of each job.
+- **The worth of an item.** The entry `/worth` gives the worth of each item over a graph of impacts. It is the value of the item and the value that it brings forward in other items.
 - **The context plan.** The entry `/context` gives the cost of continue, resume, clear, fork and fresh for one job. It also gives the affinity term of a pick and the rule of a parent session.
 - **The replay table.** `policyTable(input, policies)` gives the waits and the use of each resource for each policy on one input.
 - **The records of the picks.** `recordTick` gives the rule of each pick and the jobs that it passed. `planPicks` gives the plan of the next hour as pick records.
@@ -814,6 +815,42 @@ In the run without the job, the job still takes its work time first. But it give
 `compareSimulations(input, policies)` runs each policy on the same seeds. Each row has the paired difference of its volume from the first policy. `withPriorities(input, scores)` gives the rank of a score as priorities for the policy `strict-priority`. `costOfDelayScores(input)` gives the value for each day over the median work time, and `worthScores(input, result)` gives the worth over the median work time.
 
 `replaySimulation(record, input)` does the input of a stored record again. It gives `same: true` when the input has the hash of the record and the new record is the same. This holds also after a pass through JSON text. Otherwise `problems` names the fields that differ. An input with another hash does no run.
+## The worth of an item
+
+An item can make other items faster. The entry `@mark1russell7/scheduler/worth` gives the worth of each item over such a graph of impacts. It is a pure calculation with no runs and no clock:
+
+```ts
+import { worthOf, worthPaths, type WorthItem } from "@mark1russell7/scheduler/worth";
+
+const items: WorthItem[] = [
+  { ref: "tool", value: 0, hours: 4, speeds: [{ to: "app", factor: 2 }] },
+  { ref: "app", value: 24, hours: 10, speeds: [{ to: "docs", factor: 1.25 }] },
+  { ref: "docs", value: 48, hours: 20, groups: [{ id: "writing", share: 1 }] },
+];
+
+const result = worthOf(items);
+result.items.map((item) => item.direct); // [0, 720, 1440]
+result.items[1]?.gain; // 8: "app" saves 4 hours of "docs", and "docs" gives 48 points in 24 hours
+worthPaths(items, "tool").map((path) => path.refs.join(" > ")); // ["tool > app", "tool > app > docs"]
+```
+
+| Term | Formula |
+| --- | --- |
+| The direct value | `value x horizonDays + valueOnce`. The default horizon is 30 days. |
+| The saved part of an edge | `1 - 1 / factor`. A factor of 1 or less saves nothing. |
+| The span of a target | `hours / 24 / horizonDays`, 1 at most |
+| The value that an edge brings forward | The sum over its targets of `saved part x share x span x (direct + damping x gain)` |
+| The gain of an item | The sum of its edges, up to the direct value of all items |
+| The worth of an item | `direct + gain`. `perHour` is the worth divided by the hours. |
+
+- An edge names an item or a group. A group edge counts for each member with its share, and not for the item of the edge.
+- The damping has the default 0.85. The first edge of a path has no damping, and each later edge has it one time.
+- A graph can have cycles. The iteration starts at a gain of 0 and only goes up to its limit. `converged` tells that it came to its end, and `capped` counts the items at the limit.
+- `worthPaths(items, ref)` gives the paths of one item with the most value. `worthEdgesIn(items, ref, result)` gives the edges that make one item faster.
+- `worthProblems(items)` gives the problems of a graph, for example a repeated ref. `worthOf` refuses no graph: it reads a bad number as 0.
+
+The simulator gives another worth: the volume that a run loses without the job. That worth reads the policy, the workers and the dependencies. The worth of this entry reads only the values, the hours and the edges.
+
 ## The topology policy space
 
 The entry `@mark1russell7/scheduler/topology` holds the ways to put work items into model sessions, and a cost model for each way.
@@ -1003,6 +1040,8 @@ plan.costs.map((cost) => [cost.policy, cost.ratio]); // continue 1, clear 0.62, 
 - The context plan takes the policy with the lowest cost on a seeded set of inputs. The sign of the gain of a continue and of a parent agrees with its threshold.
 - The affinity order is a permutation that keeps each candidate after the first run of the first band in its place.
 - The pace of a meter does not give a larger count for a higher meter. A simulated week with one plan each day stays below 100 points on 200 seeded weeks.
+- The worth of an item with no edge is its own value over the horizon. An added edge does not lower a worth, and the order of the items does not change it.
+- In a graph of impacts with no cycle and no group, the gain of an item is the sum of its paths. The edges that come in to all items have the value that the items give.
 
 ## Limits
 
