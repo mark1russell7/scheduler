@@ -211,13 +211,12 @@ function finishOf(outcome: RunOutcome, ids: readonly string[]): { readonly day: 
 
 /** This function gives the jobs of the longest chain to a job: each time the dependency that shipped last. */
 function chainTo(outcome: RunOutcome, plan: RunPlan, last: string): string[] {
-  const byId = new Map(plan.jobs.map((job) => [job.id, job]));
   const chain: string[] = [];
   for (let id: string | undefined = last; id !== undefined; ) {
     chain.push(id);
     let next: string | undefined;
     let end = Number.NEGATIVE_INFINITY;
-    for (const dep of byId.get(id)?.deps ?? []) {
+    for (const dep of plan.byId.get(id)?.deps ?? []) {
       const ship = outcome.ships.get(dep) ?? Number.NEGATIVE_INFINITY;
       if (ship > end || (ship === end && next !== undefined && dep < next)) {
         end = ship;

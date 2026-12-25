@@ -178,42 +178,40 @@ function overdueTiers(rule: OverdueRule | readonly OverdueRule[] | undefined): r
   return "afterMs" in rule ? [rule] : rule;
 }
 
-/** One entry and its place in the input. */
-interface Placed<E> {
-  readonly entry: E;
-  readonly index: number;
-}
-
-/** One entry of a queue, with the fact that it is overdue. */
+/** One entry of a queue, with the facts that its order reads. */
 interface Queued<E> {
   readonly entry: E;
   /** The place of the entry in the input. With a rank, a smaller place is a better rank. */
   readonly index: number;
+  /** With `true`, the entry is overdue. */
   readonly late: boolean;
+  /** The value 1 for an entry with a warm affinity key, else 0. */
+  readonly warm: number;
+}
+
+/** The entries of one queue that wait, and the time of the oldest one. */
+interface Line<E> {
+  readonly items: Queued<E>[];
+  oldest: number;
 }
 
 /**
- * This function gives the order of the entries of one queue.
+ * This function compares two entries of one queue. A result below 0 puts `a` first.
  *
  * - The priority comes first. Thus an overdue entry does not go before an entry of a better priority.
  * - In one priority, an overdue entry goes first, and the oldest overdue entry goes before the others.
  * - Then the order is a warm affinity key, the larger overlap, the oldest entry and the order of the input.
  */
-function inQueueOrder<E extends ShareEntry>(entries: readonly Placed<E>[], warm: ReadonlySet<string>, late: (entry: E) => boolean): Queued<E>[] {
-  const isWarm = (entry: E): number => Number(entry.affinity !== null && warm.has(entry.affinity));
-  return entries
-    .map(({ entry, index }) => ({ entry, index, late: late(entry), warm: isWarm(entry) }))
-    .sort(
-      (a, b) =>
-        a.entry.priority - b.entry.priority ||
-        Number(b.late) - Number(a.late) ||
-        (a.late ? a.entry.since - b.entry.since : 0) ||
-        b.warm - a.warm ||
-        (b.entry.overlap ?? 0) - (a.entry.overlap ?? 0) ||
-        a.entry.since - b.entry.since ||
-        a.index - b.index,
-    )
-    .map((item) => ({ entry: item.entry, index: item.index, late: item.late }));
+function inQueueOrder<E extends ShareEntry>(a: Queued<E>, b: Queued<E>): number {
+  return (
+    a.entry.priority - b.entry.priority ||
+    Number(b.late) - Number(a.late) ||
+    (a.late ? a.entry.since - b.entry.since : 0) ||
+    b.warm - a.warm ||
+    (b.entry.overlap ?? 0) - (a.entry.overlap ?? 0) ||
+    a.entry.since - b.entry.since ||
+    a.index - b.index
+  );
 }
 
 /**
@@ -222,16 +220,18 @@ function inQueueOrder<E extends ShareEntry>(entries: readonly Placed<E>[], warm:
  * - The overdue entries and each entry of a better priority than one of them go first, by the priority, the overdue rule and the rank.
  * - The other entries go by the rank only.
  */
-function inRankOrder<E extends ShareEntry>(entries: readonly Placed<E>[], late: (entry: E) => boolean): Queued<E>[] {
-  const queued = entries.map(({ entry, index }): Queued<E> => ({ entry, index, late: late(entry) }));
-  const worst = queued.reduce((max, item) => (item.late ? Math.max(max, item.entry.priority) : max), Number.NEGATIVE_INFINITY);
+function inRankOrder<E extends ShareEntry>(items: readonly Queued<E>[]): (a: Queued<E>, b: Queued<E>) => number {
+  const worst = items.reduce((max, item) => (item.late ? Math.max(max, item.entry.priority) : max), Number.NEGATIVE_INFINITY);
   const held = (item: Queued<E>): boolean => item.late || item.entry.priority < worst;
-  return queued.sort(
-    (a, b) =>
-      Number(held(b)) - Number(held(a)) ||
-      (held(a) ? a.entry.priority - b.entry.priority || Number(b.late) - Number(a.late) : 0) ||
-      a.index - b.index,
-  );
+  return (a, b) =>
+    Number(held(b)) - Number(held(a)) ||
+    (held(a) ? a.entry.priority - b.entry.priority || Number(b.late) - Number(a.late) : 0) ||
+    a.index - b.index;
+}
+
+/** This function gives the time of the oldest entry of a list. */
+function oldestOf<E extends ShareEntry>(items: readonly Queued<E>[]): number {
+  return items.reduce((min, { entry }) => Math.min(min, entry.since), Number.POSITIVE_INFINITY);
 }
 
 /**
@@ -252,28 +252,38 @@ function inRankOrder<E extends ShareEntry>(entries: readonly Placed<E>[], late: 
  * @returns The picks. Each pick has the same entry object as the input.
  */
 export function shareOrder<E extends ShareEntry>(input: ShareInput<E>, limit: number = Number.POSITIVE_INFINITY): SharePick<E>[] {
-  const known = new Set(input.queues.map((queue) => queue.id));
   const warm = new Set(input.warm);
   const tiers = overdueTiers(input.overdue);
   const holds = (tier: OverdueRule, entry: E): boolean => entry.priority <= tier.maxPriority && input.now - entry.since >= tier.afterMs;
-  const late = (entry: E): boolean => tiers.some((tier) => holds(tier, entry));
+  const late = (entry: E): boolean => {
+    for (const tier of tiers) if (holds(tier, entry)) return true;
+    return false;
+  };
   const tierOf = (entry: E): PickTier => (tiers.some((tier) => tier.afterMs === 0 && holds(tier, entry)) ? "urgent" : "overdue");
   const ranked = input.ranked === true;
   // The value that orders two overdue first entries of one priority. The smallest value goes first.
   const placeOf = (item: Queued<E>): number => (ranked ? item.index : item.entry.since);
-  const grouped = new Map<string, Placed<E>[]>();
-  for (const queue of input.queues) grouped.set(queue.id, []);
+  const isWarm = (entry: E): number => Number(entry.affinity !== null && warm.has(entry.affinity));
+  const lists = new Map<string, Line<E>>();
+  for (const queue of input.queues) lists.set(queue.id, { items: [], oldest: Number.POSITIVE_INFINITY });
+  // One pick needs only the first entry of each queue. One look at each entry finds it, so a long queue needs no sort.
+  const onlyFirstEntry = limit <= 1 && !ranked;
   input.entries.forEach((entry, index) => {
-    if (known.has(entry.queue)) grouped.get(entry.queue)?.push({ entry, index });
+    const line = lists.get(entry.queue);
+    if (line === undefined) return;
+    line.oldest = Math.min(line.oldest, entry.since);
+    const item = { entry, index, late: late(entry), warm: isWarm(entry) };
+    const head = line.items[0];
+    if (!onlyFirstEntry || head === undefined) line.items.push(item);
+    else if (inQueueOrder(item, head) < 0) line.items[0] = item;
   });
-  const lists = new Map<string, Queued<E>[]>();
-  for (const [id, list] of grouped) lists.set(id, ranked ? inRankOrder(list, late) : inQueueOrder(list, warm, late));
+  if (!onlyFirstEntry) for (const { items } of lists.values()) items.sort(ranked ? inRankOrder(items) : inQueueOrder);
   // A record with no prototype: a queue can have each id, also a name of Object.prototype.
   const loads = Object.create(null) as Record<string, number>;
   for (const queue of input.queues) loads[queue.id] = Math.max(0, own(input.running, queue.id) ?? 0) + Math.max(0, own(input.served, queue.id) ?? 0);
   let workers = Object.values(loads).reduce((sum, n) => sum + n, 0);
   const picks: SharePick<E>[] = [];
-  const waits = (id: string): boolean => (lists.get(id)?.length ?? 0) > 0;
+  const waits = (id: string): boolean => (lists.get(id)?.items.length ?? 0) > 0;
   const firstQueues = new Set(input.queues.filter((queue) => queue.first === true).map((queue) => queue.id));
   while (picks.length < limit) {
     // While a first queue has an entry, only the first queues compete.
@@ -284,25 +294,26 @@ export function shareOrder<E extends ShareEntry>(input: ShareInput<E>, limit: nu
     // An overdue first entry of a queue gets the next pick. Of these entries, the best priority goes first, then the oldest, or the best rank.
     let first: Queued<E> | null = null;
     for (const queue of input.queues) {
-      const head = hasWork(queue.id) ? lists.get(queue.id)?.[0] : undefined;
+      const head = hasWork(queue.id) ? lists.get(queue.id)?.items[0] : undefined;
       if (head === undefined || !head.late) continue;
       const { priority } = head.entry;
       if (first === null || priority < first.entry.priority || (priority === first.entry.priority && placeOf(head) < placeOf(first))) first = head;
     }
     for (const queue of input.queues) {
-      const list = lists.get(queue.id) ?? [];
-      const head = hasWork(queue.id) ? list[0] : undefined;
-      if (head === undefined) continue;
+      const line = lists.get(queue.id);
+      const head = hasWork(queue.id) ? line?.items[0] : undefined;
+      if (line === undefined || head === undefined) continue;
       // With an overdue first entry, only the queues whose overdue first entry has the same priority and age (or rank) compete.
       if (first !== null && !(head.late && head.entry.priority === first.entry.priority && placeOf(head) === placeOf(first))) continue;
-      const oldest = list.reduce((min, { entry }) => Math.min(min, entry.since), Number.POSITIVE_INFINITY);
-      const aging = input.agingMs > 0 ? Math.min(1, Math.max(0, input.now - oldest) / input.agingMs) : 0;
+      const aging = input.agingMs > 0 ? Math.min(1, Math.max(0, input.now - line.oldest) / input.agingMs) : 0;
       const score = (target.get(queue.id) ?? 0) - (loads[queue.id] ?? 0) + aging;
       if (best === null || score > best.score + TIE || (Math.abs(score - best.score) <= TIE && aging > best.aging)) best = { id: queue.id, score, aging };
     }
     if (best === null) break;
-    const entry = lists.get(best.id)?.shift()?.entry;
-    if (entry === undefined) break;
+    const line = lists.get(best.id);
+    const entry = line?.items.shift()?.entry;
+    if (line === undefined || entry === undefined) break;
+    if (entry.since === line.oldest) line.oldest = oldestOf(line.items);
     picks.push({ entry, target: target.get(best.id) ?? 0, load: loads[best.id] ?? 0, aging: best.aging, tier: first === null ? "share" : tierOf(entry) });
     loads[best.id] = (loads[best.id] ?? 0) + 1;
     workers += 1;

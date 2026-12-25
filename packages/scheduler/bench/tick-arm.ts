@@ -26,7 +26,8 @@ const sampling = { samples: 7, warmMs: 200, targetMs: 20, slow: Number(values.sl
 
 if (rung === REPLAY_RUNG) {
   const flat = (await import(pathToFileURL(join(source, "multiqueue/index.ts")).href)) as typeof import("../src/multiqueue/index.ts");
-  const work = replayWork(name, { replay: engine.replay, multiqueueReplay: flat.multiqueueReplay });
+  const { simulate } = (await import(pathToFileURL(join(source, "simulate/index.ts")).href)) as typeof import("../src/simulate/index.ts");
+  const work = replayWork(name, { replay: engine.replay, multiqueueReplay: flat.multiqueueReplay, simulate });
   let picks: string[] = [];
   const time = timeArm(() => (picks = work()), sampling);
   process.stdout.write(`${JSON.stringify({ ms: time.ms, hash: fnv1a32(picks.join(" ")).toString(16) })}\n`);

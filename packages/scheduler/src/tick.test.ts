@@ -5,8 +5,8 @@ import { deepFreeze, initialArb, intentsArb, scenarioOf } from "../test/support.
 import { MULTIQUEUE_POLICY } from "./multiqueue/policy.ts";
 import { emptyState, queuePaths, stateProblems, type Job, type QueueTree, type Resource, type SchedulerState } from "./model.ts";
 import { POLICIES } from "./policies.ts";
-import { policyRegistry, type PolicyDefinition, type PolicySpec, type PolicyView } from "./policy.ts";
-import { readyJobs, tick } from "./tick.ts";
+import { policyRegistry, resolvePolicy, type PolicyDefinition, type PolicySpec, type PolicyView } from "./policy.ts";
+import { openJobs, readyJobs, startGate, tick, tickWith } from "./tick.ts";
 
 // A fixed time, so that no test reads the clock.
 const T = Date.parse("2099-01-05T12:00:00Z");
@@ -413,5 +413,34 @@ describe("the laws of the tick", () => {
       }),
       { numRuns: 150 },
     );
+  });
+});
+
+describe("the cost of a long queue", () => {
+  it("reads the needs of the queue one time, not one time for each pick", () => {
+    let reads = 0;
+    const needs = new Proxy({ slot: 1 }, { ownKeys: (target) => ((reads += 1), Reflect.ownKeys(target)) });
+    const waiting = Array.from({ length: 500 }, (_, k) => job(`j${k}`, { needs, queue: k % 2 === 0 ? "a" : "b" }));
+    const { picks } = tick(state(FLAT, SLOTS(4), { waiting }), SHARES, T);
+    expect(picks).toHaveLength(4);
+    // Each pick makes two rooms of at most 4 running jobs, and one read for the queue.
+    expect(reads).toBeLessThan(60);
+  });
+
+  it("gives the same tick for the list of the open jobs of a caller", () => {
+    const ended = [{ id: "done", queue: "a", start: T - HOUR, end: T - MINUTE, done: true }];
+    const before = state(FLAT, SLOTS(2), { ended, waiting: [job("a0", { deps: ["done"] }), job("a1", { deps: ["a0"] }), job("b0", { queue: "b" }), job("b1", { queue: "b" })] });
+    const policy = resolvePolicy(SHARES, POLICIES);
+    expect(tickWith(before, policy, T, undefined, { open: openJobs(before, T) })).toEqual(tickWith(before, policy, T));
+    expect(tickWith(before, policy, T, undefined, { open: [] }).picks).toEqual([]);
+  });
+
+  it("gives the facts of each job with its own root, and one map for each gate", () => {
+    const before = state(FLAT, SLOTS(1), { waiting: [job("a0"), job("a1"), job("big", { needs: { slot: 2 } })] });
+    for (const open of [before.waiting, before.waiting.slice(0, 2), before.waiting.slice(2)]) {
+      const gate = startGate(before, open, [], T);
+      expect([...gate.facts].map(([id, facts]) => [id, facts.root])).toEqual(open.map((item) => [item.id, item.id]));
+      expect(gate.facts).toBe(gate.facts);
+    }
   });
 });

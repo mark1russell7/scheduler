@@ -59,7 +59,8 @@ export function applyEvent(state: SchedulerState, event: FactEvent): SchedulerSt
       const run = state.running[index];
       if (run === undefined) throw new RangeError(`The job ${String(event.job)} does not run.`);
       if (event.at < run.start) throw new RangeError(`The job ${event.job} ends before its start.`);
-      const inside = [...state.running.map((each) => each.job), ...(event.type === "end" ? state.waiting : [])].filter((job) => job.parent === event.job);
+      const inside = state.running.flatMap((each) => (each.job.parent === event.job ? [each.job] : []));
+      if (event.type === "end") for (const job of state.waiting) if (job.parent === event.job) inside.push(job);
       if (inside.length > 0) throw new RangeError(`The job ${event.job} has the nested jobs ${inside.map((job) => job.id).join(", ")}. They end first.`);
       const running = state.running.filter((_, at) => at !== index);
       const ended = [...state.ended, { id: run.job.id, queue: run.job.queue, start: run.start, end: event.at, done: event.type === "end" }];

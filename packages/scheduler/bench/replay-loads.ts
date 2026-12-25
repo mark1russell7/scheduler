@@ -5,17 +5,19 @@
  * - `lease-log`: the recorded logs of a lease broker, one after the other, with the policy `lease-queue`.
  * - `events-<policy>`: a seeded list of events for `replay` with a policy. New jobs come, the capacity grows and a tick runs.
  * - `history-short` and `history-long`: a seeded pick history for `multiqueueReplay`, with one start for each pick.
+ * - `simulate-<policy>`: two runs of the simulator on a seeded plan of 400 jobs, with dependencies and a review.
  *
  * The gate needs 5 or more cases in a group. With fewer cases, the A/A arm gives no noise band, and the gate gives no read.
  */
 import { random } from "@mark1russell7/rigor-generators";
 import type { SchedulerEvent, SchedulerState } from "../src/index.ts";
 import type { MultiqueueReplayInput } from "../src/multiqueue/index.ts";
+import type { SimulationInput, SimulationJob } from "../src/simulate/index.ts";
 import { LEASE_LOGS, logEvents, logState } from "../test/lease-log.ts";
 import { LOAD_NOW, LOAD_SEED } from "./tick-loads.ts";
 
 /** The names of the replays of the speed gate. */
-export const REPLAYS = ["lease-log", "events-multiqueue", "events-fifo", "events-strict-priority", "history-short", "history-long"] as const;
+export const REPLAYS = ["lease-log", "events-multiqueue", "events-fifo", "events-strict-priority", "history-short", "history-long", "simulate-multiqueue", "simulate-strict-priority"] as const;
 
 /** The name of a replay of the speed gate. */
 export type ReplayName = (typeof REPLAYS)[number];
@@ -68,10 +70,40 @@ export function historyLoad(starts: number, seed: number = LOAD_SEED): Multiqueu
   };
 }
 
-/** The two replay functions of one build. A speed gate gives the functions of each arm. */
+/** The jobs of the plan of the simulator, and its runs. */
+const PLAN_JOBS = 400;
+const PLAN_RUNS = 2;
+
+/** This function gives the seeded plan of the simulator load. The policy has no effect on the plan. */
+export function simulationLoad(kind: string, seed: number = LOAD_SEED): SimulationInput {
+  const r = random(seed).fork("simulation load");
+  return {
+    jobs: Array.from({ length: PLAN_JOBS }, (_, k): SimulationJob => ({
+      id: `job/${k}`,
+      size: r.pick(["S", "M", "L"]),
+      queue: r.pick(QUEUES).id,
+      priority: r.int(0, 4),
+      value: r.int(1, 9),
+      ...(k > 0 && r.chance(0.2) ? { deps: [`job/${r.int(0, k - 1)}`] } : {}),
+    })),
+    sizes: { S: { median: 0.25, spread: 0.5 }, M: { median: 0.5, spread: 0.5 }, L: { median: 1, spread: 0.5 } },
+    tree: { queues: QUEUES, spill: "a" },
+    workers: 4,
+    review: { delay: { median: 0.1, spread: 0.3 }, fixChance: 0.2, fixDelay: { median: 0.2, spread: 0.3 } },
+    horizonDays: 30,
+    policy: { kind },
+    runs: PLAN_RUNS,
+    seed: LOAD_SEED,
+    worthOf: [],
+    keepRuns: true,
+  };
+}
+
+/** The functions of one build. A speed gate gives the functions of each arm. */
 export interface ReplayEngine {
   readonly replay: typeof import("../src/index.ts").replay;
   readonly multiqueueReplay: typeof import("../src/multiqueue/index.ts").multiqueueReplay;
+  readonly simulate: typeof import("../src/simulate/index.ts").simulate;
 }
 
 /**
@@ -96,6 +128,17 @@ export function replayWork(name: string, engine: ReplayEngine): () => string[] {
     case "history-long": {
       const input = historyLoad(name === "history-short" ? SHORT_STARTS : LONG_STARTS);
       return () => engine.multiqueueReplay(input).picks.map((pick) => pick.ref);
+    }
+    case "simulate-multiqueue":
+    case "simulate-strict-priority": {
+      const input = simulationLoad(name.slice("simulate-".length));
+      // The jobs of each run in the order of their starts.
+      const started = (starts: Readonly<Record<string, number | null>>): string[] =>
+        Object.entries(starts)
+          .filter((item): item is [string, number] => item[1] !== null)
+          .sort((a, b) => a[1] - b[1])
+          .map(([id]) => id);
+      return () => (engine.simulate(input).runs ?? []).flatMap((run) => started(run.starts));
     }
     default:
       throw new RangeError(`The replay ${name} is not a replay of the gate.`);

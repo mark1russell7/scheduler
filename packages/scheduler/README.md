@@ -890,6 +890,9 @@ In the run without the job, the job still takes its work time first. But it give
 `compareSimulations(input, policies)` runs each policy on the same seeds. Each row has the paired difference of its volume from the first policy. `withPriorities(input, scores)` gives the rank of a score as priorities for the policy `strict-priority`. `costOfDelayScores(input)` gives the score `value-per-size` of each job, and `valuePerSizeScores` is its second name. `worthScores(input, result)` gives the score `worth-per-size`.
 
 `replaySimulation(record, input)` does the input of a stored record again. It gives `same: true` when the input has the hash of the record and the new record is the same. This holds also after a pass through JSON text. Otherwise `problems` names the fields that differ. An input with another hash does no run.
+
+The cost of a run does not grow with the dependencies of the backlog. An index holds the jobs that can start, and it changes only at a ship, a new job or a start. The jobs of a simulation have equal needs, so a tick calculates the facts of their start one time. A test counts these reads, and it fails when a tick reads the full backlog again. The speed gate in CI also times two seeded simulations of 400 jobs against the base commit.
+
 ## The worth of an item
 
 An item can make other items faster. The entry `@mark1russell7/scheduler/worth` gives the worth of each item over such a graph of impacts. It is a pure calculation with no runs and no clock:
