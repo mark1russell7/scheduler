@@ -1,5 +1,11 @@
 # @mark1russell7/scheduler
 
+## 0.2.4
+
+### Patch Changes
+
+- e8b9051: The rank of a job uses one comparison for the order of two jobs with an equal rank. The result of each function is the same. PATCH: an internal change with no effect on the public API.
+
 ## 0.2.3
 
 ### Patch Changes
