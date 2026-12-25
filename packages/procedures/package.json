@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/package",
   "name": "@procedures/scheduler",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "private": true,
   "description": "The scheduler engine as procedures: the tick, the replay, the explain query and the forward run as typed calls, with a span, metrics and log records for each call.",
   "keywords": [
