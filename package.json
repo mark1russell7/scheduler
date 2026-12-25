@@ -10,7 +10,8 @@
   "scripts": {
     "package": "template package",
     "template": "template repo",
-    "test": "pnpm -r run test",
+    "test": "pnpm -r run test && pnpm run test:scripts",
+    "test:scripts": "node --test \"scripts/*.test.ts\"",
     "build:actions": "pnpm --filter @mark1russell7/conventions run build:actions",
     "typecheck": "pnpm -r run typecheck && pnpm run typecheck:scripts",
     "typecheck:scripts": "tsc -p tsconfig.scripts.json",
