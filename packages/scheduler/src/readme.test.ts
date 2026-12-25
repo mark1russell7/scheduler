@@ -44,6 +44,7 @@ import {
 import { coreOf, tickOrder } from "../test/support.ts";
 import { multiqueueOrder, multiqueueReplay } from "./multiqueue/index.ts";
 import { simulate, simulateSpeedups, type SimulationInput } from "./simulate/index.ts";
+import { compareLoads, runLoad, type LoadInput } from "./load/index.ts";
 import { worthOf, worthPaths, type WorthItem } from "./worth/index.ts";
 import { drawOf, footOf, type TreeFacts } from "./lease-tree.ts";
 import { contextChoice, simulateTopologies, type ContextTerms } from "./topology/index.ts";
@@ -73,6 +74,39 @@ describe("the examples of the README", () => {
     expect(poolText(poolSummary(pool), "The team")).toContain("The team uses");
     const shipped = [{ at: DAY, value: 2 }, { at: 3 * DAY, value: 5 }];
     expect(planValue({ shipped, start: 0, days: 3 })).toEqual({ value: [0, 2, 2, 7], velocity: [2, 0, 5], acceleration: [-2, 5] });
+  });
+
+  it("gives the run of a seeded load, and the same jobs to each policy", () => {
+    const load: LoadInput = {
+      resources: [{ id: "memory", capacity: 4096 }, { id: "browser", capacity: 1 }],
+      resource: "memory",
+      tree: { queues: [{ id: "team-a", share: 1 }, { id: "team-b", share: 1 }], spill: null },
+      streams: [
+        {
+          id: "day",
+          burstsPerHour: 60,
+          more: 0.5,
+          gapMs: 20_000,
+          kinds: [
+            { id: "test", share: 9, durationMs: { law: { family: "lognormal", mu: 10.5, sigma: 1 } }, use: { law: { family: "lognormal", mu: 6, sigma: 0.7 } }, useOfLease: { law: 0.5 } },
+            { id: "page", share: 1, durationMs: { law: 90_000 }, use: { law: 1500 }, useOfLease: { law: 0.75 }, needs: { browser: { law: 1 } } },
+          ],
+        },
+      ],
+      lease: { step: 64, min: 256 },
+      policy: { kind: "lease-queue" },
+      horizonMs: 3_600_000,
+      seed: 1,
+    };
+    const { score, samples } = runLoad(load);
+    expect(samples).toHaveLength(60);
+    expect(score.jobs).toBeGreaterThan(60);
+    expect(score.unusedLease).toBeGreaterThan(0.4);
+    const rows = compareLoads(load, [
+      { label: "in order", policy: { kind: "fifo" }, reservation: { afterMs: 0 } },
+      { label: "shortest first", policy: { kind: "shortest-job" } },
+    ]);
+    expect(rows.map((row) => row.score.jobs === score.jobs)).toEqual([true, true]);
   });
 
   it("gives the worth of each item of a graph of impacts", () => {

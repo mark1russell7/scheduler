@@ -7,7 +7,7 @@
  * `scheduler.levelCheck` and `scheduler.levelReorg` are in `levels.ts`, and `scheduler.scenarioRun` is in `scenario-run.ts`.
  * `scheduler.multiqueue` is in `multiqueue.ts`, and `scheduler.multiqueueReplay` is in `multiqueue-replay.ts`.
  * The procedures of the simulator are in `simulate.ts`, and `scheduler.worth` is in `worth.ts`.
- * `scheduler.prune` is in `prune.ts`.
+ * `scheduler.prune` is in `prune.ts`. `scheduler.load` and `scheduler.loadCompare` are in `load.ts`.
  * The list `schedulerProcedures` holds each of them.
  *
  * Each procedure uses the plain function of `@mark1russell7/scheduler` with the policies of that package. The engine stays pure:
@@ -81,6 +81,7 @@ import { schedulerMultiqueueReplay } from "./multiqueue-replay.ts";
 import { schedulerMultiqueue } from "./multiqueue.ts";
 import { schedulerWorth } from "./worth.ts";
 import { schedulerLevelCheck, schedulerLevelReorg } from "./levels.ts";
+import { schedulerLoad, schedulerLoadCompare } from "./load.ts";
 import { schedulerPace } from "./pace.ts";
 import { schedulerPlanValue } from "./plan-value.ts";
 import { schedulerPool, schedulerPoolAccounts } from "./pool.ts";
@@ -419,4 +420,6 @@ export const schedulerProcedures: readonly AnyProcedure[] = [
   schedulerWorth,
   ...simulateProcedures,
   schedulerPrune,
+  schedulerLoad,
+  schedulerLoadCompare,
 ];

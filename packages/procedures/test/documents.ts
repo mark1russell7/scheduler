@@ -5,6 +5,7 @@
  */
 import type { Explanation, Job, PassReason, PickLevel, PolicySpec, QueueTree, SchedulerEvent, SchedulerState } from "@mark1russell7/scheduler";
 import type { ContextTerms, TopologyPoint } from "@mark1russell7/scheduler/topology";
+import type { LoadInput, LoadScore } from "@mark1russell7/scheduler/load";
 import type { Simulation, SimulationInput } from "@mark1russell7/scheduler/simulate";
 import type * as z from "zod";
 import {
@@ -16,6 +17,10 @@ import {
   levelReorgInputSchema,
   levelReorgOutputSchema,
   levelTreeSchema,
+  loadCompareInputSchema,
+  loadCompareOutputSchema,
+  loadInputSchema,
+  loadOutputSchema,
   multiqueueInputSchema,
   multiqueueOutputSchema,
   paceInputSchema,
@@ -91,6 +96,25 @@ const sizes: Job["size"][] = [
   { family: "mixture", parts: [{ weight: 1, part: { family: "recorded", values: [3] } }] },
   { family: "recorded", values: [1, 2] },
 ];
+
+/** A load with each optional field, less its policy. */
+const anyLoad: Omit<LoadInput, "policy"> = {
+  resources: [{ id: "memory", capacity: 8 }],
+  resource: "memory",
+  capacitySteps: [{ at: 1, capacity: 9 }],
+  tree: { queues: [{ id: "q", share: 1 }], spill: null },
+  streams: [{ id: "s", burstsPerHour: 2, more: 0.5, maxJobs: 3, gapMs: 10, kinds: [{ id: "k", share: 1, durationMs: { law: 5, min: 1, max: 9 }, use: { law: 2 }, useOfLease: { law: 0.5 }, needs: { cores: { law: 1 } } }] }],
+  lease: { step: 2, min: 1 },
+  timeError: 0.5,
+  priorities: [{ priority: 1, chance: 0.1 }],
+  priority: 5,
+  reservation: { afterMs: 3 },
+  horizonMs: 100,
+  sampleMs: 10,
+  largeFrom: 4,
+  seed: 1,
+};
+const loadScore: LoadScore = { jobs: 1, finished: 1, waiting: 0, refused: 0, waitMeanMs: 1, waitP95Ms: 1, waitMaxMs: 1, large: 1, largeWaitMeanMs: 1, useOfCapacity: 0.5, unusedLease: 0.5, overMs: 0 };
 
 const poolAccounts = [{ account: "a", reading: { at: 1, percent: 2, resetsAt: 9 }, lastUsed: 1 }];
 
@@ -418,6 +442,14 @@ export const SCHEMA_DOCUMENTS: readonly SchemaDocuments[] = [
     capped: 0,
     detail: { ref: "i1", paths: [{ refs: ["i1", "g"], worth: 1 }], edgesIn: [{ from: "i2", to: "i1", factor: 2, worth: 1 }] },
   }),
+  full("the input of load", loadInputSchema, { ...anyLoad, policy }),
+  full("the output of load", loadOutputSchema, {
+    jobs: [{ job: oneJob, kind: "k", durationMs: 5, use: 2, start: 1, end: 6, refused: false }],
+    samples: [{ at: 0, waiting: 1, running: 1, used: 2, held: 4, capacity: 8 }],
+    score: loadScore,
+  }),
+  full("the input of loadCompare", loadCompareInputSchema, { ...anyLoad, policies: [{ label: "one", policy, reservation: { afterMs: 1 } }] }),
+  full("the output of loadCompare", loadCompareOutputSchema, { rows: [{ label: "one", score: loadScore }] }),
   full("the input of simulate", simulateInputSchema, { ...simulationRun, policy }, { ...simulationRun, workers: 2, policy }),
   full("the output of simulate", simulateOutputSchema, simulation),
   full("the input of simulateCompare", simulateCompareInputSchema, { ...simulationRun, policies: [{ label: "one", policy }] }),

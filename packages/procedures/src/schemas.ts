@@ -30,6 +30,7 @@ import type {
   Queue,
   QueueTree,
   ReservationRule,
+  Resource,
   SchedulerEvent,
   SchedulerState,
   ScenarioPolicy,
@@ -126,10 +127,13 @@ const queue: z.ZodType<Queue> = z.looseObject({
   first: z.boolean().optional().describe("With true, the queue goes before the other queues of its level"),
 });
 
+/** The schema of the size of a job: one number or a law. */
+export const jobSizeSchema: z.ZodType<Job["size"]> = z.union([z.number(), law]);
+
 const job: z.ZodType<Job> = z.looseObject({
   id: z.string(),
   queue: z.string().describe("The id of a queue that holds jobs"),
-  size: z.union([z.number(), law]).describe("The size of the work: one number or a law of sizes"),
+  size: jobSizeSchema.describe("The size of the work: one number or a law of sizes"),
   needs: amounts.describe("The amount of each resource that the job holds"),
   deps: z.array(z.string()).describe("The ids of the jobs that must end first"),
   priority: z.number().describe("The priority. The value 0 comes first"),
@@ -142,14 +146,21 @@ const job: z.ZodType<Job> = z.looseObject({
   group: z.string().optional(),
 });
 
-const reservation: z.ZodType<ReservationRule> = z.looseObject({ afterMs: z.number() });
+/** The schema of a job. */
+export const jobSchema: z.ZodType<Job> = job;
+
+/** The schema of the rule of the reservation for a large job. */
+export const reservationSchema: z.ZodType<ReservationRule> = z.looseObject({ afterMs: z.number() });
+
+/** The schema of a resource. */
+export const resourceSchema: z.ZodType<Resource> = z.looseObject({ id: z.string(), capacity: z.number() });
 
 /** The schema of the tree of the queues. */
 export const treeSchema: z.ZodType<QueueTree> = z.looseObject({ queues: z.array(queue), spill: z.string().nullable(), last: z.string().nullable().optional() });
 
 /** The schema of a state. It checks the shape only: `stateProblems` of the engine gives the problems of the content. */
 export const stateSchema: z.ZodType<SchedulerState> = z.looseObject({
-  resources: z.array(z.looseObject({ id: z.string(), capacity: z.number() })),
+  resources: z.array(resourceSchema),
   tree: treeSchema,
   waiting: z.array(job),
   running: z.array(z.looseObject({ job, start: z.number() })),
@@ -157,7 +168,7 @@ export const stateSchema: z.ZodType<SchedulerState> = z.looseObject({
   warm: z.array(z.string()),
   seed: z.number(),
   ticks: z.number(),
-  reservation: reservation.optional(),
+  reservation: reservationSchema.optional(),
 });
 
 /** The schema of a policy: its kind and the values of its params. */

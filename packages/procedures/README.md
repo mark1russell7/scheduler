@@ -43,6 +43,8 @@ The package is not on npm at this time: `"private": true` in its `package.json` 
 | `scheduler.simulateSpeedups` | The input of `scheduler.simulate`, and `variants`: each with a `label` and its own `speedups` | `base`: the value of `simulate`. `rows`: the value volume of each variant and its paired difference from the base. Each variant shares the first part of each run: the value of `simulateSpeedups`. |
 | `scheduler.simulateReplay` | `record`: the record of a simulation, `input`: its input | `same`, the new record and the fields that differ: the value of `replaySimulation`. |
 | `scheduler.sizeFit` | `records`: the class and the days of each measured job | `laws` and `skipped`: the value of `fitSizeLaws`. The laws are a good value of `sizes` in `scheduler.simulate`. |
+| `scheduler.load` | The input of `runLoad`: `resources`, `resource`, `tree`, `streams`, `policy`, `horizonMs`, `seed` and the optional parts | The record of each job, the samples and the score of one policy on a seeded stream of jobs: the value of `runLoad` of the entry `/load`. |
+| `scheduler.loadCompare` | The input of `scheduler.load`, with `policies` (each with a `label`, a `policy` and an optional `reservation`) in place of `policy` | `rows`: the score of each policy on the same jobs, the value of `compareLoads`. |
 
 Each time of the engine is in milliseconds, and each time of the simulator is in days. Each one comes from the input, because the engine has no clock.
 
@@ -107,6 +109,8 @@ Those of `scheduler.multiqueueReplay` have the same policy id. They have the cou
 The span and the log record of `scheduler.worth` have the counts of the items and the edges, and no policy id. The count `scheduler.worth.steps` tells the steps of the iteration. `scheduler.worth.converged` is 1 when the iteration came to its end, and `scheduler.worth.capped` counts the items at the limit. No signal of a good call holds the ref of an item.
 
 The span and the log record of the simulator procedures have the counts of the jobs, the runs and the streams of new jobs. `scheduler.jobs.valued` is the count of the jobs with a worth. `scheduler.replay.same` is 1 when the replay gives the same record. Those of `scheduler.simulateCompare` have the list of the policy ids. Those of `scheduler.simulateSpeedups` have the count of the variants. `scheduler.runs.equal` is the count of the runs in which a variant has the answer of the base. Those of `scheduler.sizeFit` have the counts of the sizes and the classes, and no policy id. No signal of a good call holds the id of a job, a group or a size class.
+
+The span and the log record of `scheduler.load` have the policy id, the hours and the counts of the streams and the jobs. They also have the count of the jobs that wait at the end and of the refused jobs. Those of `scheduler.loadCompare` have the list of the policy ids. No signal of a good call holds the id of a queue, a stream or a kind.
 
 The package registers no provider. A host starts OpenTelemetry, for example with `@mark1russell7/otel-ts/node`. With no provider, the signals do nothing.
 

@@ -37,8 +37,9 @@ import { multiqueueOrder, multiqueueReplay, type HistoryJob, type MultiqueueRepl
 import { affinityOrder, contextPlan, parentPlans, type ContextPlanInput } from "@mark1russell7/scheduler/context";
 import { contextChoice, simulateTopologies, type ContextTerms, type TopologyInput } from "@mark1russell7/scheduler/topology";
 import { compareSimulations, fitSizeLaws, replaySimulation, simulate, simulateSpeedups, type SimulationInput } from "@mark1russell7/scheduler/simulate";
+import { compareLoads, runLoad, type LoadInput } from "@mark1russell7/scheduler/load";
 import { worthEdgesIn, worthOf, worthPaths, type WorthItem } from "@mark1russell7/scheduler/worth";
-import type { AffinityInput, CompareInput, ContextChoiceInput, ExplainInput, MultiqueueCallInput, ParentsInput, PoolAccountsInput, PoolInput, ReplayInput, ScenarioPolicyInput, ScenarioRunInput, ScenarioScoresInput, SimulateCompareInput, SimulateSpeedupsInput, SizeFitInput, StateInput, TableInput, TickInput, WorthCallInput } from "../src/index.ts";
+import type { AffinityInput, CompareInput, ContextChoiceInput, ExplainInput, LoadCompareInput, MultiqueueCallInput, ParentsInput, PoolAccountsInput, PoolInput, ReplayInput, ScenarioPolicyInput, ScenarioRunInput, ScenarioScoresInput, SimulateCompareInput, SimulateSpeedupsInput, SizeFitInput, StateInput, TableInput, TickInput, WorthCallInput } from "../src/index.ts";
 
 /** A text of the input. The signals of a good call do not hold it. */
 export const PRIVATE_TEXT = "synthetic-private-text";
@@ -160,7 +161,7 @@ const contextChoiceInput: ContextChoiceInput = { calls: 40, context: { ...contex
  * The policy ids are the value of the attribute `scheduler.policy` of a good call, or `undefined` for a call with no policy.
  */
 export interface Case {
-  readonly name: "tick" | "replay" | "explain" | "forward" | "picks" | "plan" | "compare" | "state" | "place" | "table" | "scenarioPolicy" | "contextPlan" | "affinity" | "parents" | "topology" | "contextChoice" | "pace" | "pool" | "poolAccounts" | "planValue" | "scenarioRun" | "scenarioScores" | "levelCheck" | "levelReorg" | "multiqueue" | "multiqueueReplay" | "worth" | "simulate" | "simulateCompare" | "simulateSpeedups" | "simulateReplay" | "sizeFit" | "prune";
+  readonly name: "tick" | "replay" | "explain" | "forward" | "picks" | "plan" | "compare" | "state" | "place" | "table" | "scenarioPolicy" | "contextPlan" | "affinity" | "parents" | "topology" | "contextChoice" | "pace" | "pool" | "poolAccounts" | "planValue" | "load" | "loadCompare" | "scenarioRun" | "scenarioScores" | "levelCheck" | "levelReorg" | "multiqueue" | "multiqueueReplay" | "worth" | "simulate" | "simulateCompare" | "simulateSpeedups" | "simulateReplay" | "sizeFit" | "prune";
   readonly policyIds?: string | readonly string[];
   readonly input: object;
   readonly expected: () => unknown;
@@ -252,6 +253,19 @@ const worthItems: WorthItem[] = [
   { ref: `${PRIVATE_TEXT}/w3`, value: 9, hours: 40, groups: [{ id: PRIVATE_TEXT, share: 1 }] },
 ];
 const worthInput: WorthCallInput = { items: worthItems, horizonDays: 20, options: { damping: 0.5 }, detail: { ref: `${PRIVATE_TEXT}/w2`, limit: 5 } };
+
+/** A small load with one job in each burst. The private text is the id of a queue, a stream and a kind. */
+const loadInput: LoadInput = {
+  resources: [{ id: "memory", capacity: 8 }],
+  resource: "memory",
+  tree: { queues: [{ id: PRIVATE_TEXT, share: 1 }], spill: null },
+  streams: [{ id: PRIVATE_TEXT, burstsPerHour: 12, kinds: [{ id: PRIVATE_TEXT, share: 1, durationMs: { law: { family: "lognormal", mu: 13, sigma: 0.5 } }, use: { law: 3 }, useOfLease: { law: 0.75 } }, { id: "large", share: 1, durationMs: { law: 1000 }, use: { law: 9 } }] }],
+  policy: { kind: "shortest-job" },
+  horizonMs: 2 * HOUR_MS,
+  seed: 1,
+};
+const { policy: _loadPolicy, ...anyLoad } = loadInput;
+const loadCompareInput: LoadCompareInput = { ...anyLoad, policies: [{ label: PRIVATE_TEXT, policy: { kind: "fifo" } }, { label: "hold", policy: { kind: "lease-queue" }, reservation: { afterMs: 0 } }] };
 
 /** A simulation with each option: a review, a speedup edge, a stream, a tree and a list of worths. The private text is in each id. */
 const simulateInput: SimulationInput = {
@@ -489,6 +503,22 @@ export const CASES: readonly Case[] = [
     },
     refused: { ...worthInput, items: [...worthItems, ...worthItems] },
     counts: { "scheduler.items": 3, "scheduler.edges": 3, "scheduler.worth.steps": 3, "scheduler.worth.converged": 1, "scheduler.worth.capped": 0 },
+  },
+  {
+    name: "load",
+    policyIds: "shortest-job",
+    input: loadInput,
+    expected: () => runLoad(loadInput),
+    refused: { ...loadInput, resource: "disk" },
+    counts: { "scheduler.streams": 1, "scheduler.load.hours": 2, "scheduler.jobs": 17, "scheduler.waiting": 0, "scheduler.load.refused": 10 },
+  },
+  {
+    name: "loadCompare",
+    policyIds: ["fifo", "lease-queue"],
+    input: loadCompareInput,
+    expected: () => ({ rows: compareLoads(anyLoad, loadCompareInput.policies) }),
+    refused: { ...loadCompareInput, horizonMs: 0 },
+    counts: { "scheduler.streams": 1, "scheduler.load.hours": 2, "scheduler.policies": 2, "scheduler.jobs": 17 },
   },
   {
     name: "simulate",
