@@ -28,7 +28,7 @@ concurrency:
 
 jobs:
   pages:
-    uses: mark1russell7/template/.github/workflows/reusable-pages.yml@65585918a1ed98de2cc1bcaa236f3e9fb19a7771 # main
+    uses: mark1russell7/template/.github/workflows/reusable-pages.yml@de98e2dd929b496b1feee16b4b6af58faf970670 # main
     # The build job of the shared workflow gets only the read permissions. Only its deploy job,
     # which runs no code of the repository, writes to Pages.
     permissions:
