@@ -107,7 +107,7 @@
     "@mark1russell7/text": "^0.0.46"
   },
   "devDependencies": {
-    "@mark1russell7/cue": "^3.0.0",
+    "@mark1russell7/cue": "^7.0.0",
     "@mark1russell7/rigor-bench": "^0.3.36",
     "@mark1russell7/rigor-testkit": "^0.2.14",
     "@types/node": "^26.6.5",
