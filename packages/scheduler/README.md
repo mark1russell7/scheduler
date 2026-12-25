@@ -34,6 +34,7 @@ The package is on npm. In this repository, use it with `workspace:*`.
 - **A policy for each level.** The rack, a host, a virtual machine and a job each have a policy as data. A config check refuses a tree that can break the sum of a box.
 - **Hybrid policies.** A term of the combinators `sequence`, `fallback`, `portfolio` and `dispatch` joins policies into one policy. A term is JSON data.
 - **The pool of many accounts.** `poolOf` adds the capacity that is left in the weekly window of each account, and gives the time at which the pool is empty.
+- **A seeded load on a shared machine.** `runLoad` runs a policy on bursts of jobs that share memory, and gives the waits and the unused leases.
 - **The value of a plan.** `planValue` gives the value curve of one plan, with its velocity and its acceleration.
 - **The policies of a scenario.** `SCENARIO_POLICY_SPACE` is a strategy space of the policies that a scenario names. `parseScenarioPolicy` is its config check.
 
@@ -949,6 +950,56 @@ A file of the tests keeps the run of the release 0.2.1, with its general tick. T
 
 - At 445 jobs, the call takes at most one fifth of the time of the release 0.2.1, with the same answers.
 - From 100 to 10000 jobs, the time grows at most 40 times. From 1000 to 10000 jobs, it grows at most 10 times. The step from 100 to 1000 jobs has no limit of its own, because the backlog fills the horizon only at the larger count.
+
+## A load on a shared machine
+
+The simulator above has a fixed backlog and workers. A machine that jobs share has an open stream of jobs, and each job holds a lease of its memory. The entry `@mark1russell7/scheduler/load` makes such a stream from a seed and runs the policies of the engine on it:
+
+```ts
+import { compareLoads, runLoad, type LoadInput } from "@mark1russell7/scheduler/load";
+
+const load: LoadInput = {
+  resources: [{ id: "memory", capacity: 4096 }, { id: "browser", capacity: 1 }],
+  resource: "memory",
+  tree: { queues: [{ id: "team-a", share: 1 }, { id: "team-b", share: 1 }], spill: null },
+  streams: [
+    {
+      id: "day",
+      burstsPerHour: 60,
+      more: 0.5,
+      gapMs: 20_000,
+      kinds: [
+        { id: "test", share: 9, durationMs: { law: { family: "lognormal", mu: 10.5, sigma: 1 } }, use: { law: { family: "lognormal", mu: 6, sigma: 0.7 } }, useOfLease: { law: 0.5 } },
+        { id: "page", share: 1, durationMs: { law: 90_000 }, use: { law: 1500 }, useOfLease: { law: 0.75 }, needs: { browser: { law: 1 } } },
+      ],
+    },
+  ],
+  lease: { step: 64, min: 256 },
+  policy: { kind: "lease-queue" },
+  horizonMs: 3_600_000,
+  seed: 1,
+};
+
+const { score, samples } = runLoad(load);
+samples.length; // 60: one sample for each minute
+score.unusedLease > 0.4; // true: the tests use half of their leases
+const rows = compareLoads(load, [
+  { label: "in order", policy: { kind: "fifo" }, reservation: { afterMs: 0 } },
+  { label: "shortest first", policy: { kind: "shortest-job" } },
+]);
+rows.map((row) => row.score.jobs === score.jobs); // [true, true]: each policy gets the same jobs
+```
+
+- **The jobs.** A stream has a rate of bursts, a size of a burst and kinds with shares. Each kind has a law of its real time, its real use and the part of its lease that it uses.
+- **The facts of a policy.** A policy sees the lease and the expected time. `timeError` sets the error of the expected time. The real time gives the end of a job, and the real use gives the numbers of the use.
+- **The policies.** Each policy of the engine runs, and there is no second copy of a policy. `fifo` starts the oldest job that fits. With a reservation after 0 milliseconds, a job that cannot start holds its room, and a smaller job does not take that room. The score of a job is its lease, so `score-order` starts the largest job that fits.
+- **The sizes.** A size is in milliseconds. Give `unitMs: 1` to a policy with the param `unitMs`, for example `backfill`.
+- **An exclusive slot.** Use a resource of the capacity 1. Two kinds that cannot run together need the same resource.
+- **The seed.** The same input gives the same run. A longer horizon keeps the first jobs, and one more stream does not change the jobs of the others. Thus a page can continue a run with a longer horizon.
+- **The machine.** `capacitySteps` changes the capacity of the measured resource over time. A job above the largest capacity is refused.
+- **The score.** It has the mean, the quantile 0.95 and the maximum of the waits. It also has the use of the capacity, the unused part of the leases and the time above the capacity.
+
+One seed is one sample, so compare the policies on 20 seeds or more. The time of a run grows with the jobs and with the length of the queue. A run of 400 jobs takes less than 0.1 seconds for most policies.
 
 ## The worth of an item
 

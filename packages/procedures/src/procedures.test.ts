@@ -224,6 +224,8 @@ describe("the procedures of the scheduler", () => {
       "scheduler.simulateReplay",
       "scheduler.sizeFit",
       "scheduler.prune",
+      "scheduler.load",
+      "scheduler.loadCompare",
     ]);
     for (const procedure of schedulerProcedures) expect(procedure.metadata).toMatchObject({ effects: { reads: [], writes: [] } });
   });

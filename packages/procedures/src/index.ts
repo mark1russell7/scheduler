@@ -11,6 +11,7 @@
  * One procedure gives the picks of the flat multiqueue at the times of a real pick history.
  * One procedure gives the worth of each item over a graph of impacts.
  * Four procedures give the simulator: one simulation, a compare of policies, the replay of a record and the fit of the size laws.
+ * Two procedures run policies on a seeded stream of jobs that share a machine.
  * One procedure removes the ended records that no later tick reads.
  * One procedure checks the policy of each level of a computer, and one gives the steps that let a share grow.
  * Each call has a span, metrics and a log record. The import registers nothing: a host gives `schedulerModule` to its registry.
@@ -32,6 +33,8 @@ export {
 export type { AffinityInput, ParentsInput } from "./context.ts";
 export { levelCheckOutputSchema, levelReorgInputSchema, levelReorgOutputSchema, levelTreeSchema, schedulerLevelCheck, schedulerLevelReorg } from "./levels.ts";
 export type { LevelCheck, LevelReorgInput } from "./levels.ts";
+export { loadCompareInputSchema, loadCompareOutputSchema, loadInputSchema, loadOutputSchema, schedulerLoad, schedulerLoadCompare } from "./load.ts";
+export type { LoadCompareInput, LoadCompareResult } from "./load.ts";
 export { multiqueueReplayInputSchema, multiqueueReplayOutputSchema, schedulerMultiqueueReplay } from "./multiqueue-replay.ts";
 export { multiqueueInputSchema, multiqueueOutputSchema, schedulerMultiqueue } from "./multiqueue.ts";
 export type { MultiqueueCallInput, MultiqueuePicks } from "./multiqueue.ts";

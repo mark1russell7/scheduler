@@ -477,6 +477,27 @@ worthOf: build/worth/index.d.ts#worthOf
 worthPaths: build/worth/index.d.ts#worthPaths
 worthProblems: build/worth/index.d.ts#worthProblems
 
+## ./load (build/load/index.d.ts): names
+
+LOAD_MAX_JOBS: build/load/index.d.ts#LOAD_MAX_JOBS
+LOAD_MAX_SAMPLES: build/load/index.d.ts#LOAD_MAX_SAMPLES
+LoadCapacityStep: build/load/index.d.ts#LoadCapacityStep
+LoadComparison: build/load/index.d.ts#LoadComparison
+LoadDraw: build/load/index.d.ts#LoadDraw
+LoadInput: build/load/index.d.ts#LoadInput
+LoadJob: build/load/index.d.ts#LoadJob
+LoadKind: build/load/index.d.ts#LoadKind
+LoadPolicy: build/load/index.d.ts#LoadPolicy
+LoadRecord: build/load/index.d.ts#LoadRecord
+LoadRun: build/load/index.d.ts#LoadRun
+LoadSample: build/load/index.d.ts#LoadSample
+LoadScore: build/load/index.d.ts#LoadScore
+LoadStream: build/load/index.d.ts#LoadStream
+compareLoads: build/load/index.d.ts#compareLoads
+loadJobs: build/load/index.d.ts#loadJobs
+loadProblems: build/load/index.d.ts#loadProblems
+runLoad: build/load/index.d.ts#runLoad
+
 ## Declarations
 
 ### build/context/index.d.ts#AffinityCandidate
@@ -1771,6 +1792,143 @@ export declare function liveTempIds(leases: readonly TreeLease[]): Set<string>;
 
 ### build/lease-tree.d.ts#unusedOf
 export declare function unusedOf(id: string, facts: TreeFacts): number;
+
+### build/load/index.d.ts#LOAD_MAX_JOBS
+export declare const LOAD_MAX_JOBS = 1e5;
+
+### build/load/index.d.ts#LOAD_MAX_SAMPLES
+export declare const LOAD_MAX_SAMPLES = 1e5;
+
+### build/load/index.d.ts#LoadCapacityStep
+export interface LoadCapacityStep {
+  readonly at: number;
+  readonly capacity: number;
+}
+
+### build/load/index.d.ts#LoadComparison
+export interface LoadComparison {
+  readonly label: string;
+  readonly score: LoadScore;
+}
+
+### build/load/index.d.ts#LoadDraw
+export interface LoadDraw {
+  readonly law: JobSize;
+  readonly min?: number | undefined;
+  readonly max?: number | undefined;
+}
+
+### build/load/index.d.ts#LoadInput
+export interface LoadInput {
+  readonly resources: readonly Resource[];
+  readonly resource: string;
+  readonly capacitySteps?: readonly LoadCapacityStep[] | undefined;
+  readonly tree: QueueTree;
+  readonly streams: readonly LoadStream[];
+  readonly lease?: {
+    readonly step?: number | undefined;
+    readonly min?: number | undefined;
+  } | undefined;
+  readonly timeError?: number | undefined;
+  readonly priorities?: readonly {
+    readonly priority: number;
+    readonly chance: number;
+  }[] | undefined;
+  readonly priority?: number | undefined;
+  readonly policy: PolicySpec;
+  readonly reservation?: ReservationRule | undefined;
+  readonly horizonMs: number;
+  readonly sampleMs?: number | undefined;
+  readonly largeFrom?: number | undefined;
+  readonly seed: number;
+}
+
+### build/load/index.d.ts#LoadJob
+export interface LoadJob {
+  readonly job: Job;
+  readonly kind: string;
+  readonly durationMs: number;
+  readonly use: number;
+}
+
+### build/load/index.d.ts#LoadKind
+export interface LoadKind {
+  readonly id: string;
+  readonly share: number;
+  readonly durationMs: LoadDraw;
+  readonly use: LoadDraw;
+  readonly useOfLease?: LoadDraw | undefined;
+  readonly needs?: Readonly<Record<string, LoadDraw>> | undefined;
+}
+
+### build/load/index.d.ts#LoadPolicy
+export interface LoadPolicy {
+  readonly label: string;
+  readonly policy: PolicySpec;
+  readonly reservation?: ReservationRule | null | undefined;
+}
+
+### build/load/index.d.ts#LoadRecord
+export interface LoadRecord extends LoadJob {
+  readonly start: number | null;
+  readonly end: number | null;
+  readonly refused: boolean;
+}
+
+### build/load/index.d.ts#LoadRun
+export interface LoadRun {
+  readonly jobs: readonly LoadRecord[];
+  readonly samples: readonly LoadSample[];
+  readonly score: LoadScore;
+}
+
+### build/load/index.d.ts#LoadSample
+export interface LoadSample {
+  readonly at: number;
+  readonly waiting: number;
+  readonly running: number;
+  readonly used: number;
+  readonly held: number;
+  readonly capacity: number;
+}
+
+### build/load/index.d.ts#LoadScore
+export interface LoadScore {
+  readonly jobs: number;
+  readonly finished: number;
+  readonly waiting: number;
+  readonly refused: number;
+  readonly waitMeanMs: number;
+  readonly waitP95Ms: number;
+  readonly waitMaxMs: number;
+  readonly large: number;
+  readonly largeWaitMeanMs: number;
+  readonly useOfCapacity: number;
+  readonly unusedLease: number;
+  readonly overMs: number;
+}
+
+### build/load/index.d.ts#LoadStream
+export interface LoadStream {
+  readonly id: string;
+  readonly burstsPerHour: number;
+  readonly more?: number | undefined;
+  readonly maxJobs?: number | undefined;
+  readonly gapMs?: number | undefined;
+  readonly kinds: readonly LoadKind[];
+}
+
+### build/load/index.d.ts#compareLoads
+export declare function compareLoads(input: Omit<LoadInput, "policy">, policies: readonly LoadPolicy[], registry?: PolicyRegistry): LoadComparison[];
+
+### build/load/index.d.ts#loadJobs
+export declare function loadJobs(input: LoadInput, registry?: PolicyRegistry): LoadJob[];
+
+### build/load/index.d.ts#loadProblems
+export declare function loadProblems(input: LoadInput, registry?: PolicyRegistry): string[];
+
+### build/load/index.d.ts#runLoad
+export declare function runLoad(input: LoadInput, registry?: PolicyRegistry): LoadRun;
 
 ### build/multiqueue/index.d.ts#HistoryJob
 interface HistoryJob {
