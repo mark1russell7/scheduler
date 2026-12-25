@@ -351,17 +351,24 @@ export function stateProblems(state: SchedulerState): string[] {
 }
 
 /**
- * This function gives the problems of the groups after a new job waits in a state. They are the problems of the queue and
- * the parents of the group of the job, and each cycle of waits through a group.
- * A new job with no group can make such a cycle too, for example a nested job that depends on a job of a group.
- * A state with no waiting group has no such problem.
+ * This function gives the problems of the waits after one more job waits in a state. The job is new, or it ran and it waits again.
+ *
+ * - The problems of the queue and the parents of the group of the job.
+ * - Each cycle of waits through a group. A job with no group can make such a cycle too, for example a nested job that depends on a job of a group.
+ * - The cycle of waits through the parent of the job, for example a nested job that depends on a job that waits for the parent.
+ *
+ * A state with no waiting group and a job with no parent have no such problem. No job depends on a new job, so a new job with no dependency makes no cycle.
+ *
+ * @param state - The state without the job.
+ * @param job - The job that waits.
  */
-export function groupJoinProblems(state: SchedulerState, job: Job): string[] {
+export function joinProblems(state: SchedulerState, job: Job): string[] {
   const next: SchedulerState = { ...state, waiting: [...state.waiting, job] };
-  if (!next.waiting.some((each) => typeof each.group === "string")) return [];
+  const nested = typeof job.parent === "string" && job.deps.length > 0;
+  if (!nested && !next.waiting.some((each) => typeof each.group === "string")) return [];
   const members = typeof job.group === "string" ? [...next.waiting, ...next.running.map((run) => run.job)].filter((each) => each.group === job.group) : [];
   const complete = new Set(state.ended.filter((record) => record.done).map((record) => record.id));
-  return [...groupProblems(members), ...nestingProblems(next, complete, new Set(), true)];
+  return [...groupProblems(members), ...nestingProblems(next, complete, new Set(), job.id)];
 }
 
 /** This function gives the problems of the queues and the parents of the groups of a list of jobs. */
@@ -387,9 +394,9 @@ function groupProblems(live: readonly Job[]): string[] {
  *
  * A group with waiting jobs has a start too. The start of each waiting job of the group is the start of the group.
  * The start of the group waits for each open dependency and each parent of its waiting jobs.
- * With `groupsOnly`, the function gives only the cycles through a group, and no other problem.
+ * With the id of a job in `joined`, the function gives only the cycles through a group and the cycles of that job.
  */
-function nestingProblems(state: SchedulerState, complete: ReadonlySet<string>, depCycles: ReadonlySet<string>, groupsOnly: boolean = false): string[] {
+function nestingProblems(state: SchedulerState, complete: ReadonlySet<string>, depCycles: ReadonlySet<string>, joined?: string): string[] {
   const problems: string[] = [];
   const running = new Set(state.running.map((run) => run.job.id));
   const live = new Map<string, Job>();
@@ -398,7 +405,7 @@ function nestingProblems(state: SchedulerState, complete: ReadonlySet<string>, d
   for (const job of live.values()) {
     if (typeof job.parent !== "string" || job.parent === job.id || !live.has(job.parent)) continue;
     children.set(job.parent, [...(children.get(job.parent) ?? []), job.id]);
-    if (running.has(job.id) && !running.has(job.parent) && !groupsOnly) problems.push(`The job ${job.id} runs, but its parent ${job.parent} does not run.`);
+    if (running.has(job.id) && !running.has(job.parent) && joined === undefined) problems.push(`The job ${job.id} runs, but its parent ${job.parent} does not run.`);
   }
   const looped = new Set<string>();
   for (const job of live.values()) {
@@ -406,7 +413,7 @@ function nestingProblems(state: SchedulerState, complete: ReadonlySet<string>, d
     const seen = new Set<string>([job.id]);
     for (let parent = job.parent; typeof parent === "string" && live.has(parent); parent = live.get(parent)?.parent) {
       if (seen.has(parent)) {
-        if (!looped.has(parent) && !groupsOnly) problems.push(`The parents of the job ${job.id} make a loop.`);
+        if (!looped.has(parent) && joined === undefined) problems.push(`The parents of the job ${job.id} make a loop.`);
         for (const id of seen) looped.add(id);
         break;
       }
@@ -433,7 +440,7 @@ function nestingProblems(state: SchedulerState, complete: ReadonlySet<string>, d
   };
   const nodes = [...[...live.keys()].flatMap((id) => [`s:${id}`, `e:${id}`]), ...[...groups.keys()].map((group) => `g:${group}`)];
   for (const component of stronglyConnectedComponents(nodes, edges)) {
-    if (component.length < 2 || (groupsOnly && !component.some((node) => node.startsWith("g:")))) continue;
+    if (component.length < 2 || (joined !== undefined && !component.some((node) => node.startsWith("g:") || node === `s:${joined}`))) continue;
     const ids = [...new Set(component.filter((node) => !node.startsWith("g:")).map((node) => node.slice(2)))].sort();
     if (depCycles.has(ids.join(" ")) || ids.every((id) => looped.has(id))) continue;
     const cycleGroups = component.filter((node) => node.startsWith("g:")).map((node) => node.slice(2)).sort();

@@ -1,3 +1,4 @@
+import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { explain } from "./explain.ts";
 import { emptyState, stateProblems, type Job, type QueueTree, type Resource, type SchedulerState } from "./model.ts";
@@ -49,6 +50,55 @@ describe("the checks of nested jobs and claims", () => {
       "The parents of the job a make a loop.",
       "The jobs child, outer wait for each other through their parents.",
     ]);
+  });
+
+  it("refuses a submit that makes a cycle of waits through a parent, and names the jobs of the cycle", () => {
+    const base = state(8, { waiting: [job("p", 1), job("after", 1, { deps: ["p"] }), job("free", 1)] });
+    const submit = (item: Job) => (): SchedulerState => applyEvent(base, { type: "submit", at: T, job: item });
+    expect(submit(job("c", 1, { parent: "p", deps: ["p"] }))).toThrow(new RangeError("The jobs c, p wait for each other through their parents."));
+    expect(submit(job("c", 1, { parent: "p", deps: ["free", "after"] }))).toThrow(new RangeError("The jobs after, c, p wait for each other through their parents."));
+    // The same dependencies are good for a job of the top level and for a nested job that does not wait for its parent.
+    expect(stateProblems(submit(job("c", 1, { deps: ["after"] }))())).toEqual([]);
+    expect(stateProblems(submit(job("c", 1, { parent: "p", deps: ["free"] }))())).toEqual([]);
+    // A running parent ends after its nested job, so the cycle is there too.
+    const running = state(8, { running: [run(job("p", 1))], waiting: [job("after", 1, { deps: ["p"] })] });
+    expect(() => applyEvent(running, { type: "submit", at: T, job: job("c", 1, { parent: "p", deps: ["after"] }) })).toThrow(new RangeError("The jobs after, c, p wait for each other through their parents."));
+    // A cycle that the state has already is not a problem of the new job.
+    const old = state(8, { waiting: [job("x", 1), job("y", 1, { parent: "x", deps: ["x"] }), job("p", 1), job("free", 1)] });
+    expect(applyEvent(old, { type: "submit", at: T, job: job("c", 1, { parent: "p", deps: ["free"] }) }).waiting).toHaveLength(5);
+  });
+
+  it("accepts a nested submit exactly when the state with the job has no problem", () => {
+    const pick = fc.nat({ max: 9 });
+    const itemArb = fc.record({ parent: fc.option(pick, { nil: undefined }), deps: fc.array(pick, { maxLength: 2 }), group: fc.option(fc.nat({ max: 1 }), { nil: undefined, freq: 3 }), runs: fc.boolean() });
+    let refused = 0;
+    fc.assert(
+      fc.property(fc.array(itemArb, { minLength: 2, maxLength: 10, size: "max" }), (items) => {
+        let now = state(8);
+        items.forEach((item, index) => {
+          const known = (at: number): string | undefined => (index === 0 ? undefined : `n${at % index}`);
+          const ids = new Set([...now.waiting.map((each) => each.id), ...now.running.map((each) => each.job.id)]);
+          const parent = item.parent === undefined ? undefined : known(item.parent);
+          const deps = [...new Set(item.deps.flatMap((at) => known(at) ?? []))].filter((id) => ids.has(id));
+          const next = job(`n${index}`, 1, { deps, ...(parent === undefined || !ids.has(parent) ? {} : { parent }), ...(item.group === undefined ? {} : { group: `g${item.group}` }) });
+          const problems = stateProblems({ ...now, waiting: [...now.waiting, next] });
+          if (problems.length > 0) {
+            refused += 1;
+            expect(() => applyEvent(now, { type: "submit", at: T, job: next })).toThrow(new RangeError(problems.join(" ")));
+            return;
+          }
+          now = applyEvent(now, { type: "submit", at: T, job: next });
+          expect(stateProblems(now)).toEqual([]);
+          // A job with no wait starts at once, so a later submit also sees running parents.
+          const running = new Set(now.running.map((each) => each.job.id));
+          if (item.runs && deps.length === 0 && next.group === undefined && (next.parent === undefined || running.has(next.parent))) {
+            now = { ...now, waiting: now.waiting.filter((each) => each.id !== next.id), running: [...now.running, run(next)] };
+          }
+        });
+      }),
+      { seed: 22, numRuns: 400 },
+    );
+    expect(refused).toBeGreaterThan(50);
   });
 
   it("finds no problem in a good state with nested jobs and claims", () => {

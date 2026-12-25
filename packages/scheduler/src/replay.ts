@@ -2,7 +2,7 @@
  * Events and the replay. A list of events with the first state and the policy gives the pick history again, pick for pick.
  */
 import { canonicalJson } from "@mark1russell7/rigor-generators";
-import { groupJoinProblems, jobContext, jobProblems, type Job, type SchedulerState } from "./model.ts";
+import { jobContext, jobProblems, joinProblems, type Job, type SchedulerState } from "./model.ts";
 import { POLICIES } from "./policies.ts";
 import { resolvePolicy, type PolicyRegistry, type PolicySpec } from "./policy.ts";
 import { tickWith, type JobPick, type TickResult } from "./tick.ts";
@@ -10,9 +10,10 @@ import { tickWith, type JobPick, type TickResult } from "./tick.ts";
 /**
  * One fact that changes a state between the ticks. Each event has its time `at`, in milliseconds.
  *
- * - `submit`: a new job waits. Its dependencies are jobs of the state. Its parent waits or runs.
+ * - `submit`: a new job waits. Its dependencies are jobs of the state. Its parent waits or runs. The job does not wait for itself through its parent or its group.
  * - `end`: a running job is complete. Each nested job of it ended first.
  * - `requeue`: a running job stops and waits again, from the time of the event, at the end of the list. Each running nested job of it ended first.
+ *   The jobs of its group do not wait for its own end.
  * - `capacity`: a resource gets a new capacity. A new id adds a resource.
  * - `warm`: the list of the warm affinity keys changes.
  */
@@ -48,7 +49,7 @@ export function applyEvent(state: SchedulerState, event: FactEvent): SchedulerSt
       const context = jobContext(state);
       const problems = jobProblems(event.job, context);
       if (context.jobs.has(event.job.id)) problems.push(`The state has the job ${event.job.id} already.`);
-      if (problems.length === 0) problems.push(...groupJoinProblems(state, event.job));
+      if (problems.length === 0) problems.push(...joinProblems(state, event.job));
       if (problems.length > 0) throw new RangeError(problems.join(" "));
       return { ...state, waiting: [...state.waiting, event.job] };
     }
@@ -65,7 +66,10 @@ export function applyEvent(state: SchedulerState, event: FactEvent): SchedulerSt
       const running = state.running.filter((_, at) => at !== index);
       const ended = [...state.ended, { id: run.job.id, queue: run.job.queue, start: run.start, end: event.at, done: event.type === "end" }];
       if (event.type === "end") return { ...state, running, ended };
-      return { ...state, running, ended, waiting: [...state.waiting, { ...run.job, since: event.at }] };
+      const back: Job = { ...run.job, since: event.at };
+      const problems = joinProblems({ ...state, running, ended }, back);
+      if (problems.length > 0) throw new RangeError(problems.join(" "));
+      return { ...state, running, ended, waiting: [...state.waiting, back] };
     }
     case "capacity": {
       const { resource, capacity } = event;

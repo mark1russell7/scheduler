@@ -88,6 +88,18 @@ describe("the checks of the groups (R5)", () => {
   });
 });
 
+describe("the requeue of a job of a group", () => {
+  it("refuses a requeue that makes the group wait for the end of the stopped job", () => {
+    // The job m waits for the end of n, and n runs inside r. While r runs, n can start and end.
+    const before = state(SLOTS(8), { running: [run(job("r", { group: "g" }))], waiting: [job("n", { parent: "r" }), job("m", { group: "g", deps: ["n"] })] });
+    expect(stateProblems(before)).toEqual([]);
+    // After a requeue, r starts only together with m, and m waits for the end of n inside r.
+    expect(() => applyEvent(before, { type: "requeue", at: T, job: "r" })).toThrow(new RangeError("The group g and the jobs n, r wait for each other."));
+    const free = { ...before, waiting: [job("n", { parent: "r" }), job("m", { group: "g" })] };
+    expect(stateProblems(applyEvent(free, { type: "requeue", at: T, job: "r" }))).toEqual([]);
+  });
+});
+
 describe("the start of a group (R5)", () => {
   it("starts each waiting job of a group in one tick, or no job of the group", () => {
     const group = [job("a", { group: "g" }), job("b", { group: "g" })];

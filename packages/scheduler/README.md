@@ -340,9 +340,9 @@ placement.readyMs; // 5000
 
 An event is a fact with its time, or a tick:
 
-- `submit` adds a job.
+- `submit` adds a job. It refuses a job that waits for its own end through its parent or its group, because such a job cannot start.
 - `end` tells that a job is complete.
-- `requeue` stops a job and puts it back in its queue.
+- `requeue` stops a job and puts it back in its queue. It refuses a job of a group whose waiting jobs wait for the end of that job.
 - `capacity` gives a resource a new capacity.
 - `warm` changes the list of the warm affinity keys.
 - `tick` does one tick.
