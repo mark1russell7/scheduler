@@ -1408,6 +1408,9 @@ type UnplannedReason = {
   readonly kind: "late";
   readonly jobs: readonly string[];
 } | {
+  readonly kind: "parent";
+  readonly jobs: readonly string[];
+} | {
   readonly kind: "horizon";
 };
 

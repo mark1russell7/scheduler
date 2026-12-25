@@ -2,7 +2,7 @@ import { seedOf } from "@mark1russell7/rigor-generators";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { explain } from "./explain.ts";
-import { forwardProblems, forwardRun } from "./forward.ts";
+import { forwardRun } from "./forward.ts";
 import { emptyState, stateProblems, type Job, type QueueTree, type Resource, type RunningJob, type SchedulerState } from "./model.ts";
 import { POLICIES } from "./policies.ts";
 import { policyRegistry, resolvePolicy, type PolicyDefinition, type PolicySpec } from "./policy.ts";
@@ -204,14 +204,11 @@ describe("the explain query and the records of a group (R5)", () => {
     expect(pickDifference(result.picks, replay(state(SLOTS(3)), policy, events).picks)).toBeNull();
   });
 
-  it("refuses a group in a forward run with lanes, and starts the group together in a run with no lanes", () => {
+  it("starts the group together in a forward run, with a lane for each job or with no lanes", () => {
     const waiting = [job("a", { group: "g", size: 2 }), job("b", { group: "g", size: 1 })];
     const lanes = { resource: "slot", lanes: [{ id: "L1" }, { id: "L2" }] };
     const input = { state: state(SLOTS(2), { waiting }), policy: { kind: "fifo" }, start: T, horizonMs: 24 * HOUR, unitMs: HOUR };
-    expect(forwardProblems({ ...input, lanes })).toEqual([
-      "The job a is in the group g. A run with lanes picks one job for each lane, so it does not take groups.",
-      "The job b is in the group g. A run with lanes picks one job for each lane, so it does not take groups.",
-    ]);
+    expect(forwardRun({ ...input, lanes }).picks.map((pick) => [pick.job, pick.lane, (pick.start - T) / HOUR])).toEqual([["a", "L1", 0], ["b", "L2", 0]]);
     expect(forwardRun(input).picks.map((pick) => [pick.job, (pick.start - T) / HOUR, (pick.end - T) / HOUR])).toEqual([["a", 0, 2], ["b", 0, 1]]);
   });
 });

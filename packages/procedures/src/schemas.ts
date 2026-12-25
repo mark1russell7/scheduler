@@ -218,7 +218,7 @@ const runShape = {
     .optional()
     .describe("The rule of the durations. The default is the median of each size"),
   lanes: z.looseObject({ resource: z.string(), lanes: z.array(z.looseObject({ id: z.string(), warm: z.string().nullable().optional() })) }).optional(),
-  ends: amounts.optional().describe("The planned end of each job that runs at the start"),
+  ends: amounts.optional().describe("The planned end of each job that runs at the start. A job with nested jobs does not end before its last nested job"),
   outside: amounts.optional().describe("The planned end of each dependency outside the state"),
 };
 
@@ -283,6 +283,7 @@ const unplanned = z.looseObject({
   reason: z.discriminatedUnion("kind", [
     z.looseObject({ kind: z.literal("outside"), jobs: z.array(z.string()) }),
     z.looseObject({ kind: z.literal("late"), jobs: z.array(z.string()) }),
+    z.looseObject({ kind: z.literal("parent"), jobs: z.array(z.string()) }),
     z.looseObject({ kind: z.literal("horizon") }),
   ]),
 });

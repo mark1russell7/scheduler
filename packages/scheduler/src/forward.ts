@@ -6,11 +6,12 @@
  * - The duration of a job comes from its size: a quantile of each law, or one seeded draw from each law.
  *   The median gives the plan with no draws.
  * - With worker lanes, each lane is one unit of a resource. A free lane takes the next pick, in the order of the lanes.
- *   A lane keeps the affinity key of its last job warm.
+ *   A lane keeps the affinity key of its last job warm. Each job of a group takes one free lane at the same time.
+ * - A nested job runs inside its parent, and it takes no lane. A parent ends when its own time and its last nested job end.
  * - The function is pure. The same input gives the same run.
  */
 import { deriveSeed, random } from "@mark1russell7/rigor-generators";
-import { jobContext, stateProblems, type Job, type SchedulerState } from "./model.ts";
+import { jobContext, stateProblems, type Job, type RunningJob, type SchedulerState } from "./model.ts";
 import { POLICIES } from "./policies.ts";
 import { policyProblems, resolvePolicy, type PickLevel, type PolicyRegistry, type PolicySpec, type ResolvedPolicy } from "./policy.ts";
 import { applyEvent } from "./replay.ts";
@@ -58,7 +59,10 @@ export interface ForwardInput {
    * of the state do not change.
    */
   readonly lanes?: ForwardLanes | undefined;
-  /** The planned end of each job that runs at the start, by id. The default is the start of the job plus its duration. */
+  /**
+   * The planned end of each job that runs at the start, by id. The default is the start of the job plus its duration.
+   * A job with nested jobs does not end before its last nested job ends.
+   */
   readonly ends?: Readonly<Record<string, number>> | undefined;
   /**
    * The planned end of each job outside the state that a job depends on, by id. Such a job holds no resource, and its end
@@ -73,10 +77,14 @@ export interface ForwardPick {
   readonly rank: number;
   readonly job: string;
   readonly queue: string;
-  /** The id of the lane of the pick, or `null` for a run without lanes. */
+  /** The id of the lane of the pick. It is `null` for a run without lanes, and for a nested job, which takes no lane. */
   readonly lane: string | null;
-  /** The start and the planned end, in milliseconds. */
+  /** The start, in milliseconds. */
   readonly start: number;
+  /**
+   * The planned end, in milliseconds. For a job with nested jobs, it is not before the end of the last nested job.
+   * With a nested job that does not start, the job still runs at the horizon. Then the end is not before the horizon.
+   */
   readonly end: number;
   /** The facts of each level of the tree at the pick, from the policy. */
   readonly levels: readonly PickLevel[];
@@ -87,11 +95,13 @@ export interface ForwardPick {
  *
  * - `outside`: the job depends on the jobs `jobs`, which the run does not run.
  * - `late`: the job depends on the jobs `jobs`, which do not end before the horizon.
+ * - `parent`: the job runs inside the job in `jobs`, which does not start before the horizon.
  * - `horizon`: the dependencies end before the horizon, but the job gets no pick before the horizon.
  */
 export type UnplannedReason =
   | { readonly kind: "outside"; readonly jobs: readonly string[] }
   | { readonly kind: "late"; readonly jobs: readonly string[] }
+  | { readonly kind: "parent"; readonly jobs: readonly string[] }
   | { readonly kind: "horizon" };
 
 /** One job that does not start in a forward run, with the reason. */
@@ -144,7 +154,9 @@ function laneProblems(input: ForwardInput): string[] {
   if (resource === undefined) problems.push(`The lanes are units of the unknown resource ${lanes.resource}.`);
   else if (resource.capacity !== lanes.lanes.length) problems.push(`The resource ${lanes.resource} has the capacity ${resource.capacity}, but the run has ${lanes.lanes.length} lanes.`);
   for (const job of input.state.waiting) {
-    if (job.needs[lanes.resource] !== 1) problems.push(`The job ${job.id} waits, so it needs 1 of the resource ${lanes.resource}: one lane.`);
+    if (job.parent !== undefined) {
+      if ((job.needs[lanes.resource] ?? 0) !== 0) problems.push(`The job ${job.id} runs inside the job ${job.parent}, so it holds no lane and needs 0 of the resource ${lanes.resource}.`);
+    } else if (job.needs[lanes.resource] !== 1) problems.push(`The job ${job.id} waits, so it needs 1 of the resource ${lanes.resource}: one lane.`);
   }
   for (const run of input.state.running) {
     if ((run.job.needs[lanes.resource] ?? 0) !== 0) problems.push(`The job ${run.job.id} runs at the start, so it holds no lane and needs 0 of the resource ${lanes.resource}.`);
@@ -157,8 +169,7 @@ function laneProblems(input: ForwardInput): string[] {
  *
  * It examines the times, the rule of the durations, the policy, the state, the lanes, the planned ends and the jobs
  * outside the state. A dependency on a job that is not in the state is not a problem: the job does not start.
- * A nested job is a problem, because the run does not plan the ends of nested jobs (roadmap R19).
- * In a run with lanes, a job of a group is a problem, because each lane picks one job.
+ * In a run with lanes, a waiting job of the top level needs one lane, and a nested job needs no lane.
  *
  * @param input - The input of the run.
  * @param registry - The definitions of the policies. The default has the policies of the package.
@@ -182,10 +193,6 @@ export function forwardProblems(input: ForwardInput, registry: PolicyRegistry = 
   const absent = [...new Set(live.flatMap((job) => (Array.isArray(job.deps) ? job.deps : []).filter((dep) => !context.jobs.has(dep))))];
   const checked = { ...state, ended: [...state.ended, ...absent.map((id) => ({ id, queue: "", start: 0, end: 0, done: true }))] };
   problems.push(...stateProblems(checked));
-  for (const job of live) if (job.parent !== undefined) problems.push(`The job ${job.id} runs inside the job ${job.parent}. The forward run does not take nested jobs.`);
-  if (input.lanes !== undefined) {
-    for (const job of live) if (job.group !== undefined) problems.push(`The job ${job.id} is in the group ${job.group}. A run with lanes picks one job for each lane, so it does not take groups.`);
-  }
   problems.push(...laneProblems(input));
   const running = new Map(state.running.map((run) => [run.job.id, run]));
   // A job id is free text, so a `Map` holds the planned ends: a record also gives the keys of `Object.prototype`.
@@ -210,13 +217,49 @@ export function forwardProblems(input: ForwardInput, registry: PolicyRegistry = 
   return problems;
 }
 
-/** This function applies the end of each running job whose planned end is at `now` or before, in the order of the ends. */
-function endRuns(state: SchedulerState, ends: ReadonlyMap<string, number>, now: number): SchedulerState {
-  const due = state.running
-    .map((run, index) => ({ id: run.job.id, end: ends.get(run.job.id) ?? Number.POSITIVE_INFINITY, index }))
-    .filter((run) => run.end <= now)
-    .sort((a, b) => a.end - b.end || a.index - b.index);
-  return due.reduce((next, run) => applyEvent(next, { type: "end", at: run.end, job: run.id }), state);
+/** This function gives the running jobs that have no nested job that runs or waits. Only such a job can end. */
+function endable(state: SchedulerState): readonly RunningJob[] {
+  const parents = new Set<string>();
+  for (const job of state.waiting) if (job.parent !== undefined) parents.add(job.parent);
+  for (const { job } of state.running) if (job.parent !== undefined) parents.add(job.parent);
+  return parents.size === 0 ? state.running : state.running.filter((run) => !parents.has(run.job.id));
+}
+
+/**
+ * This function applies the end of each running job whose planned end is at `now` or before, in the order of the ends.
+ * A job with a nested job that runs or waits does not end. The end of a nested job moves the planned end of its parent
+ * to that time, when the parent has an earlier end. So each round can end the parents of the jobs of the last round.
+ */
+function endRuns(state: SchedulerState, ends: Map<string, number>, now: number): SchedulerState {
+  let next = state;
+  for (;;) {
+    const due = endable(next)
+      .map(({ job }, index) => ({ job, end: ends.get(job.id) ?? Number.POSITIVE_INFINITY, index }))
+      .filter((run) => run.end <= now)
+      .sort((a, b) => a.end - b.end || a.index - b.index);
+    if (due.length === 0) return next;
+    for (const { job, end } of due) {
+      next = applyEvent(next, { type: "end", at: end, job: job.id });
+      if (job.parent !== undefined) ends.set(job.parent, Math.max(ends.get(job.parent) ?? end, end));
+    }
+  }
+}
+
+/**
+ * This function examines each job that still runs at the end of a run. It moves its planned end to the end of its last nested job.
+ * A job with a nested job that waits still runs at the horizon, so its end is not before `horizonEnd`.
+ */
+function settleEnds(state: SchedulerState, ends: Map<string, number>, horizonEnd: number): void {
+  const parentOf = new Map(state.running.map(({ job }) => [job.id, job.parent]));
+  const move = (from: string | undefined, end: number): void => {
+    for (let id = from; id !== undefined; id = parentOf.get(id)) {
+      const own = ends.get(id);
+      if (own !== undefined && own < end) ends.set(id, end);
+    }
+  };
+  for (const job of state.waiting) if (job.parent !== undefined && parentOf.has(job.parent)) move(job.parent, horizonEnd);
+  // The first end of each job goes up the parents, so the order of the jobs does not count.
+  for (const [id, end] of [...parentOf.keys()].map((each) => [each, ends.get(each) ?? 0] as const)) move(parentOf.get(id), end);
 }
 
 /** The state of one lane in a run. */
@@ -233,43 +276,53 @@ interface Clock {
   readonly duration: (job: Job) => number;
   readonly ends: Map<string, number>;
   readonly picks: ForwardPick[];
-  /** This function gets each step of a tick that starts jobs, with the lane of the step or `null` for a run without lanes. */
-  readonly observe?: ((step: PickStep, lane: string | null) => void) | undefined;
+  /** This function gets each step of a tick that starts jobs. */
+  readonly observe?: ((step: PickStep) => void) | undefined;
 }
 
-/** This function gives the option `observe` of a tick for one lane, or no option. */
-function observeFor(clock: Clock, lane: string | null): ((step: PickStep) => void) | undefined {
-  const observe = clock.observe;
-  return observe === undefined ? undefined : (step) => observe(step, lane);
-}
-
-/** This function adds the picks of one tick to the run, and gives the jobs of the picks. */
-function record(clock: Clock, before: SchedulerState, picks: readonly { readonly job: string; readonly levels: readonly PickLevel[] }[], now: number, lane: string | null): Job[] {
+/** This function adds the picks of one tick to the run. The function `laneOf` gives the lane of each job, in the order of the picks. */
+function record(clock: Clock, before: SchedulerState, picks: readonly { readonly job: string; readonly levels: readonly PickLevel[] }[], now: number, laneOf: (job: Job) => string | null): void {
   const jobs = new Map(before.waiting.map((job) => [job.id, job]));
-  return picks.flatMap((pick) => {
+  for (const pick of picks) {
     const job = jobs.get(pick.job);
-    if (job === undefined) return [];
+    if (job === undefined) continue;
     const end = now + clock.duration(job);
     clock.ends.set(job.id, end);
-    clock.picks.push({ rank: clock.picks.length + 1, job: job.id, queue: job.queue, lane, start: now, end, levels: pick.levels });
-    return [job];
-  });
+    clock.picks.push({ rank: clock.picks.length + 1, job: job.id, queue: job.queue, lane: laneOf(job), start: now, end, levels: pick.levels });
+  }
 }
 
-/** This function does the picks of the free lanes at `now`, one pick for each lane in the order of the lanes. */
+/** This function puts a job on a free lane: the first lane with the key of the job warm, or else the first lane. A nested job takes no lane. */
+function takeLane(free: LaneState[], job: Job): string | null {
+  if (job.parent !== undefined) return null;
+  const warm = free.findIndex((lane) => lane.warm !== null && lane.warm === job.affinity);
+  const [lane] = free.splice(Math.max(warm, 0), 1);
+  if (lane === undefined) throw new RangeError(`The job ${job.id} has no free lane.`);
+  lane.job = job.id;
+  lane.warm = job.affinity;
+  return lane.id;
+}
+
+/**
+ * This function does the picks of the free lanes at `now`. Each choice of the policy is for the first free lane, with its warm key.
+ *
+ * - The chosen job takes that lane. Each other job of its group takes one more free lane.
+ * - A nested job takes no lane, so the lane stays free for the next choice. A nested job also starts when no lane is free.
+ */
 function pickLanes(clock: Clock, state: SchedulerState, lanes: readonly LaneState[], now: number): SchedulerState {
   let next = state;
-  for (const lane of lanes) {
-    if (lane.job !== null) continue;
-    if (next.waiting.length === 0) break;
-    const result = tickWith({ ...next, warm: lane.warm === null ? [] : [lane.warm] }, clock.policy, now, TICK_RULES, { limit: 1, outside: clock.outside, observe: observeFor(clock, lane.id) });
-    const [job] = record(clock, next, result.picks, now, lane.id);
-    if (job === undefined) break;
+  for (;;) {
+    const free = lanes.filter((lane) => lane.job === null);
+    const [first] = free;
+    // With no free lane, only a nested job can start.
+    if (first === undefined ? !next.waiting.some((job) => job.parent !== undefined) : next.waiting.length === 0) return next;
+    const warm = first === undefined || first.warm === null ? [] : [first.warm];
+    const result = tickWith({ ...next, warm }, clock.policy, now, TICK_RULES, { choices: 1, outside: clock.outside, observe: clock.observe });
+    if (result.picks.length === 0) return next;
+    const chosen = result.picks[0]?.job;
+    record(clock, next, result.picks, now, (job) => takeLane(job.id === chosen ? free.splice(0, 1) : free, job));
     next = { ...result.state, warm: state.warm };
-    lane.job = job.id;
-    lane.warm = job.affinity;
   }
-  return next;
 }
 
 /**
@@ -277,7 +330,9 @@ function pickLanes(clock: Clock, state: SchedulerState, lanes: readonly LaneStat
  * of each. It also gives the planned end of each job that runs, and each job that does not start, with the reason.
  *
  * - At each time, the jobs whose planned end is at that time or before end first. Their ends count for their queues.
+ * - A job with nested jobs ends at its planned end or at the end of its last nested job, the later of the two.
  * - Then the free lanes pick, one pick for each lane in the order of the lanes. Without lanes, one tick starts each job that the policy picks.
+ * - A group takes one free lane for each of its waiting jobs at the same time. A nested job takes no lane.
  * - Then the clock moves to the next planned end, or to the end of a job outside the state.
  * - In a tie, the policy decides by the order of the waiting jobs of the state.
  *
@@ -291,12 +346,12 @@ export function forwardRun(input: ForwardInput, registry: PolicyRegistry = POLIC
 }
 
 /**
- * This function does the forward run of `forwardRun`. The function `observe` gets each step of a tick that starts jobs,
- * with the lane of the step. The plan of the picks uses it.
+ * This function does the forward run of `forwardRun`. The function `observe` gets each step of a tick that starts jobs.
+ * The plan of the picks uses it.
  *
  * @throws RangeError when the input has a problem
  */
-export function forwardRunWith(input: ForwardInput, registry: PolicyRegistry, observe?: (step: PickStep, lane: string | null) => void): ForwardRun {
+export function forwardRunWith(input: ForwardInput, registry: PolicyRegistry, observe?: (step: PickStep) => void): ForwardRun {
   const problems = forwardProblems(input, registry);
   if (problems.length > 0) throw new RangeError(problems.join(" "));
   const horizonEnd = input.start + input.horizonMs;
@@ -320,20 +375,22 @@ export function forwardRunWith(input: ForwardInput, registry: PolicyRegistry, ob
     if (now < horizonEnd && state.waiting.length > 0) {
       if (lanes !== undefined) state = pickLanes(clock, state, lanes, now);
       else {
-        const result = tickWith(state, clock.policy, now, TICK_RULES, { outside: clock.outside, observe: observeFor(clock, null) });
-        record(clock, state, result.picks, now, null);
+        const result = tickWith(state, clock.policy, now, TICK_RULES, { outside: clock.outside, observe });
+        record(clock, state, result.picks, now, () => null);
         state = result.state;
       }
     }
     if (state.waiting.length === 0) break;
-    // Each running job ends at `now` or later. A pick with a duration of 0 ends at `now`, so the clock stays for one more round.
+    // Each running job that can end ends at `now` or later. A job that waits for its nested jobs moves no clock. A pick with a duration of 0 ends at `now`, so the clock stays for one more round.
     let next = Number.POSITIVE_INFINITY;
-    for (const run of state.running) next = Math.min(next, clock.ends.get(run.job.id) ?? Number.POSITIVE_INFINITY);
+    for (const run of endable(state)) next = Math.min(next, clock.ends.get(run.job.id) ?? Number.POSITIVE_INFINITY);
     for (const end of clock.outside.values()) if (end > now) next = Math.min(next, end);
     if (!Number.isFinite(next) || next >= horizonEnd) break;
     now = next;
   }
-  return { picks: clock.picks, ends: Object.fromEntries(clock.ends), unplanned: unplannedJobs(input, state, clock, horizonEnd), horizonEnd, state };
+  settleEnds(state, clock.ends, horizonEnd);
+  const picks = clock.picks.map((pick) => ({ ...pick, end: clock.ends.get(pick.job) ?? pick.end }));
+  return { picks, ends: Object.fromEntries(clock.ends), unplanned: unplannedJobs(input, state, clock, horizonEnd), horizonEnd, state };
 }
 
 /** This function gives the reason of each job that waits at the end of a run. */
@@ -350,6 +407,7 @@ function unplannedJobs(input: ForwardInput, state: SchedulerState, clock: Clock,
     if (outside.length > 0) return { job: job.id, reason: { kind: "outside", jobs: outside } };
     const late = job.deps.filter((dep) => !(endOf(dep) < horizonEnd));
     if (late.length > 0) return { job: job.id, reason: { kind: "late", jobs: late } };
+    if (job.parent !== undefined && !clock.ends.has(job.parent)) return { job: job.id, reason: { kind: "parent", jobs: [job.parent] } };
     return { job: job.id, reason: { kind: "horizon" } };
   });
 }

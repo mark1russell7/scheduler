@@ -86,6 +86,8 @@ export const TICK_RULES: TickRules = { safeOrder: true };
 export interface TickOptions {
   /** The most picks of the tick. The default is no limit. */
   readonly limit?: number | undefined;
+  /** The most choices of the policy in the tick. The choice of a group is one choice. The default is no limit. */
+  readonly choices?: number | undefined;
   /** The end of each job outside the state, by id. A dependency on such a job is complete at its end. */
   readonly outside?: ReadonlyMap<string, number> | undefined;
   /**
@@ -285,7 +287,7 @@ export function tickWith(state: SchedulerState, policy: ResolvedPolicy, now: num
   let running: readonly RunningJob[] = state.running;
   const seed = deriveSeed(state.seed, `tick ${state.ticks}`);
   const picks: JobPick[] = [];
-  while (picks.length < limit) {
+  for (let choices = options.choices ?? Number.POSITIVE_INFINITY; choices > 0 && picks.length < limit; choices -= 1) {
     const gate = startGate(state, open, running, now, rules, reader);
     const { ready, blocked, needed } = gate;
     if (ready.length === 0) break;

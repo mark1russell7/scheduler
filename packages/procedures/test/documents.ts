@@ -188,6 +188,7 @@ const explanation: Explanation = {
 const unplanned = [
   { job: "j4", reason: { kind: "outside", jobs: ["other"] } },
   { job: "j5", reason: { kind: "late", jobs: ["j1"] } },
+  { job: "j6", reason: { kind: "parent", jobs: ["j4"] } },
   { job: "j6", reason: { kind: "horizon" } },
 ] as const;
 
