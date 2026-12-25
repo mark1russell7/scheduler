@@ -127,6 +127,7 @@ const events: SchedulerEvent[] = [
   { type: "submit", at: 0, job: oneJob },
   { type: "end", at: 1, job: "j9" },
   { type: "requeue", at: 2, job: "j9" },
+  { type: "cancel", at: 2, job: "j9" },
   { type: "capacity", at: 3, resource: "cpu", capacity: 2 },
   { type: "warm", at: 4, keys: ["k"] },
   { type: "tick", at: 5 },

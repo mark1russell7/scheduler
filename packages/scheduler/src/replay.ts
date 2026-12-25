@@ -14,6 +14,7 @@ import { tickWith, type JobPick, type TickResult } from "./tick.ts";
  * - `end`: a running job is complete. Each nested job of it ended first.
  * - `requeue`: a running job stops and waits again, from the time of the event, at the end of the list. Each running nested job of it ended first.
  *   The jobs of its group do not wait for its own end.
+ * - `cancel`: a waiting job leaves the state with no record. No job of the state depends on it, and it has no nested job.
  * - `capacity`: a resource gets a new capacity. A new id adds a resource.
  * - `warm`: the list of the warm affinity keys changes.
  */
@@ -21,6 +22,7 @@ export type FactEvent =
   | { readonly type: "submit"; readonly at: number; readonly job: Job }
   | { readonly type: "end"; readonly at: number; readonly job: string }
   | { readonly type: "requeue"; readonly at: number; readonly job: string }
+  | { readonly type: "cancel"; readonly at: number; readonly job: string }
   | { readonly type: "capacity"; readonly at: number; readonly resource: string; readonly capacity: number }
   | { readonly type: "warm"; readonly at: number; readonly keys: readonly string[] };
 
@@ -33,6 +35,15 @@ export interface PickDifference {
   readonly index: number;
   readonly expected: JobPick | null;
   readonly actual: JobPick | null;
+}
+
+/**
+ * This function gives the problems of a new job that depends on a stopped job. The stopped job does not wait again, for example after a cancel.
+ * Such a dependency does not end, so the new job does not start.
+ */
+function stoppedProblems(state: SchedulerState, job: Job, live: ReadonlySet<string>): string[] {
+  const complete = (id: string): boolean => state.ended.some((record) => record.id === id && record.done);
+  return job.deps.filter((dep) => !live.has(dep) && !complete(dep)).map((dep) => `The job ${job.id} depends on the job ${dep}, which stopped and does not wait.`);
 }
 
 /**
@@ -49,7 +60,7 @@ export function applyEvent(state: SchedulerState, event: FactEvent): SchedulerSt
       const context = jobContext(state);
       const problems = jobProblems(event.job, context);
       if (context.jobs.has(event.job.id)) problems.push(`The state has the job ${event.job.id} already.`);
-      if (problems.length === 0) problems.push(...joinProblems(state, event.job));
+      if (problems.length === 0) problems.push(...stoppedProblems(state, event.job, context.live), ...joinProblems(state, event.job));
       if (problems.length > 0) throw new RangeError(problems.join(" "));
       return { ...state, waiting: [...state.waiting, event.job] };
     }
@@ -70,6 +81,15 @@ export function applyEvent(state: SchedulerState, event: FactEvent): SchedulerSt
       const problems = joinProblems({ ...state, running, ended }, back);
       if (problems.length > 0) throw new RangeError(problems.join(" "));
       return { ...state, running, ended, waiting: [...state.waiting, back] };
+    }
+    case "cancel": {
+      if (typeof event.job !== "string") throw new RangeError("A cancel event names its job with a text.");
+      if (state.waiting.every((job) => job.id !== event.job)) throw new RangeError(`The job ${event.job} does not wait.`);
+      const inside = state.waiting.filter((job) => job.parent === event.job).map((job) => job.id);
+      if (inside.length > 0) throw new RangeError(`The job ${event.job} has the nested jobs ${inside.join(", ")}. They are cancelled first.`);
+      const after = state.waiting.filter((job) => job.deps.includes(event.job)).map((job) => job.id);
+      if (after.length > 0) throw new RangeError(`The jobs ${after.join(", ")} depend on the job ${event.job}. They are cancelled first.`);
+      return { ...state, waiting: state.waiting.filter((job) => job.id !== event.job) };
     }
     case "capacity": {
       const { resource, capacity } = event;

@@ -171,6 +171,7 @@ export const eventSchema: z.ZodType<SchedulerEvent> = z.discriminatedUnion("type
   z.looseObject({ type: z.literal("submit"), at: z.number(), job }),
   z.looseObject({ type: z.literal("end"), at: z.number(), job: z.string() }),
   z.looseObject({ type: z.literal("requeue"), at: z.number(), job: z.string() }),
+  z.looseObject({ type: z.literal("cancel"), at: z.number(), job: z.string() }),
   z.looseObject({ type: z.literal("capacity"), at: z.number(), resource: z.string(), capacity: z.number() }),
   z.looseObject({ type: z.literal("warm"), at: z.number(), keys: z.array(z.string()) }),
   z.looseObject({ type: z.literal("tick"), at: z.number() }),

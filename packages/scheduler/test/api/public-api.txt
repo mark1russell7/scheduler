@@ -791,6 +791,10 @@ type FactEvent = {
   readonly at: number;
   readonly job: string;
 } | {
+  readonly type: "cancel";
+  readonly at: number;
+  readonly job: string;
+} | {
   readonly type: "capacity";
   readonly at: number;
   readonly resource: string;
