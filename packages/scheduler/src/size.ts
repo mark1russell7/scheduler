@@ -2,7 +2,7 @@
  * The size of a job: one number, or a law of sizes. The unit is the choice of the caller, for example milliseconds
  * of work or tokens.
  */
-import { distributionOf, random, type DistributionSpec } from "@mark1russell7/rigor-generators";
+import { distributionOf, random, remainderQuantile, type DistributionSpec } from "@mark1russell7/rigor-generators";
 
 /**
  * The size of a job. A number is a known size. A law is a `DistributionSpec` of `@mark1russell7/rigor-generators`.
@@ -58,11 +58,12 @@ export function sizeQuantile(size: JobSize, p: number, seed: number = 0): number
 
 /**
  * This function gives a quantile of the rest of a size after a part of the work is done. The rest of a law is the law
- * of the sizes above the done part, less that part.
+ * of the sizes above the done part, less that part. `remainderQuantile` of `@mark1russell7/rigor-generators` gives it.
  *
  * - A number gives the number less the done part, and not below 0.
  * - With no done part, the result is the quantile of `sizeQuantile`.
  * - A done part above each size of the law gives the rest 0.
+ * - At the probability 0, the rest of a list of measured sizes is the distance to the next size above the done part.
  *
  * @param size - The size of a job.
  * @param done - The part of the size that is done.
@@ -74,7 +75,6 @@ export function sizeRemaining(size: JobSize, done: number, p: number, seed: numb
   if (typeof size === "number") return Math.max(0, size - Math.max(0, done));
   const law = distributionOf(size, random(seed));
   if (!(done > 0)) return law.quantile(p);
-  const below = law.cdf(done);
-  if (below >= 1) return 0;
-  return Math.max(0, law.quantile(below + p * (1 - below)) - done);
+  // The home function refuses a done part with no end. Each size is below it, so the rest is 0.
+  return done === Number.POSITIVE_INFINITY ? 0 : remainderQuantile(law, done, p);
 }
