@@ -7,6 +7,9 @@
 # The gate: the ratio head / base of each case is at most the limit of its group (tick-limits.json). A group is a count
 # of ready jobs, or the replays. Each limit is the worst ratio of 5 CI jobs plus their spread. The read prints the
 # limits that its jobs give. The job flip slows the tick and the replay 2 times, and it passes only when each gate blocks.
+# A case can have an interval with its limit in it: the 72 cases must each decide, and one loud case gives a no read.
+# Then the job measure-again times only the undecided cases, with two times the rounds. The job verdict-again reads them.
+# A block is final, and a second no read is not a pass.
 # The job determinism runs the recorded logs and each policy in fresh processes. Each process must give the same picks,
 # and the picks of the logs must be the recorded grants. Its last step adds a value of the process, so the gate must block.
 # The job reads times a read of changed inputs: a plan of 445 jobs, and the plan without the speedup edges of each of 12
@@ -106,6 +109,8 @@ jobs:
     if: needs.changes.outputs.match == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    outputs:
+      again: ${{ steps.read.outputs.again }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -121,8 +126,87 @@ jobs:
           pattern: bench-records-*
           path: records/
           merge-multiple: true
-      - name: Read the gate
-        run: node packages/scheduler/bench/tick.ts read --records records
+      # A pass and a block are final. After a no read that more rounds can decide, the output has the undecided cases.
+      - id: read
+        name: Read the gate
+        run: node packages/scheduler/bench/tick.ts read --records records --again-to "$GITHUB_OUTPUT"
+
+  # The second read: only the cases that the first read did not decide, with two times the rounds. A block of the first
+  # read fails the job verdict, so it starts no second read.
+  measure-again:
+    needs: verdict
+    if: needs.verdict.outputs.again != ''
+    name: measure again (${{ matrix.job }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      # The runners are shared by all repositories of the account (the rule runner-budget).
+      max-parallel: 3
+      matrix:
+        # The same count of jobs as the first read.
+        job: [0, 1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The engine of the base arm: the base commit of the pull request.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.base.sha || github.event.repository.default_branch }}
+          path: base
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@65585918a1ed98de2cc1bcaa236f3e9fb19a7771 # main
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: pnpm
+      - uses: mark1russell7/template/.github/actions/pnpm-install@65585918a1ed98de2cc1bcaa236f3e9fb19a7771 # main
+      # A pull request cannot repair the lockfile of its base commit. A frozen install stops on a broken one, and then
+      # the gate has no read. This option repairs only the broken entries, and it does not change a correct lockfile.
+      # The install of the branch, one step before, stays frozen.
+      - uses: mark1russell7/template/.github/actions/pnpm-install@65585918a1ed98de2cc1bcaa236f3e9fb19a7771 # main
+        with:
+          working-directory: base
+          args: --fix-lockfile
+      - name: Measure the undecided cases
+        env:
+          JOB: ${{ matrix.job }}
+          AGAIN: ${{ needs.verdict.outputs.again }}
+        run: node packages/scheduler/bench/tick.ts measure --base base/packages/scheduler --job "$JOB" --again "$AGAIN" --out "records/job-$JOB.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bench-again-${{ matrix.job }}
+          path: records/
+          if-no-files-found: error
+          retention-days: 30
+
+  verdict-again:
+    needs: [verdict, measure-again]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@65585918a1ed98de2cc1bcaa236f3e9fb19a7771 # main
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: pnpm
+      - uses: mark1russell7/template/.github/actions/pnpm-install@65585918a1ed98de2cc1bcaa236f3e9fb19a7771 # main
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: bench-records-*
+          path: records/
+          merge-multiple: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: bench-again-*
+          path: again/
+          merge-multiple: true
+      - name: Read the gate with the second read
+        run: node packages/scheduler/bench/tick.ts read --records records --second again
 
   # The flip of the gate: the tick of the branch is 2 times slower, so the gate must block. It times one count of
   # ready jobs only. Then it does the same with the replays, so each of the two gates shows its block.
@@ -226,7 +310,7 @@ jobs:
   bench-ok:
     name: Bench OK
     if: ${{ !cancelled() }}
-    needs: [changes, measure, verdict, flip, reads, reads-flip, determinism]
+    needs: [changes, measure, verdict, measure-again, verdict-again, flip, reads, reads-flip, determinism]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions: {}
@@ -235,3 +319,5 @@ jobs:
         with:
           needs: ${{ toJSON(needs) }}
           gate: speed
+          # The first read decided each case, so no second read started. A failed first read fails the gate itself.
+          allow-skip: measure-again verdict-again

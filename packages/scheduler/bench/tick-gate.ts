@@ -6,11 +6,17 @@
  * example `1000/fifo`. The gate compares the ratio `head / base` of each case with the limit of its count of ready jobs.
  *
  * The replays are one more group of cases, for example `replay/lease-log`. This group has one limit, as each count of ready jobs.
+ *
+ * A first read with no outcome gets one second read of its undecided cases, with two times the rounds. The rule is
+ * `readTwice` of `@mark1russell7/rigor-bench` 0.5.4: a block is final, and a second no read is not a pass.
  */
 import { caseRatios, pooledLimitVerdict, runLimit, type CaseRead, type JobRecords, type RunLimit } from "@mark1russell7/rigor-bench";
 
 /** The fewest jobs that give a limit: the limit of a gate comes from 5 or more CI runs. */
 export const MIN_LIMIT_JOBS = 5;
+
+/** The factor of the rounds of a second read. It is `SECOND_READ_FACTOR` of `@mark1russell7/rigor-bench` 0.5.4. */
+export const SECOND_READ_FACTOR = 2;
 
 /** The name of the group of the replays. It has the place of a count of ready jobs. */
 export const REPLAY_RUNG = "replay";
@@ -30,6 +36,8 @@ export interface RungRead {
   readonly limit: number | undefined;
   /** The outcome of each case of this count. */
   readonly cases: readonly CaseRead[];
+  /** The cases that more rounds can decide. A count with no limit has none, because no time decides its cases. */
+  readonly undecided: readonly string[];
 }
 
 /** The outcome of the gate. A `no read` is not a pass. */
@@ -68,6 +76,27 @@ function rungJob(job: JobRecords, rung: string): JobRecords {
   return { job: job.job, candidate: job.candidate.filter(own), aa: job.aa.filter(own) };
 }
 
+/** The outcome of each case of one group, and the cases that more rounds can decide. */
+type GroupCases = Pick<RungRead, "cases" | "undecided">;
+
+/** This function gives the outcome of each case of one group against its limit. */
+function groupCases(jobs: readonly JobRecords[], rung: string, limit: number): GroupCases {
+  const verdict = pooledLimitVerdict(jobs, { limit });
+  const cases = verdict.pooled.cases.map((item): CaseRead => ({ case: item.case, outcome: item.outcome }));
+  // A job that decides the opposite of the pool is not a pass, also when each pooled case is in the limit.
+  if (verdict.outcome === "cannot decide" && cases.length > 0 && cases.every((item) => item.outcome === "within")) {
+    return { cases: [...cases, { case: `${rung}: ${verdict.opposed.join(", ")}`, outcome: "no read" }], undecided: cases.map((item) => item.case) };
+  }
+  return { cases, undecided: cases.filter((item) => item.outcome === "cannot decide").map((item) => item.case) };
+}
+
+/** This function gives the outcome of the gate over its groups. */
+function gateOutcome(rungs: readonly RungRead[]): TickOutcome {
+  const all = rungs.flatMap((rung) => rung.cases);
+  if (all.some((item) => item.outcome === "beyond")) return "block";
+  return all.length > 0 && all.every((item) => item.outcome === "within") ? "pass" : "no read";
+}
+
 /**
  * This function gives the read of the gate over the jobs.
  *
@@ -87,15 +116,49 @@ export function tickRead(jobs: readonly JobRecords[], limits: RungLimits): TickR
     const limit = limits[rung];
     if (limit === undefined) {
       const cases = [...new Set(own.flatMap((job) => job.candidate.map((record) => record.case)))].map((name): CaseRead => ({ case: name, outcome: "no read" }));
-      return { rung, values, derived, limit, cases };
+      return { rung, values, derived, limit, cases, undecided: [] };
     }
-    const verdict = pooledLimitVerdict(own, { limit });
-    const cases = verdict.pooled.cases.map((item): CaseRead => ({ case: item.case, outcome: item.outcome }));
-    // A job that decides the opposite of the pool is not a pass, also when each pooled case is in the limit.
-    if (verdict.outcome === "cannot decide" && cases.every((item) => item.outcome === "within")) cases.push({ case: `${rung}: ${verdict.opposed.join(", ")}`, outcome: "no read" });
-    return { rung, values, derived, limit, cases };
+    return { rung, values, derived, limit, ...groupCases(own, rung, limit) };
   });
-  const all = rungs.flatMap((rung) => rung.cases);
-  const outcome: TickOutcome = all.some((item) => item.outcome === "beyond") ? "block" : all.length > 0 && all.every((item) => item.outcome === "within") ? "pass" : "no read";
-  return { outcome, rungs };
+  return { outcome: gateOutcome(rungs), rungs };
+}
+
+/**
+ * This function gives the cases of a second read. The list is empty after a pass and after a block, because each is
+ * final. It is also empty when a group has no outcome that more rounds can give, for example a group with no limit.
+ */
+export function casesToReadAgain(read: TickRead): string[] {
+  if (read.outcome !== "no read") return [];
+  const open = read.rungs.filter((rung) => rung.cases.some((item) => item.outcome !== "within"));
+  return open.every((rung) => rung.undecided.length > 0) ? open.flatMap((rung) => rung.undecided) : [];
+}
+
+/**
+ * This function gives the read of the gate after a second read of the undecided cases.
+ *
+ * - A case that the first read decided keeps its outcome. Each undecided case has the outcome of the second read alone.
+ * - The noise band of a group needs 5 or more A/A cases. The first A/A records of the decided cases stay in the band.
+ * - A case with no record in one of the second jobs has no read. The same applies when a job of the second read is absent.
+ *
+ * @param first - The records of each job of the first read.
+ * @param second - The records of each job of the second read.
+ * @param limits - The limit of each group.
+ */
+export function tickReadTwice(first: readonly JobRecords[], second: readonly JobRecords[], limits: RungLimits): TickRead {
+  const read = tickRead(first, limits);
+  const again = new Set(casesToReadAgain(read));
+  if (again.size === 0) return read;
+  const rungs = read.rungs.map((rung): RungRead => {
+    const open = rung.undecided.filter((name) => again.has(name));
+    if (rung.limit === undefined || open.length === 0) return rung;
+    const isOpen = (record: { readonly case: string }): boolean => open.includes(record.case);
+    const band = first.map((job): JobRecords => ({ job: job.job, candidate: [], aa: rungJob(job, rung.rung).aa.filter((record) => !isOpen(record)) }));
+    const own = second.map((job): JobRecords => ({ job: job.job, candidate: job.candidate.filter(isOpen), aa: job.aa.filter(isOpen) }));
+    const missing = open.filter((name) => own.length < first.length || own.some((job) => !job.candidate.some((record) => record.case === name)));
+    const later = groupCases([...band, ...own], rung.rung, rung.limit);
+    const kept = rung.cases.filter((item) => item.outcome === "within" && !open.includes(item.case));
+    const cases = [...kept, ...later.cases.filter((item) => !missing.includes(item.case)), ...missing.map((name): CaseRead => ({ case: name, outcome: "no read" }))];
+    return { ...rung, cases, undecided: [...new Set([...later.undecided, ...missing])] };
+  });
+  return { outcome: gateOutcome(rungs), rungs };
 }

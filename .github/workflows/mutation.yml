@@ -7,6 +7,8 @@
 # A group with no gate only reports its score. Its gate comes from its first full run.
 #
 # - A pull request mutates only its changed files.
+# - A change of the group core mutates all files of its two parts (scripts/mutation-files.ts). Its gate comes from a run
+#   of all files and reads the two parts together, so a part with no read or a part of the files gives a false result.
 # - A pull request that changes the lane, this workflow or a test config mutates all files.
 # - Each week, a run mutates all files.
 #
@@ -41,6 +43,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
+      contents: read
       pull-requests: read
     outputs:
       all: ${{ steps.lane.outputs.match }}
@@ -56,14 +59,22 @@ jobs:
             .github/workflows/mutation.yml
             packages/scheduler/vitest.config.ts
             packages/procedures/vitest.config.ts
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
       - id: files
-        name: The changed files of the pull request
+        name: The files that the lane reads for the pull request
         if: github.event_name == 'pull_request' && steps.lane.outputs.match != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           NUMBER: ${{ github.event.pull_request.number }}
         run: |
           files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$NUMBER/files" --jq '.[] | select(.status != "removed") | .filename')
+          echo "$files" > "$RUNNER_TEMP/changed.txt"
+          files=$(node scripts/mutation-files.ts "$RUNNER_TEMP/changed.txt")
           { echo "files<<END_OF_FILES"; echo "$files"; echo "END_OF_FILES"; } >> "$GITHUB_OUTPUT"
 
   mutation:

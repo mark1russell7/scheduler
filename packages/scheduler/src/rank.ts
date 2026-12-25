@@ -8,28 +8,23 @@ import type { PolicyChoice } from "./policy.ts";
 /** The rank of a job: a list of numbers. The policy compares two ranks number by number, and the lower rank comes first. */
 export type Rank = readonly number[];
 
-/** This function compares two numbers. A result below 0 puts `a` first. */
-function order(a: number, b: number): number {
-  return a < b ? -1 : a > b ? 1 : 0;
+/** This function tells if the job `a` goes before the job `b` of the same rank: the older `since` first, and then the lower id. */
+function goesBefore(a: Job, b: Job): boolean {
+  return a.since < b.since || (a.since === b.since && a.id < b.id);
 }
 
 /**
- * This function compares the job `a` of the rank `left` with the job `b` of the rank `right`. A result below 0 puts `a` first.
- * With equal ranks, the older `since` goes first, and then the lower id. The function makes no list, because a pick compares each ready job.
+ * This function tells if the job `a` of the rank `left` goes before the job `b` of the rank `right`. The first number that differs
+ * decides. With equal ranks, `goesBefore` decides. The function makes no list, because a pick compares each ready job.
  */
-function compare(left: Rank, a: Job, right: Rank, b: Job): number {
+function ranksBefore(left: Rank, a: Job, right: Rank, b: Job): boolean {
   for (let index = 0; index < left.length; index += 1) {
     const one = left[index] ?? 0;
     const other = right[index] ?? 0;
-    if (one !== other) return order(one, other);
+    // Equal numbers cost one comparison: most ready jobs share their first number.
+    if (one !== other) return one < other;
   }
-  if (a.since !== b.since) return order(a.since, b.since);
-  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
-}
-
-/** This function tells if the job `a` goes before the job `b` of the same rank: the older `since` first, and then the lower id. */
-function goesBefore(a: Job, b: Job): boolean {
-  return a.since === b.since ? a.id < b.id : a.since < b.since;
+  return goesBefore(a, b);
 }
 
 /**
@@ -41,9 +36,10 @@ export function lowestNumber(ready: readonly Job[], rank: (job: Job) => number):
   let bestRank = 0;
   for (const job of ready) {
     const value = rank(job);
-    if (best !== undefined && !(value === bestRank ? goesBefore(job, best) : value < bestRank)) continue;
-    best = job;
-    bestRank = value;
+    if (best === undefined || value < bestRank || (value === bestRank && goesBefore(job, best))) {
+      best = job;
+      bestRank = value;
+    }
   }
   return best === undefined ? null : { job: best.id };
 }
@@ -56,7 +52,7 @@ export function lowest(ready: readonly Job[], rank: (job: Job) => Rank): PolicyC
   let best: { readonly job: Job; readonly rank: Rank } | undefined;
   for (const job of ready) {
     const value = rank(job);
-    if (best === undefined || compare(value, job, best.rank, best.job) < 0) best = { job, rank: value };
+    if (best === undefined || ranksBefore(value, job, best.rank, best.job)) best = { job, rank: value };
   }
   return best === undefined ? null : { job: best.job.id };
 }
@@ -65,6 +61,6 @@ export function lowest(ready: readonly Job[], rank: (job: Job) => Rank): PolicyC
 export function ranked(jobs: readonly Job[], rank: (job: Job) => Rank): Job[] {
   return jobs
     .map((job) => ({ job, rank: rank(job) }))
-    .sort((a, b) => compare(a.rank, a.job, b.rank, b.job))
+    .sort((a, b) => (ranksBefore(a.rank, a.job, b.rank, b.job) ? -1 : 1))
     .map((item) => item.job);
 }
