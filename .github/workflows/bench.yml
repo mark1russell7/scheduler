@@ -9,6 +9,11 @@
 # limits that its jobs give. The job flip slows the tick and the replay 2 times, and it passes only when each gate blocks.
 # The job determinism runs the recorded logs and each policy in fresh processes. Each process must give the same picks,
 # and the picks of the logs must be the recorded grants. Its last step adds a value of the process, so the gate must block.
+# The job reads times a read of changed inputs: a plan of 445 jobs, and the plan without the speedup edges of each of 12
+# jobs. Its two limits are claims, so they need no earlier runs. The shared read takes at most one fifth of the time of
+# the release 0.2.1, with the same answers. The time grows at most 40 times from 100 to 10000 jobs, and at most 10 times
+# from 1000 to 10000 jobs.
+# The job reads-flip puts the reference of the release 0.2.1 in the place of the shared read, so each of the two gates must block.
 # The job changes gives the match, and the job Bench OK gives the result.
 name: Bench
 
@@ -44,6 +49,7 @@ jobs:
             !packages/scheduler/src/**/*.test.ts
             packages/scheduler/bench/**
             packages/scheduler/test/lease-log.*
+            packages/scheduler/test/reference-run.ts
             packages/scheduler/package.json
             pnpm-lock.yaml
             .github/workflows/bench.yml
@@ -144,6 +150,59 @@ jobs:
       - name: The gate blocks the slowed replay
         run: node packages/scheduler/bench/tick.ts read --records records/replay --expect block
 
+  reads:
+    needs: changes
+    if: needs.changes.outputs.match == 'true'
+    name: reads of changed inputs
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@65585918a1ed98de2cc1bcaa236f3e9fb19a7771 # main
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: pnpm
+      - uses: mark1russell7/template/.github/actions/pnpm-install@65585918a1ed98de2cc1bcaa236f3e9fb19a7771 # main
+      - name: Measure the reads of changed inputs
+        run: node packages/scheduler/bench/read.ts measure --out records/reads.json
+      - name: Read the gate of the gain
+        run: node packages/scheduler/bench/read.ts read --records records/reads.json --gate gain
+      - name: Read the gate of the growth law
+        if: ${{ !cancelled() }}
+        run: node packages/scheduler/bench/read.ts read --records records/reads.json --gate growth
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: bench-reads
+          path: records/
+          if-no-files-found: error
+          retention-days: 30
+
+  # The flip of the two gates of the reads: the release 0.2.1 takes the place of the shared read. It has fewer rounds,
+  # because the reference takes many seconds at 10000 jobs.
+  reads-flip:
+    needs: changes
+    if: needs.changes.outputs.match == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@65585918a1ed98de2cc1bcaa236f3e9fb19a7771 # main
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: pnpm
+      - uses: mark1russell7/template/.github/actions/pnpm-install@65585918a1ed98de2cc1bcaa236f3e9fb19a7771 # main
+      - name: Measure the reference in the place of the shared read
+        run: node packages/scheduler/bench/read.ts measure --way reference --parts gain,growth --rounds 3 --out records/reads.json
+      - name: Each gate blocks the reference
+        run: node packages/scheduler/bench/read.ts read --records records/reads.json --expect block
+
   determinism:
     needs: changes
     if: needs.changes.outputs.match == 'true'
@@ -167,7 +226,7 @@ jobs:
   bench-ok:
     name: Bench OK
     if: ${{ !cancelled() }}
-    needs: [changes, measure, verdict, flip, determinism]
+    needs: [changes, measure, verdict, flip, reads, reads-flip, determinism]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions: {}

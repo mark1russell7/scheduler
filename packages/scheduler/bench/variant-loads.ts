@@ -1,6 +1,6 @@
 /**
- * The loads of the bench of the changed inputs. One read asks for the value volume of a plan and for the volume of the plan
- * without the speedup edges of one job, for each of a list of jobs. Thus a read of 12 jobs is 13 simulations.
+ * The loads of the bench of the changed inputs. One read asks for the value volume of a plan. For each job of a list, it
+ * also asks for the volume of the plan without the speedup edges of the job. Thus a read of 12 jobs is 13 simulations.
  *
  * - `readLoad` has the size of a read of a live queue: 445 jobs, a horizon of 30 days, 30 runs and 12 jobs with speedup edges.
  * - The count of the jobs is a parameter, for the growth law. The workers do not grow with it, so the work of a run does not grow.
