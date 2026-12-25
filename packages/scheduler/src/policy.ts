@@ -88,6 +88,11 @@ export interface PolicyDefinition {
    * It is pure: it reads only the view and the params. It has no clock, and it draws only from the seed of the view.
    */
   readonly next: (view: PolicyView, params: PolicyParams) => PolicyChoice | null;
+  /**
+   * This function gives the time for which the policy reads an ended record after its end, in milliseconds. A prune of the old records reads it.
+   * The value 0 is for a policy that reads only the records of the jobs that wait or run. A policy with no such function reads each record for all time.
+   */
+  readonly historyMs?: ((params: PolicyParams) => number) | undefined;
 }
 
 /** The definitions of the policies, by their kinds. */
@@ -163,6 +168,14 @@ export function resolvePolicy(policy: PolicySpec, registry: PolicyRegistry): Res
   if (resolved === undefined) throw new RangeError(problems.join(" "));
   return resolved;
 }
+
+/** This function gives the time for which a resolved policy reads an ended record after its end. It is infinite for a policy with no `historyMs`. */
+export function historyOf(policy: ResolvedPolicy): number {
+  return policy.definition.historyMs?.(policy.params) ?? Number.POSITIVE_INFINITY;
+}
+
+/** The `historyMs` of a policy that reads no record of an ended job. The records of the jobs that wait or run stay after a prune. */
+export const NO_HISTORY = (): number => 0;
 
 /**
  * This function gives the strategy space of the policies of a registry. The space has one stage, and each kind of

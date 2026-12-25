@@ -1,6 +1,7 @@
+import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { Job } from "./model.ts";
-import { rootOf, roomOf, startFacts, type Room } from "./room.ts";
+import { rootOf, roomOf, startFacts, startReader, type Room } from "./room.ts";
 
 const job = (id: string, extra: Partial<Job> = {}): Job => ({ id, queue: "q", size: 1, needs: { mem: 2 }, deps: [], priority: 1, affinity: null, since: 0, ...extra });
 
@@ -48,5 +49,44 @@ describe("the safe order after a start", () => {
   it("holds a start whose claim is above its need on a resource, also one that its needs do not name", () => {
     expect(startFacts(room, job("b", { needs: { mem: 3 }, claim: { mem: 8 } })).safe).toBe(false);
     expect(startFacts(room, job("b", { claim: { disk: 2 } })).safe).toBe(false);
+  });
+});
+
+describe("the reader of the starts of one tick", () => {
+  const amounts = fc.record({ mem: fc.integer({ min: -1, max: 6 }), disk: fc.integer({ min: 0, max: 3 }) }, { requiredKeys: [] }) as fc.Arbitrary<Record<string, number>>;
+  const shape = fc.record({ needs: amounts, claim: fc.option(amounts, { nil: undefined }), parent: fc.option(fc.nat(5), { nil: undefined }) });
+  const jobsOf = (prefix: string, shapes: readonly { needs: Record<string, number>; claim: Record<string, number> | undefined; parent: number | undefined }[]): Job[] =>
+    shapes.map(({ needs, claim, parent }, k) => job(`${prefix}${k}`, { needs, ...(claim === undefined ? {} : { claim }), ...(parent === undefined ? {} : { parent: `run${parent}` }) }));
+
+  it("gives the facts of `startFacts` for each job, in each room of a tick", () => {
+    fc.assert(
+      fc.property(fc.array(shape, { maxLength: 5 }), fc.array(shape, { minLength: 1, maxLength: 12 }), (runs, waits) => {
+        const running = jobsOf("run", runs);
+        const waiting = [...jobsOf("wait", waits), ...running];
+        const read = startReader();
+        // One tick has many rooms, because each pick changes the running jobs.
+        for (const some of [running, running.slice(1), []]) {
+          const room = roomOf({ mem: 8, disk: 2 }, some);
+          const facts = read(room);
+          for (const each of waiting) {
+            const { top, facts: got } = facts(each);
+            const expected = startFacts(room, each);
+            expect(top ? { ...got, root: each.id } : got).toEqual(expected);
+            expect(top).toBe(expected.root === each.id);
+          }
+        }
+      }),
+    );
+  });
+
+  it("calculates the facts one time for the jobs with the same needs and the same claim", () => {
+    const { room, reads } = counted([job("top")]);
+    const facts = startReader()(room);
+    const first = facts(job("a")).facts;
+    expect(facts(job("b")).facts).toBe(first);
+    expect(facts(job("c", { needs: { mem: 2, disk: 0 } })).facts).toBe(first);
+    expect(facts(job("d", { needs: { mem: 3 } })).facts).not.toBe(first);
+    expect(facts(job("e", { claim: { mem: 4 } })).facts).not.toBe(first);
+    expect(reads()).toBe(0);
   });
 });

@@ -12,6 +12,7 @@ The package is not on npm at this time: `"private": true` in its `package.json` 
 | --- | --- | --- |
 | `scheduler.tick` | `state`, `policy`, `now` | The picks of one tick and the next state: the value of `tick`. |
 | `scheduler.replay` | `state`, `policy`, `events` | The pick history of the events and the last state: the value of `replay`. |
+| `scheduler.prune` | `state`, `policy`, `now` and an optional `keep`: the ids of jobs that keep their records | The state without the ended records that no later tick reads, the count of the removed records, and the event for the history: the value of `pruneEnded`. |
 | `scheduler.explain` | `state`, `now` and an optional `policy` | The reason of each wait, the graph of the waits and its cycles: the value of `explain`. |
 | `scheduler.forward` | `state`, `policy`, `start`, `horizonMs` and the options of `ForwardInput` | The planned start and end of each job: the value of `forwardRun`. |
 | `scheduler.picks` | `state`, `policy`, `now` | The picks and the state of a tick, and the record of each pick: the value of `recordTick`. |
@@ -37,8 +38,12 @@ The package is not on npm at this time: `"private": true` in its `package.json` 
 | `scheduler.multiqueue` | The input of `multiqueueOrder`: `queues`, `spill`, `candidates`, `claims`, `warm`, `now`, `agingMs`, the optional `ranked`, `served` and `overdue`, and an optional `limit` | `picks`: the value of `multiqueueOrder`. The `tier` of each pick is `urgent`, `overdue` or `share`. |
 | `scheduler.multiqueueReplay` | The input of `multiqueueReplay`: `queues`, `spill`, `jobs`, `starts`, `agingMs`, `servedMs`, and the optional `running` and `overdue` | `picks` and `idle`: the value of `multiqueueReplay`. Each start of the history gets one pick, or it is in `idle`. |
 | `scheduler.worth` | `items`, and an optional `horizonDays`, `options` and `detail` | The worth of each item over a graph of impacts: the value of `worthOf` of the entry `/worth`. With `detail`, it also has the paths of one item and the edges that come in to it. |
+| `scheduler.simulate` | The input of `simulate`: `jobs`, `sizes`, `workers`, `horizonDays`, `policy`, `runs`, `seed` and the optional parts | The value curve with bands, the finish of each group, the critical index, the worth of each job and a record: the value of `simulate` of the entry `/simulate`. |
+| `scheduler.simulateCompare` | The input of `scheduler.simulate`, with `policies` (each with a `label` and a `policy`) in place of `policy` | `rows`: the value of `compareSimulations`. Each row has the paired difference of its value volume from the first policy. |
+| `scheduler.simulateReplay` | `record`: the record of a simulation, `input`: its input | `same`, the new record and the fields that differ: the value of `replaySimulation`. |
+| `scheduler.sizeFit` | `records`: the class and the days of each measured job | `laws` and `skipped`: the value of `fitSizeLaws`. The laws are a good value of `sizes` in `scheduler.simulate`. |
 
-Each time is in milliseconds and comes from the input, because the engine has no clock.
+Each time of the engine is in milliseconds, and each time of the simulator is in days. Each one comes from the input, because the engine has no clock.
 
 ## Example
 
@@ -84,6 +89,8 @@ The span and the log record of `scheduler.scenarioPolicy` have the count of the 
 
 The span and the log record of `scheduler.place` have three counts: the machines, those with the room and those that cannot take the job. `scheduler.jobs.moved` is 1 when the job leaves its home, and `scheduler.jobs.unplaced` is 1 when it has no machine. No signal of a good call holds the id of a machine.
 
+The span and the log record of `scheduler.prune` have the policy id. They have the count of the ended records of the input and the count of the removed records. No signal of a good call holds the id of a job.
+
 The procedures of the context plan have no policy id. The span and the log record of `scheduler.contextPlan` have the calls and the count of the policies. They also have the index of the choice in `CONTEXT_POLICIES` and the margin. Those of `scheduler.affinity` have the count of the candidates and of the moved candidates. Those of `scheduler.parents` have the count of the jobs, of the groups and of the groups with a parent.
 
 Those of `scheduler.levelCheck` and `scheduler.levelReorg` have the counts of the boxes, the shares, the problems and the steps. They have no id of a box or a share.
@@ -97,6 +104,8 @@ The span and the log record of `scheduler.multiqueue` have the policy id `multiq
 Those of `scheduler.multiqueueReplay` have the same policy id. They have the count of the queues, the jobs, the starts and the picks of each rule. The count `scheduler.picks.switched` tells how many times a worker changed its repository, and `scheduler.starts.idle` tells the starts with no pick.
 
 The span and the log record of `scheduler.worth` have the counts of the items and the edges, and no policy id. The count `scheduler.worth.steps` tells the steps of the iteration. `scheduler.worth.converged` is 1 when the iteration came to its end, and `scheduler.worth.capped` counts the items at the limit. No signal of a good call holds the ref of an item.
+
+The span and the log record of the simulator procedures have the counts of the jobs, the runs and the streams of new jobs. `scheduler.jobs.valued` is the count of the jobs with a worth. `scheduler.replay.same` is 1 when the replay gives the same record. Those of `scheduler.simulateCompare` have the list of the policy ids. Those of `scheduler.sizeFit` have the counts of the sizes and the classes, and no policy id. No signal of a good call holds the id of a job, a group or a size class.
 
 The package registers no provider. A host starts OpenTelemetry, for example with `@mark1russell7/otel-ts/node`. With no provider, the signals do nothing.
 
@@ -113,5 +122,6 @@ The package registers no provider. A host starts OpenTelemetry, for example with
 
 ## Limits
 
+- A simulation holds the thread until its end. Its time grows with the runs, with the jobs and with the list `worthOf`: each job of that list costs two runs for each seed. With no list, each job gets a worth. A host with a server gives an empty list, or it runs the call in a worker thread.
 - A call takes the policies of the package. A policy of a host, for example a hybrid policy, needs a registry of functions, and JSON cannot hold a function.
 - A call does not use `stateProblems`, because `explain` also answers for a state with a cycle of waits. A host checks a state from a source that it does not trust.

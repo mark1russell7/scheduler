@@ -9,13 +9,14 @@ import { forwardRun, type ForwardInput, type ForwardRun } from "./forward.ts";
 import type { Job } from "./model.ts";
 import { POLICIES } from "./policies.ts";
 import type { PolicyRegistry, PolicySpec } from "./policy.ts";
+import { capacityOf, roomOf, type Amounts } from "./room.ts";
 
 /**
  * The waits of the jobs of a run, in milliseconds. The wait of a job starts at its `since`, or at the end of its last
- * dependency when that end is later. It ends at the start of the job.
+ * dependency when that end is later. The wait of a nested job does not start before its parent. The wait ends at the start of the job.
  *
  * A job that can start but gets no pick waits to the end of the horizon. Thus a policy that holds a job back does not
- * hide its wait. A job with a dependency that does not end before the horizon has no wait.
+ * hide its wait. A job with a dependency that does not end before the horizon has no wait. A nested job whose parent does not start has none too.
  */
 export interface WaitSummary {
   /** The count of the jobs with a wait. */
@@ -48,7 +49,9 @@ export interface PolicyRow {
 function waitsOf(input: ForwardInput, run: ForwardRun): number[] {
   const ends = new Map([...Object.entries(input.outside ?? {}), ...Object.entries(run.ends)]);
   for (const record of input.state.ended) if (record.done) ends.set(record.id, record.end);
-  const readyAt = (job: Job): number => Math.max(job.since, ...job.deps.map((dep) => ends.get(dep) ?? Number.NEGATIVE_INFINITY));
+  const starts = new Map([...input.state.running.map(({ job, start }) => [job.id, start] as const), ...run.picks.map((pick) => [pick.job, pick.start] as const)]);
+  const parentAt = (job: Job): number => (job.parent === undefined ? undefined : starts.get(job.parent)) ?? Number.NEGATIVE_INFINITY;
+  const readyAt = (job: Job): number => Math.max(job.since, parentAt(job), ...job.deps.map((dep) => ends.get(dep) ?? Number.NEGATIVE_INFINITY));
   const stops = new Map(run.picks.map((pick) => [pick.job, pick.start]));
   for (const each of run.unplanned) if (each.reason.kind === "horizon") stops.set(each.job, run.horizonEnd);
   return input.state.waiting.flatMap((job) => {
@@ -57,10 +60,33 @@ function waitsOf(input: ForwardInput, run: ForwardRun): number[] {
   });
 }
 
+/** One job of a run with the time that it holds its needs, in milliseconds. */
+interface Hold {
+  readonly job: Job;
+  readonly start: number;
+  readonly end: number;
+}
+
+/**
+ * This function gives the sum of the held amount times the time of each resource, for a run with nested jobs.
+ * A nested job takes the unused needs of its parent first, so the room of the tick gives the held amounts between two times.
+ */
+function treeTotals(held: readonly Hold[], capacity: Amounts): Record<string, number> {
+  const totals: Record<string, number> = {};
+  const times = [...new Set(held.flatMap(({ start, end }) => [start, end]))].sort((a, b) => a - b);
+  for (const [index, from] of times.entries()) {
+    const to = times[index + 1];
+    if (to === undefined) break;
+    const { used } = roomOf(capacity, held.filter(({ start, end }) => start <= from && end >= to).map(({ job }) => job));
+    for (const [id, amount] of Object.entries(used)) totals[id] = (totals[id] ?? 0) + amount * (to - from);
+  }
+  return totals;
+}
+
 /** This function gives the span of a run, and the mean use of each resource over the span. */
 function useOf(input: ForwardInput, run: ForwardRun): Pick<PolicyRow, "spanMs" | "use"> {
   const jobs = new Map(input.state.waiting.map((job) => [job.id, job]));
-  const held = [
+  const held: Hold[] = [
     ...input.state.running.map(({ job }) => ({ job, start: input.start, end: run.ends[job.id] ?? run.horizonEnd })),
     ...run.picks.flatMap((pick) => {
       const job = jobs.get(pick.job);
@@ -68,8 +94,9 @@ function useOf(input: ForwardInput, run: ForwardRun): Pick<PolicyRow, "spanMs" |
     }),
   ].map(({ job, start, end }) => ({ job, start, end: Math.max(start, Math.min(end, run.horizonEnd)) }));
   const spanMs = held.reduce((last, { end }) => Math.max(last, end), input.start) - input.start;
+  const trees = held.some(({ job }) => job.parent !== undefined) ? treeTotals(held, capacityOf(input.state.resources)) : null;
   const use = input.state.resources.map(({ id, capacity }): [string, number] => {
-    const total = held.reduce((sum, { job, start, end }) => sum + (job.needs[id] ?? 0) * (end - start), 0);
+    const total = trees !== null ? (trees[id] ?? 0) : held.reduce((sum, { job, start, end }) => sum + (job.needs[id] ?? 0) * (end - start), 0);
     return [id, capacity === 0 || spanMs === 0 ? 0 : total / (capacity * spanMs)];
   });
   return { spanMs, use: Object.fromEntries(use) };

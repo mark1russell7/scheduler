@@ -166,6 +166,9 @@ A group that waits for the end of one of its own jobs cannot start, so `statePro
 
 - At each time, the jobs whose planned end is at that time or before end first. Their ends count in the load of their queues.
 - Then each free lane takes one pick, in the order of the lanes. A lane keeps the affinity key of its last job warm.
+- A group takes one free lane for each of its waiting jobs at the same time. The chosen job takes the first free lane. Each other job takes the free lane with its warm key, or else the next free lane.
+- A nested job runs inside its parent. It takes no lane, so it needs 0 of the resource of the lanes, and its pick has the lane `null`.
+- A parent ends at its planned end or at the end of its last nested job, the later of the two. With a nested job that does not start, the parent runs to the horizon.
 - Then the clock moves to the next planned end. The run stops at the horizon, or when no job waits.
 - The duration of a job is the median of its size by default. With `durations: { kind: "draw", seed }`, each job gets one seeded draw from the law of its size.
 - The jobs that run at the start hold no lane. They end at their time in `ends`.
@@ -207,7 +210,9 @@ const { picks } = forwardRun(input);
 picks.map((pick) => `${pick.lane}: ${pick.job} at ${pick.start / HOUR} h`); // ["w1: b1 at 0 h", "w2: d1 at 0 h", "w2: b2 at 1 h", "w1: d2 at 2 h"]
 ```
 
-The job `d2` starts when `b1` ends. `forwardProblems(input)` gives the problems of an input. Each job that does not start before the horizon has a reason: `outside`, `late` or `horizon`.
+The job `d2` starts when `b1` ends. `forwardProblems(input)` gives the problems of an input. Each job that does not start before the horizon has a reason: `outside`, `late`, `parent` or `horizon`. The reason `parent` tells that the parent of the job does not start.
+
+One lane becomes free at a time, so a stream of single jobs can hold back a group. Give the state a `reservation`, and the group gets its lanes after that time.
 
 ## The replay table
 
@@ -218,7 +223,7 @@ The job `d2` starts when `b1` ends. `forwardProblems(input)` gives the problems 
 - `spanMs`: the time to the last planned end of a job.
 - `use`: the part of the capacity of each resource that the jobs hold, as a mean over the span.
 
-The wait of a job starts at its `since`, or at the end of its last dependency. A job that can start but gets no pick waits to the end of the horizon. Thus a policy that holds a job back does not hide its wait.
+The wait of a job starts at its `since`, or at the end of its last dependency. The wait of a nested job does not start before its parent. A job that can start but gets no pick waits to the end of the horizon. Thus a policy that holds a job back does not hide its wait.
 
 With the `input` of the example of the forward run:
 
@@ -340,16 +345,34 @@ placement.readyMs; // 5000
 
 An event is a fact with its time, or a tick:
 
-- `submit` adds a job.
+- `submit` adds a job. It refuses a job that waits for its own end through its parent or its group, because such a job cannot start.
 - `end` tells that a job is complete.
-- `requeue` stops a job and puts it back in its queue.
+- `requeue` stops a job and puts it back in its queue. It refuses a job of a group whose waiting jobs wait for the end of that job.
+- `cancel` removes a waiting job. It refuses a job that another job depends on, and it names those jobs. The state keeps no new record.
 - `capacity` gives a resource a new capacity.
 - `warm` changes the list of the warm affinity keys.
+- `prune` removes the ended records up to the time `before`. It keeps the records that a job of the state needs, and those of the jobs of `keep`.
 - `tick` does one tick.
 
 `applyEvent(state, event)` applies one fact. `replay` applies a list of events and collects the picks of each tick. `pickDifference(expected, actual)` gives the first place where two histories differ, or `null`.
 
 To hold a history, store the first state, the policy, the events and the picks. A later replay of the stored text gives the same picks.
+
+### The prune of the ended records
+
+Each end adds a record to `ended`. A service that runs for months removes the old records, so its state keeps its size:
+
+```ts
+const { event, state: next, removed } = pruneEnded({ state, policy, now });
+if (event !== null) history.push(event);
+```
+
+- `pruneEnded` removes a record only when no later tick of the policy reads it. So the later picks are the same as without the prune.
+- The window of the policy decides: `servedWindowMs` for `multiqueue` and `windowMs` for `stride`. Most other policies read no old record.
+- `fair-share` reads each record for all time, so `pruneEnded` gives no event for it. A host can apply its own `prune` event, and the shares then lose that usage.
+- A new job can depend only on a job of the state. Give the ids of the jobs that later jobs depend on in `keep`.
+- After the prune of its record, the id of a job is free again.
+- A policy of a host tells its window with `historyMs(params)` in its `PolicyDefinition`. Without it, `pruneEnded` keeps each record.
 
 ## Policies
 
@@ -890,6 +913,9 @@ In the run without the job, the job still takes its work time first. But it give
 `compareSimulations(input, policies)` runs each policy on the same seeds. Each row has the paired difference of its volume from the first policy. `withPriorities(input, scores)` gives the rank of a score as priorities for the policy `strict-priority`. `costOfDelayScores(input)` gives the score `value-per-size` of each job, and `valuePerSizeScores` is its second name. `worthScores(input, result)` gives the score `worth-per-size`.
 
 `replaySimulation(record, input)` does the input of a stored record again. It gives `same: true` when the input has the hash of the record and the new record is the same. This holds also after a pass through JSON text. Otherwise `problems` names the fields that differ. An input with another hash does no run.
+
+The cost of a run does not grow with the dependencies of the backlog. An index holds the jobs that can start, and it changes only at a ship, a new job or a start. The jobs of a simulation have equal needs, so a tick calculates the facts of their start one time. A test counts these reads, and it fails when a tick reads the full backlog again. The speed gate in CI also times two seeded simulations of 400 jobs against the base commit.
+
 ## The worth of an item
 
 An item can make other items faster. The entry `@mark1russell7/scheduler/worth` gives the worth of each item over such a graph of impacts. It is a pure calculation with no runs and no clock:
@@ -1081,6 +1107,7 @@ plan.costs.map((cost) => [cost.policy, cost.ratio]); // continue 1, clear 0.62, 
 - Two fresh processes give the same picks for the recorded logs and for each policy of the registry. The determinism gate (`bench/replay.ts`) reads this in CI, and its flip adds a value of the process.
 - After each step of a reorg, the limits of each box fit in its capacity, on 400 seeded trees with 12 asks each. With the steps in the opposite order this test breaks a sum.
 - In no tick does a part of a group start while the rest of the group waits. Each policy of the registry and a seeded sample of hybrids keep a safe order and end each job of each load with groups. Without the group rule this test fails.
+- In a forward run with lanes, the jobs of a group start at one time, each on its own lane. A nested job runs inside the time of its parent, and each lane runs one job of the top level at a time.
 - With aging, a stream of new jobs of a high priority does not hold back a job of a low priority without end.
 - A recorded history replays pick for pick, also from stored JSON text.
 - A replay of two lists in sequence gives the result of a replay of the two lists as one list.
@@ -1125,11 +1152,9 @@ plan.costs.map((cost) => [cost.policy, cost.ratio]); // continue 1, clear 0.62, 
 
 - The claim of a job is its data. The engine does not measure it.
 - A nested job that depends on a job outside its tree can deadlock, because the claim of the tree does not hold that job.
-- The state keeps each ended record. A prune of the old records is a next step.
-- The forward run does not take nested jobs.
+- The state keeps each ended record until a `prune` event. A host does the prune, for example one time each hour.
 - The single-queue policies do not read the shares of the tree. No policy stops a running job, because the tick has no preemption.
 - An ended record has no needs. So `fair-share` and `stride` count the ended jobs of a queue, and `drf` reads only the running trees.
-- The forward run with lanes does not take a group, because each lane picks one job. A run with no lanes takes groups.
 - A tick with a limit of picks does not start a group with more jobs than the rest of the limit.
 - Conservative backfill plans with the estimates of the sizes. A run that is longer than its estimate can delay a reservation, as in EASY backfill.
 - A reorg of the levels is a plan. The host does each step and tells the engine the new capacity.

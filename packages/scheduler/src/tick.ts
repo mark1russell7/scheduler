@@ -3,7 +3,7 @@
  */
 import { deriveSeed } from "@mark1russell7/rigor-generators";
 import type { Job, RunningJob, SchedulerState } from "./model.ts";
-import { capacityOf, freeOf, groupStartFacts, rootOf, roomOf, startFacts, type StartFacts } from "./room.ts";
+import { capacityOf, freeOf, groupStartFacts, rootOf, roomOf, startReader, type StartFacts, type StartReader } from "./room.ts";
 import { POLICIES } from "./policies.ts";
 import { resolvePolicy, type PickLevel, type PolicyChoice, type PolicyRegistry, type PolicySpec, type PolicyView, type ResolvedPolicy } from "./policy.ts";
 
@@ -28,13 +28,13 @@ export interface TickResult {
 }
 
 /**
- * This function gives the time at which each complete job ended. The ends of the jobs outside the state come first,
- * and a record of the state replaces such an end.
+ * This function gives the reader of the time at which a complete job ended. A record of the state comes before the end
+ * of a job outside the state.
  */
-function doneTimes(state: SchedulerState, outside?: ReadonlyMap<string, number>): Map<string, number> {
-  const done = new Map<string, number>(outside);
+function doneTimes(state: SchedulerState, outside?: ReadonlyMap<string, number>): (id: string) => number | undefined {
+  const done = new Map<string, number>();
   for (const record of state.ended) if (record.done) done.set(record.id, record.end);
-  return done;
+  return (id) => done.get(id) ?? outside?.get(id);
 }
 
 /**
@@ -49,7 +49,7 @@ export function openJobs(state: SchedulerState, now: number, outside?: ReadonlyM
     let since = job.since;
     let open = false;
     for (const dep of job.deps) {
-      const end = done.get(dep);
+      const end = done(dep);
       if (end === undefined || end > now) open = true;
       else if (end > since) since = end;
     }
@@ -86,8 +86,15 @@ export const TICK_RULES: TickRules = { safeOrder: true };
 export interface TickOptions {
   /** The most picks of the tick. The default is no limit. */
   readonly limit?: number | undefined;
+  /** The most choices of the policy in the tick. The choice of a group is one choice. The default is no limit. */
+  readonly choices?: number | undefined;
   /** The end of each job outside the state, by id. A dependency on such a job is complete at its end. */
   readonly outside?: ReadonlyMap<string, number> | undefined;
+  /**
+   * The waiting jobs whose dependencies are complete at the time of the tick, as `openJobs` gives them. A caller with an index
+   * of these jobs gives the list, and then the tick does not read the dependencies of the whole queue.
+   */
+  readonly open?: readonly Job[] | undefined;
   /** This function gets each step of the tick that starts jobs. The records of the picks use it. It must not change the step. */
   readonly observe?: ((step: PickStep) => void) | undefined;
 }
@@ -126,6 +133,17 @@ export interface StartGate {
   readonly needed: ReadonlySet<string>;
 }
 
+/** One job that can start when the room lets it, with the facts of its start. */
+interface Candidate {
+  readonly job: Job;
+  /** With `true`, the job is the top job of its tree. */
+  readonly top: boolean;
+  /** The facts of the start. The field `root` is right for a job that is not a top job. */
+  readonly facts: StartFacts;
+  /** With `true`, the needs fit and a safe order remains. The reservation is not in this fact. */
+  readonly can: boolean;
+}
+
 /**
  * This function gives the waiting jobs of each group, in the order of the state. A job of a group that runs is not in the list.
  * With the rule `groups` off, the result is empty.
@@ -142,6 +160,8 @@ function waitingGroups(waiting: readonly Job[], running: ReadonlySet<string>, ru
  * Each job that such a job waits for through its dependencies, its parent and its group is in the set too.
  */
 function neededJobs(waiting: readonly Job[], running: ReadonlySet<string>, groups: ReadonlyMap<string, readonly Job[]>): Set<string> {
+  // Only a nested job is inside a running tree. A queue with no nested job makes no map.
+  if (!waiting.some((job) => typeof job.parent === "string")) return new Set();
   const byId = new Map(waiting.map((job) => [job.id, job]));
   const parentOf = (id: string): string | undefined => byId.get(id)?.parent;
   const insideRunning = (job: Job): boolean => {
@@ -179,77 +199,96 @@ function neededJobs(waiting: readonly Job[], running: ReadonlySet<string>, group
  *   is open and its parent runs. The facts of each job of the group are the facts of the start of the group.
  *   The sum of the claims of the group must not be above the capacity. Each job of the group starts, or no job starts.
  */
-export function startGate(state: SchedulerState, open: readonly Job[], running: readonly RunningJob[], now: number, rules: TickRules = TICK_RULES): StartGate {
+export function startGate(state: SchedulerState, open: readonly Job[], running: readonly RunningJob[], now: number, rules: TickRules = TICK_RULES, reader: StartReader = startReader()): StartGate {
   const room = roomOf(capacityOf(state.resources), running.map((run) => run.job));
+  const read = reader(room);
   const runningIds = new Set(running.map((run) => run.job.id));
   const groups = waitingGroups(state.waiting, runningIds, rules);
-  const openById = new Map(open.map((job) => [job.id, job]));
   const parentRuns = (job: Job): boolean => job.parent === undefined || runningIds.has(job.parent);
-  // The waiting jobs of the group of a job, as open jobs. The result is undefined for a job alone and for a group that cannot start yet.
-  const membersOf = (job: Job): Job[] | undefined => {
-    const members = typeof job.group === "string" ? groups.get(job.group) : undefined;
-    if (members === undefined || members.length < 2) return undefined;
-    const opened = members.flatMap((member) => {
-      const item = openById.get(member.id);
-      return item === undefined ? [] : [item];
-    });
-    return opened.length === members.length && opened.every(parentRuns) ? opened : undefined;
-  };
+  const canStart = (facts: StartFacts): boolean => facts.short.length === 0 && (facts.safe || !rules.safeOrder);
   const grouped = (job: Job): boolean => typeof job.group === "string" && (groups.get(job.group)?.length ?? 0) > 1;
-  const candidates = open.filter((job) => parentRuns(job) && (!grouped(job) || membersOf(job) !== undefined));
-  const facts = new Map<string, StartFacts>();
-  for (const job of candidates) {
-    if (facts.has(job.id)) continue;
-    const members = membersOf(job);
-    if (members === undefined) {
-      facts.set(job.id, startFacts(room, job));
-      continue;
-    }
-    const together = groupStartFacts(room, members);
-    for (const member of members) facts.set(member.id, { ...together, root: rootOf(room, member) });
-  }
-  const can = (job: Job): boolean => {
-    const fact = facts.get(job.id);
-    return fact !== undefined && fact.short.length === 0 && (fact.safe || !rules.safeOrder) && (!grouped(job) || fact.over.length === 0);
-  };
-  const top = (job: Job): boolean => facts.get(job.id)?.root === job.id;
-  const rule = state.reservation;
-  let reservation: Job | null = null;
-  if (rule !== undefined) {
-    for (const job of candidates) {
-      if (!top(job) || can(job) || now - job.since < rule.afterMs || (facts.get(job.id)?.over.length ?? 1) > 0) continue;
-      if (reservation === null || job.since < reservation.since) reservation = job;
-    }
+  // The candidates of each group, as one start. A group that cannot start yet has no entry, and its jobs are no candidates.
+  const units = new Map<string, Candidate[]>();
+  const openById = groups.size === 0 ? undefined : new Map(open.map((job) => [job.id, job]));
+  for (const [group, members] of groups) {
+    if (members.length < 2) continue;
+    const opened = members.flatMap((member) => openById?.get(member.id) ?? []);
+    if (opened.length !== members.length || !opened.every(parentRuns)) continue;
+    const together = groupStartFacts(room, opened);
+    const can = canStart(together) && together.over.length === 0;
+    units.set(group, opened.map((job) => {
+      const root = rootOf(room, job);
+      return { job, top: root === job.id, facts: { ...together, root }, can };
+    }));
   }
   const needed = neededJobs(state.waiting, runningIds, groups);
+  // The common queue has no nested job, no group and no reservation. When all its jobs can start, or none, the list stays as it is.
+  if (state.reservation === undefined && groups.size === 0 && open.every((job) => job.parent === undefined)) {
+    const can = open.map((job) => canStart(read(job).facts));
+    const none = !can.includes(true);
+    if (none || !can.includes(false)) {
+      const facts = factsOf(() => open.map((job) => ({ job, ...read(job) })));
+      return { ready: none ? [] : open, blocked: none ? open : [], reservation: null, get facts() { return facts(); }, held: new Set(), needed };
+    }
+  }
+  const candidates: Candidate[] = [];
+  for (const job of open) {
+    if (grouped(job)) {
+      const item = units.get(job.group as string)?.find((each) => each.job.id === job.id);
+      if (item !== undefined) candidates.push(item);
+    } else if (parentRuns(job)) {
+      const { top, facts } = read(job);
+      candidates.push({ job, top, facts, can: canStart(facts) });
+    }
+  }
+  const rule = state.reservation;
+  let reserved: Candidate | null = null;
+  if (rule !== undefined) {
+    for (const item of candidates) {
+      if (!item.top || item.can || now - item.job.since < rule.afterMs || item.facts.over.length > 0) continue;
+      if (reserved === null || item.job.since < reserved.job.since) reserved = item;
+    }
+  }
   const held = new Set<string>();
-  const hold = reservation === null ? undefined : facts.get(reservation.id)?.claim;
-  if (reservation !== null && hold !== undefined) {
-    const own = grouped(reservation) ? reservation.group : undefined;
-    for (const job of candidates) {
-      if (job.id === reservation.id || (own !== undefined && job.group === own) || !top(job) || needed.has(job.id)) continue;
-      const claim = facts.get(job.id)?.claim ?? {};
-      const takes = Object.entries(claim).some(([key, amount]) => amount > 0 && (hold[key] ?? 0) > 0 && freeOf(room, key) - amount < (hold[key] ?? 0));
+  if (reserved !== null) {
+    const { job: first, facts: { claim: hold } } = reserved;
+    const own = grouped(first) ? first.group : undefined;
+    for (const { job, top, facts } of candidates) {
+      if (job.id === first.id || (own !== undefined && job.group === own) || !top || needed.has(job.id)) continue;
+      const takes = Object.entries(facts.claim).some(([key, amount]) => amount > 0 && (hold[key] ?? 0) > 0 && freeOf(room, key) - amount < (hold[key] ?? 0));
       if (takes) held.add(job.id);
     }
   }
-  const alone = (job: Job): boolean => can(job) && !held.has(job.id);
+  const alone = (item: Candidate): boolean => item.can && !held.has(item.job.id);
   // A job of a group starts only when each waiting job of the group can start.
-  const starts = (job: Job): boolean => (membersOf(job) ?? [job]).every(alone);
-  return { ready: candidates.filter(starts), blocked: candidates.filter((job) => !starts(job)), reservation, facts, held, needed };
+  const ready: Job[] = [];
+  const blocked: Job[] = [];
+  for (const item of candidates) ((grouped(item.job) ? (units.get(item.job.group as string) ?? []).every(alone) : alone(item)) ? ready : blocked).push(item.job);
+  const facts = factsOf(() => candidates);
+  return { ready, blocked, reservation: reserved?.job ?? null, get facts() { return facts(); }, held, needed };
+}
+
+/**
+ * This function gives the read of the facts of the start of each job by id, with the root of each job. The first read makes the map.
+ * Only the explain query and the records of the picks read it, so a plain tick makes no map.
+ */
+function factsOf(items: () => readonly Pick<Candidate, "job" | "top" | "facts">[]): () => ReadonlyMap<string, StartFacts> {
+  let map: ReadonlyMap<string, StartFacts> | undefined;
+  return () => (map ??= new Map(items().map(({ job, top, facts }) => [job.id, top && facts.root !== job.id ? { ...facts, root: job.id } : facts])));
 }
 
 /** This function does one tick with a resolved policy. */
 export function tickWith(state: SchedulerState, policy: ResolvedPolicy, now: number, rules: TickRules = TICK_RULES, options: TickOptions = {}): TickResult {
   if (typeof now !== "number" || !Number.isFinite(now)) throw new RangeError("The time of a tick is a finite number.");
   const limit = options.limit ?? Number.POSITIVE_INFINITY;
-  const originals = new Map(state.waiting.map((job) => [job.id, job]));
-  let open = openJobs(state, now, options.outside);
+  const originalOf = (id: string): Job | undefined => state.waiting.findLast((job) => job.id === id);
+  const reader = startReader();
+  let open = options.open ?? openJobs(state, now, options.outside);
   let running: readonly RunningJob[] = state.running;
   const seed = deriveSeed(state.seed, `tick ${state.ticks}`);
   const picks: JobPick[] = [];
-  while (picks.length < limit) {
-    const gate = startGate(state, open, running, now, rules);
+  for (let choices = options.choices ?? Number.POSITIVE_INFINITY; choices > 0 && picks.length < limit; choices -= 1) {
+    const gate = startGate(state, open, running, now, rules, reader);
     const { ready, blocked, needed } = gate;
     if (ready.length === 0) break;
     const room = roomOf(capacityOf(state.resources), running.map((run) => run.job));
@@ -268,22 +307,23 @@ export function tickWith(state: SchedulerState, policy: ResolvedPolicy, now: num
     };
     const choice = policy.definition.next(view, policy.params);
     if (choice === null) break;
-    const job = originals.get(choice.job);
+    const job = originalOf(choice.job);
     if (job === undefined || !ready.some((item) => item.id === choice.job)) {
       throw new RangeError(`The policy ${policy.definition.kind} chose the job ${String(choice.job)}, which cannot start now.`);
     }
     // The choice of one job of a group starts each ready job of the group: the chosen job first, then the others in the order of the state.
     const group = rules.groups === false ? undefined : job.group;
-    const members = group === undefined ? [job] : [job, ...ready.filter((item) => item.group === group && item.id !== job.id).map((item) => originals.get(item.id) ?? item)];
+    const members = group === undefined ? [job] : [job, ...ready.filter((item) => item.group === group && item.id !== job.id).map((item) => originalOf(item.id) ?? item)];
     if (picks.length + members.length > limit) break;
     options.observe?.({ tick: state.ticks, now, waiting: state.waiting, gate, choice, members, rules });
     running = [...running, ...members.map((member) => ({ job: member, start: now }))];
+    for (const member of members) picks.push({ tick: state.ticks, at: now, job: member.id, queue: member.queue, levels: choice.levels ?? [] });
+    if (picks.length >= limit) break;
     const ids = new Set(members.map((member) => member.id));
     open = open.filter((item) => !ids.has(item.id));
-    for (const member of members) picks.push({ tick: state.ticks, at: now, job: member.id, queue: member.queue, levels: choice.levels ?? [] });
   }
   const started = new Set(picks.map((pick) => pick.job));
-  return { picks, state: { ...state, waiting: state.waiting.filter((job) => !started.has(job.id)), running, ticks: state.ticks + 1 } };
+  return { picks, state: { ...state, waiting: started.size === 0 ? state.waiting : state.waiting.filter((job) => !started.has(job.id)), running, ticks: state.ticks + 1 } };
 }
 
 /**

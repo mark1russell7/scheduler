@@ -5,11 +5,12 @@
 import { readFileSync } from "node:fs";
 import { runLimit, type JobRecords, type PairedTime } from "@mark1russell7/rigor-bench";
 import { describe, expect, it } from "vitest";
-import { REPLAYS, eventLoad, historyLoad, replayWork } from "../bench/replay-loads.ts";
+import { REPLAYS, eventLoad, historyLoad, replayWork, simulationLoad } from "../bench/replay-loads.ts";
 import { MIN_LIMIT_JOBS, REPLAY_RUNG, caseId, parseCase, tickRead } from "../bench/tick-gate.ts";
 import { LOAD_NOW, RUNGS, tickLoad } from "../bench/tick-loads.ts";
 import { POLICIES, readyJobs, replay, stateProblems, tick } from "./index.ts";
 import { multiqueueReplay } from "./multiqueue/index.ts";
+import { simulate, simulationProblems } from "./simulate/index.ts";
 
 const POLICY_NAMES = [...POLICIES.keys()];
 
@@ -58,7 +59,7 @@ describe("the loads of the tick bench", () => {
 });
 
 describe("the replays of the speed bench", () => {
-  const engine = { replay, multiqueueReplay };
+  const engine = { replay, multiqueueReplay, simulate };
 
   it("has 5 or more replays, because the noise band of the gate needs 5 cases", () => {
     expect(REPLAYS.length).toBeGreaterThanOrEqual(5);
@@ -80,6 +81,9 @@ describe("the replays of the speed bench", () => {
     expect(eventLoad(1)).not.toEqual(eventLoad());
     expect(historyLoad(80)).toEqual(historyLoad(80));
     expect(historyLoad(80, 1)).not.toEqual(historyLoad(80));
+    expect(simulationLoad("fifo")).toEqual(simulationLoad("fifo"));
+    expect(simulationLoad("fifo", 1)).not.toEqual(simulationLoad("fifo"));
+    expect(simulationProblems(simulationLoad("fifo"))).toEqual([]);
     expect(new Set(eventLoad().events.map((event) => event.type))).toEqual(new Set(["submit", "capacity", "tick"]));
   });
 });

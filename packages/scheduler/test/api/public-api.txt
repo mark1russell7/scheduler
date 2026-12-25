@@ -113,6 +113,8 @@ type PoolOptions: build/index.d.ts#PoolOptions
 type PoolReadingsOptions: build/index.d.ts#PoolReadingsOptions
 type PoolSummary: build/index.d.ts#PoolSummary
 type PortfolioPick: build/index.d.ts#PortfolioPick
+type PruneInput: build/index.d.ts#PruneInput
+type Pruned: build/index.d.ts#Pruned
 type Queue: build/policy.chunk.d.ts#Queue
 type QueueShare: build/kernel.chunk.d.ts#QueueShare
 type QueueTree: build/policy.chunk.d.ts#QueueTree
@@ -184,6 +186,7 @@ placeJob: build/index.d.ts#placeJob
 planPicks: build/index.d.ts#planPicks
 planValue: build/index.d.ts#planValue
 policyConfig: build/policy.chunk.d.ts#policyConfig
+policyHistoryMs: build/index.d.ts#policyHistoryMs
 policyOf: build/policy.chunk.d.ts#policyOf
 policyProblems: build/policy.chunk.d.ts#policyProblems
 policyRegistry: build/policy.chunk.d.ts#policyRegistry
@@ -194,6 +197,7 @@ poolAccount: build/index.d.ts#poolAccount
 poolOf: build/index.d.ts#poolOf
 poolSummary: build/index.d.ts#poolSummary
 poolText: build/index.d.ts#poolText
+pruneEnded: build/index.d.ts#pruneEnded
 queuePaths: build/policy.chunk.d.ts#queuePaths
 readyJobs: build/index.d.ts#readyJobs
 recordTick: build/index.d.ts#recordTick
@@ -791,6 +795,10 @@ type FactEvent = {
   readonly at: number;
   readonly job: string;
 } | {
+  readonly type: "cancel";
+  readonly at: number;
+  readonly job: string;
+} | {
   readonly type: "capacity";
   readonly at: number;
   readonly resource: string;
@@ -799,6 +807,11 @@ type FactEvent = {
   readonly type: "warm";
   readonly at: number;
   readonly keys: readonly string[];
+} | {
+  readonly type: "prune";
+  readonly at: number;
+  readonly before: number;
+  readonly keep?: readonly string[] | undefined;
 };
 
 ### build/index.d.ts#ForwardDurations
@@ -1264,6 +1277,23 @@ interface PoolSummary {
 ### build/index.d.ts#PortfolioPick
 type PortfolioPick = "vote" | "oldest" | "priority" | "deadline";
 
+### build/index.d.ts#PruneInput
+interface PruneInput {
+  readonly state: SchedulerState;
+  readonly policy: PolicySpec;
+  readonly now: number;
+  readonly keep?: readonly string[] | undefined;
+}
+
+### build/index.d.ts#Pruned
+interface Pruned {
+  readonly event: Extract<FactEvent, {
+    readonly type: "prune";
+  }> | null;
+  readonly removed: number;
+  readonly state: SchedulerState;
+}
+
 ### build/index.d.ts#RecordedTick
 interface RecordedTick extends TickResult {
   readonly records: readonly PickRecord[];
@@ -1376,6 +1406,9 @@ type UnplannedReason = {
   readonly jobs: readonly string[];
 } | {
   readonly kind: "late";
+  readonly jobs: readonly string[];
+} | {
+  readonly kind: "parent";
   readonly jobs: readonly string[];
 } | {
   readonly kind: "horizon";
@@ -1512,6 +1545,9 @@ export declare function planPicks(input: PlanInput, registry?: PolicyRegistry): 
 ### build/index.d.ts#planValue
 export declare function planValue(input: PlanValueInput): PlanValue;
 
+### build/index.d.ts#policyHistoryMs
+export declare function policyHistoryMs(policy: PolicySpec, registry?: PolicyRegistry): number;
+
 ### build/index.d.ts#policyTable
 export declare function policyTable(input: Omit<ForwardInput, "policy">, policies: readonly PolicySpec[], registry?: PolicyRegistry): PolicyRow[];
 
@@ -1529,6 +1565,9 @@ export declare function poolSummary(pool: Pool): PoolSummary;
 
 ### build/index.d.ts#poolText
 export declare function poolText(pool: PoolSummary, user?: string): string;
+
+### build/index.d.ts#pruneEnded
+export declare function pruneEnded(input: PruneInput, registry?: PolicyRegistry): Pruned;
 
 ### build/index.d.ts#readyJobs
 export declare function readyJobs(state: SchedulerState, now?: number): Job[];
@@ -1888,6 +1927,7 @@ export interface PolicyDefinition {
   readonly kind: string;
   readonly params: readonly SpaceParam[];
   readonly next: (view: PolicyView, params: PolicyParams) => PolicyChoice | null;
+  readonly historyMs?: ((params: PolicyParams) => number) | undefined;
 }
 
 ### build/policy.chunk.d.ts#PolicyParams

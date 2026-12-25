@@ -149,8 +149,6 @@ describe("forwardProblems", () => {
     expect(problems(laneInput([], ["L1"], { ends: { r: START - 1 } }, { running: free }))).toEqual(["The planned end of the job r is not a finite time after its start."]);
     expect(problems(laneInput([], ["L1"], { ends: { other: START } }))).toEqual(["The planned end of other is for a job that does not run at the start."]);
     expect(problems(laneInput([job("w", 1)], ["L1"], { outside: { w: START } }))).toEqual(["The job w is in the state, so it has no end outside the state."]);
-    const nested = laneInput([job("w", 1), job("n", 1, { parent: "w" })], ["L1"]);
-    expect(problems(nested)).toContain("The job n runs inside the job w. The forward run does not take nested jobs.");
     expect(problems(laneInput([job("w", { family: "lognormal", mu: 0, sigma: 1 })], ["L1"], { durations: { kind: "quantile", p: 1 } }))).toEqual([
       "The job w has a duration that is not a finite number of 0 or more.",
     ]);

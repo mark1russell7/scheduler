@@ -105,7 +105,7 @@ export type Intent =
       readonly affinity: number | null;
       readonly age: number;
     }
-  | { readonly kind: "end" | "requeue"; readonly index: number }
+  | { readonly kind: "end" | "requeue" | "cancel"; readonly index: number }
   | { readonly kind: "capacity"; readonly resource: number; readonly capacity: number }
   | { readonly kind: "warm"; readonly keys: readonly number[] }
   | { readonly kind: "tick"; readonly wait: number };
@@ -141,7 +141,9 @@ function eventOf(state: SchedulerState, intent: Intent, at: number, count: numbe
       const leaves = [...queuePaths(state.tree).keys()];
       const queue = leaves[intent.queue % Math.max(1, leaves.length)];
       if (queue === undefined) return null;
-      const known = [...state.waiting.map((job) => job.id), ...state.running.map((run) => run.job.id), ...state.ended.map((record) => record.id)];
+      const live = [...state.waiting, ...state.running.map((run) => run.job)].map((job) => job.id);
+      // A job that stopped and left the state with a cancel does not end, so no new job depends on it.
+      const known = [...live, ...state.ended.filter((record) => record.done || live.includes(record.id)).map((record) => record.id)];
       const deps = [...new Set(intent.deps.flatMap((dep) => (known.length === 0 ? [] : [known[dep % known.length] ?? ""])))];
       const needs = Object.fromEntries(state.resources.flatMap((resource, i) => ((intent.needs[i] ?? 0) > 0 ? [[resource.id, intent.needs[i] ?? 0]] : [])));
       const affinity = intent.affinity === null ? null : (KEYS[intent.affinity % KEYS.length] ?? null);
@@ -151,6 +153,11 @@ function eventOf(state: SchedulerState, intent: Intent, at: number, count: numbe
     case "requeue": {
       const run = state.running[intent.index % Math.max(1, state.running.length)];
       return run === undefined ? null : { type: intent.kind, at, job: run.job.id };
+    }
+    case "cancel": {
+      const free = state.waiting.filter((job) => state.waiting.every((other) => !other.deps.includes(job.id)));
+      const job = free[intent.index % Math.max(1, free.length)];
+      return job === undefined ? null : { type: "cancel", at, job: job.id };
     }
     case "capacity": {
       const resource = state.resources[intent.resource % Math.max(1, state.resources.length)];
@@ -242,6 +249,7 @@ export const intentArb: fc.Arbitrary<Intent> = fc.oneof(
   { weight: 4, arbitrary: fc.record({ kind: fc.constant("tick" as const), wait: fc.integer({ min: 0, max: 600 }) }) },
   { weight: 3, arbitrary: fc.record({ kind: fc.constant("end" as const), index: fc.nat({ max: 20 }) }) },
   { weight: 1, arbitrary: fc.record({ kind: fc.constant("requeue" as const), index: fc.nat({ max: 20 }) }) },
+  { weight: 1, arbitrary: fc.record({ kind: fc.constant("cancel" as const), index: fc.nat({ max: 20 }) }) },
   { weight: 1, arbitrary: fc.record({ kind: fc.constant("capacity" as const), resource: fc.nat({ max: 2 }), capacity: fc.integer({ min: 0, max: 6 }) }) },
   { weight: 1, arbitrary: fc.record({ kind: fc.constant("warm" as const), keys: fc.array(fc.nat({ max: 2 }), { maxLength: 3 }) }) },
 );

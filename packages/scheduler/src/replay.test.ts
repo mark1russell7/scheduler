@@ -106,6 +106,50 @@ describe("the events", () => {
     expect(() => applyEvent(started, { type: "requeue", at: T, job: "b1" })).toThrow(new RangeError("The job b1 ends before its start."));
   });
 
+  it("removes a waiting job with a cancel, and keeps no record of it", () => {
+    const state = replay(INITIAL, POLICY, EVENTS.slice(0, 5)).state;
+    expect(state.waiting.map((item) => item.id)).toEqual(["a2", "b2"]);
+    const next = applyEvent(state, { type: "cancel", at: T + 2 * MINUTE, job: "a2" });
+    expect(next).toEqual({ ...state, waiting: [job("b2", { queue: "b", deps: ["a1"] })] });
+    // The id is free again, because the job had no run.
+    expect(applyEvent(next, { type: "submit", at: T + 2 * MINUTE, job: job("a2") }).waiting.map((item) => item.id)).toEqual(["b2", "a2"]);
+  });
+
+  it("refuses a cancel of a job that does not wait, and names each job that needs the job", () => {
+    const cancel = (state: SchedulerState, id: string) => (): SchedulerState => applyEvent(state, { type: "cancel", at: T + HOUR, job: id });
+    const state = replay(INITIAL, POLICY, EVENTS.slice(0, 7)).state;
+    expect(cancel(state, "b1")).toThrow(new RangeError("The job b1 does not wait."));
+    expect(cancel(state, "a1")).toThrow(new RangeError("The job a1 does not wait."));
+    expect(cancel(state, "nobody")).toThrow(new RangeError("The job nobody does not wait."));
+    expect(cancel(state, undefined as unknown as string)).toThrow(new RangeError("A cancel event names its job with a text."));
+    const waiting = [job("a1"), job("a2", { deps: ["a1"] }), job("a3", { deps: ["a2", "a1"] }), job("a4", { parent: "a3" })];
+    const chain = { ...INITIAL, waiting };
+    expect(stateProblems(chain)).toEqual([]);
+    expect(cancel(chain, "a1")).toThrow(new RangeError("The jobs a2, a3 depend on the job a1. They are cancelled first."));
+    expect(cancel(chain, "a3")).toThrow(new RangeError("The job a3 has the nested jobs a4. They are cancelled first."));
+    // The jobs go in the order that the messages give.
+    const events = ["a4", "a3", "a2", "a1"].map((id): FactEvent => ({ type: "cancel", at: T, job: id }));
+    expect(events.reduce(applyEvent, chain)).toEqual(INITIAL);
+  });
+
+  it("starts the other waiting jobs of a group after a cancel of one of them", () => {
+    const waiting = [job("g1", { group: "g" }), job("g2", { group: "g" }), job("g3", { group: "g" })];
+    const state = applyEvent({ ...INITIAL, waiting }, { type: "cancel", at: T, job: "g3" });
+    // The group of three jobs does not fit in the two slots. The group of two jobs does.
+    expect(replay({ ...INITIAL, waiting }, POLICY, [{ type: "tick", at: T }]).picks).toEqual([]);
+    expect(replay(state, POLICY, [{ type: "tick", at: T }]).picks.map((item) => item.job)).toEqual(["g1", "g2"]);
+  });
+
+  it("refuses a new job that depends on a job that stopped and was cancelled", () => {
+    const back = applyEvent(replay(INITIAL, POLICY, EVENTS.slice(0, 5)).state, { type: "requeue", at: T + 2 * MINUTE, job: "b1" });
+    const state = applyEvent(back, { type: "cancel", at: T + 3 * MINUTE, job: "b1" });
+    expect(state.ended).toEqual([{ id: "b1", queue: "b", start: T + MINUTE, end: T + 2 * MINUTE, done: false }]);
+    expect(stateProblems(state)).toEqual([]);
+    const submit = { type: "submit", at: T + 4 * MINUTE, job: job("new", { deps: ["b1", "a1"] }) } as const;
+    expect(() => applyEvent(state, submit)).toThrow(new RangeError("The job new depends on the job b1, which stopped and does not wait."));
+    expect(() => applyEvent(back, submit)).not.toThrow();
+  });
+
   it("sets the capacity of a resource, and adds a resource with a new id", () => {
     expect(applyEvent(INITIAL, { type: "capacity", at: T, resource: "slot", capacity: 0 }).resources).toEqual([{ id: "slot", capacity: 0 }]);
     expect(applyEvent(INITIAL, { type: "capacity", at: T, resource: "disk", capacity: 5 }).resources).toEqual([{ id: "slot", capacity: 2 }, { id: "disk", capacity: 5 }]);

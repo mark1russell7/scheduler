@@ -221,6 +221,57 @@ export function startFacts(room: Room, job: Job): StartFacts {
   return { root, draw, claim: tree.claim, short, over, safe: safeAfter(room, before, tree) };
 }
 
+/** The facts of the start of one job, as `startReader` gives them. */
+export interface StartRead {
+  /** With `true`, the job is the top job of its tree. The field `root` of the facts can then have the id of an equal job. */
+  readonly top: boolean;
+  readonly facts: StartFacts;
+}
+
+/** The reader of the starts of one tick. It gives the function that reads each job in one room. */
+export type StartReader = (room: Room) => (job: Job) => StartRead;
+
+/**
+ * This function makes the reader of the starts of one tick. Two jobs of the top level with the same needs and the same claim
+ * have the same facts in one room. The reader calculates them one time for each room, so a long queue costs little.
+ *
+ * The reader knows the needs of a job by the object. Make a new reader for each tick, because a host can change a record between two ticks.
+ */
+export function startReader(): StartReader {
+  const texts = new Map<string, number>();
+  const shapes = new Map<unknown, Map<unknown, number>>();
+  // The number of the shape of a job: the good amounts of its needs and of its claim, in the order of their keys.
+  const shapeOf = (job: Job): number => {
+    let claims = shapes.get(job.needs);
+    if (claims === undefined) shapes.set(job.needs, (claims = new Map<unknown, number>()));
+    let shape = claims.get(job.claim);
+    if (shape === undefined) {
+      const text = JSON.stringify([Object.entries(amountsOf(job.needs)), Object.entries(amountsOf(job.claim))]);
+      shape = texts.get(text) ?? texts.size;
+      texts.set(text, shape);
+      claims.set(job.claim, shape);
+    }
+    return shape;
+  };
+  return (room) => {
+    const roots = new Set(room.trees.map((tree) => tree.root));
+    const known: (StartRead | undefined)[] = [];
+    let last: { readonly needs: unknown; readonly claim: unknown; readonly read: StartRead } | undefined;
+    return (job) => {
+      // A nested job changes the tree of its top job, so its facts are its own.
+      if (typeof job.parent === "string" || roots.has(job.id)) {
+        const facts = startFacts(room, job);
+        return { top: facts.root === job.id, facts };
+      }
+      // Two jobs in a row often have the same objects, for example the jobs of a simulation.
+      if (last !== undefined && last.needs === job.needs && last.claim === job.claim) return last.read;
+      const read = (known[shapeOf(job)] ??= { top: true, facts: startFacts(room, job) });
+      last = { needs: job.needs, claim: job.claim, read };
+      return read;
+    };
+  };
+}
+
 /**
  * This function gives the facts of the start of the jobs of one group together, as one start. The root is the root of the first job.
  *

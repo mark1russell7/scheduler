@@ -166,13 +166,23 @@ export const policySchema: z.ZodType<PolicySpec> = z.looseObject({
   params: policyParams.optional(),
 });
 
+/** The schema of the event that removes the old ended records. */
+export const pruneEventSchema: z.ZodObject<{ type: z.ZodLiteral<"prune">; at: z.ZodNumber; before: z.ZodNumber; keep: z.ZodOptional<z.ZodArray<z.ZodString>> }, z.core.$loose> = z.looseObject({
+  type: z.literal("prune"),
+  at: z.number(),
+  before: z.number(),
+  keep: z.array(z.string()).optional(),
+});
+
 /** The schema of one event of a replay. */
 export const eventSchema: z.ZodType<SchedulerEvent> = z.discriminatedUnion("type", [
   z.looseObject({ type: z.literal("submit"), at: z.number(), job }),
   z.looseObject({ type: z.literal("end"), at: z.number(), job: z.string() }),
   z.looseObject({ type: z.literal("requeue"), at: z.number(), job: z.string() }),
+  z.looseObject({ type: z.literal("cancel"), at: z.number(), job: z.string() }),
   z.looseObject({ type: z.literal("capacity"), at: z.number(), resource: z.string(), capacity: z.number() }),
   z.looseObject({ type: z.literal("warm"), at: z.number(), keys: z.array(z.string()) }),
+  pruneEventSchema,
   z.looseObject({ type: z.literal("tick"), at: z.number() }),
 ]);
 
@@ -208,7 +218,7 @@ const runShape = {
     .optional()
     .describe("The rule of the durations. The default is the median of each size"),
   lanes: z.looseObject({ resource: z.string(), lanes: z.array(z.looseObject({ id: z.string(), warm: z.string().nullable().optional() })) }).optional(),
-  ends: amounts.optional().describe("The planned end of each job that runs at the start"),
+  ends: amounts.optional().describe("The planned end of each job that runs at the start. A job with nested jobs does not end before its last nested job"),
   outside: amounts.optional().describe("The planned end of each dependency outside the state"),
 };
 
@@ -273,6 +283,7 @@ const unplanned = z.looseObject({
   reason: z.discriminatedUnion("kind", [
     z.looseObject({ kind: z.literal("outside"), jobs: z.array(z.string()) }),
     z.looseObject({ kind: z.literal("late"), jobs: z.array(z.string()) }),
+    z.looseObject({ kind: z.literal("parent"), jobs: z.array(z.string()) }),
     z.looseObject({ kind: z.literal("horizon") }),
   ]),
 });

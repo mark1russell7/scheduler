@@ -5,6 +5,7 @@
  */
 import type { Explanation, Job, PassReason, PickLevel, PolicySpec, QueueTree, SchedulerEvent, SchedulerState } from "@mark1russell7/scheduler";
 import type { ContextTerms, TopologyPoint } from "@mark1russell7/scheduler/topology";
+import type { Simulation, SimulationInput } from "@mark1russell7/scheduler/simulate";
 import type * as z from "zod";
 import {
   affinityInputSchema,
@@ -31,8 +32,18 @@ import {
   scenarioRunOutputSchema,
   scenarioScoresInputSchema,
   scenarioScoresOutputSchema,
+  simulateCompareInputSchema,
+  simulateCompareOutputSchema,
+  simulateInputSchema,
+  simulateOutputSchema,
+  simulateReplayInputSchema,
+  simulateReplayOutputSchema,
+  sizeFitInputSchema,
+  sizeFitOutputSchema,
   worthInputSchema,
   worthOutputSchema,
+  pruneInputSchema,
+  pruneOutputSchema,
 } from "../src/index.ts";
 import {
   compareInputSchema,
@@ -118,8 +129,10 @@ const events: SchedulerEvent[] = [
   { type: "submit", at: 0, job: oneJob },
   { type: "end", at: 1, job: "j9" },
   { type: "requeue", at: 2, job: "j9" },
+  { type: "cancel", at: 2, job: "j9" },
   { type: "capacity", at: 3, resource: "cpu", capacity: 2 },
   { type: "warm", at: 4, keys: ["k"] },
+  { type: "prune", at: 5, before: 4, keep: ["old"] },
   { type: "tick", at: 5 },
 ];
 
@@ -175,6 +188,7 @@ const explanation: Explanation = {
 const unplanned = [
   { job: "j4", reason: { kind: "outside", jobs: ["other"] } },
   { job: "j5", reason: { kind: "late", jobs: ["j1"] } },
+  { job: "j6", reason: { kind: "parent", jobs: ["j4"] } },
   { job: "j6", reason: { kind: "horizon" } },
 ] as const;
 
@@ -224,10 +238,41 @@ const flatCandidate = { ref: "c1", queue: "a", priority: 0, repo: "r", affinity:
 const multiqueue = { queues: [{ id: "a", share: 1, first: true }], spill: "a", candidates: [flatCandidate], ranked: true, claims: { a: 1 }, served: { a: 2 }, warm: ["r"], now: 5, agingMs: 1, limit: 3 };
 
 /** The full documents of each schema with a known shape. The input of `scheduler.scenarioPolicy` takes a block of any form, so it is not here. */
+const simulationRun: Omit<SimulationInput, "policy"> = {
+  jobs: [{ id: "j1", size: "S", value: 1, deps: ["j0"], group: "g", queue: "a", priority: 1, deadline: 9, since: -1 }, { id: "j0", size: 2 }],
+  sizes: { S: { median: 1, spread: 0.5 } },
+  workers: [{ day: 0, count: 2 }],
+  horizonDays: 10,
+  runs: 3,
+  seed: 1,
+  review: { delay: { median: 1, spread: 0 }, fixChance: 0.5, fixDelay: { median: 1, spread: 0 }, maxRounds: 2 },
+  speedups: [{ kind: "workers" as const }, { kind: "queue" as const, queue: "a" }, { kind: "group" as const, group: "g" }, { kind: "review" as const }].map((target) => ({ job: "j0", factor: 2, target })),
+  arrivals: [{ id: "new", rate: 1, size: "S", value: 1, queue: "a", group: "g", priority: 1 }],
+  tree: { queues: [{ id: "a", share: 1 }], spill: null },
+  worthDays: 5,
+  worthOf: ["j1"],
+  window: 3,
+  keepRuns: true,
+};
+const interval = { estimate: 1, low: 0.5, high: 2, level: 0.95, n: 3 };
+const dayBands = [{ p10: 1, p50: 2, p90: 3 }];
+const valueCurve = { days: [0], value: dayBands, velocity: dayBands, acceleration: dayBands };
+const simulation: Simulation = {
+  curve: valueCurve,
+  volume: interval,
+  groups: [{ group: "g", p50: 1, p80: 2, finished: 1, chain: { j1: 1 } }, { group: "late", p50: null, p80: null, finished: 0, chain: {} }],
+  critical: { j1: 1 },
+  worth: [{ job: "j1", ...interval }],
+  record: { schema: "scheduler-simulation/1", input: "hash", policy, seed: 1, seeds: [5], horizonDays: 10, worthDays: 5, curve: valueCurve, volume: interval, worth: [{ job: "j1", ...interval }] },
+  runs: [{ seed: 5, starts: { j1: 1, j0: null }, ships: { j1: 2, j0: null }, volume: 4 }],
+};
+
 export const SCHEMA_DOCUMENTS: readonly SchemaDocuments[] = [
   full("the input of tick", tickInputSchema, { state, policy, now: 1 }),
   full("the output of tick", tickOutputSchema, { picks: [pick], state }),
   full("the input of replay", replayInputSchema, { state, policy, events }),
+  full("the input of prune", pruneInputSchema, { state, policy, now: 5, keep: ["old"] }),
+  full("the output of prune", pruneOutputSchema, { event: { type: "prune", at: 5, before: 4, keep: ["old"] }, removed: 1, state }),
   full("the input of explain", explainInputSchema, { state, policy, now: 1 }),
   full("the output of explain", explainOutputSchema, explanation),
   full("the input of forward", forwardInputSchema, { ...run, policy }, { ...drawn, policy }),
@@ -371,4 +416,12 @@ export const SCHEMA_DOCUMENTS: readonly SchemaDocuments[] = [
     capped: 0,
     detail: { ref: "i1", paths: [{ refs: ["i1", "g"], worth: 1 }], edgesIn: [{ from: "i2", to: "i1", factor: 2, worth: 1 }] },
   }),
+  full("the input of simulate", simulateInputSchema, { ...simulationRun, policy }, { ...simulationRun, workers: 2, policy }),
+  full("the output of simulate", simulateOutputSchema, simulation),
+  full("the input of simulateCompare", simulateCompareInputSchema, { ...simulationRun, policies: [{ label: "one", policy }] }),
+  full("the output of simulateCompare", simulateCompareOutputSchema, { rows: [{ label: "one", simulation, difference: interval }] }),
+  full("the input of simulateReplay", simulateReplayInputSchema, { record: simulation.record, input: { ...simulationRun, policy } }),
+  full("the output of simulateReplay", simulateReplayOutputSchema, { same: false, record: simulation.record, problems: ["volume"] }),
+  full("the input of sizeFit", sizeFitInputSchema, { records: [{ size: "S", days: 1 }] }),
+  full("the output of sizeFit", sizeFitOutputSchema, { laws: { S: { median: 1, spread: 0.5, n: 4 } }, skipped: [{ size: "L", reason: "a reason" }] }),
 ];

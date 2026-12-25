@@ -430,3 +430,37 @@ describe("the rank of the entries of one level", () => {
     expect(multiqueueOrder(input).map((pick) => pick.candidate.ref)).toEqual(["a/p0", "a/worth"]);
   });
 });
+
+describe("one pick of a long queue", () => {
+  const entryArb = fc.record({ queue: fc.nat(3), priority: fc.nat(2), affinity: fc.option(fc.constantFrom(...KEYS), { nil: null }), hours: fc.integer({ min: 0, max: 60 }), overlap: fc.nat(2) });
+
+  it("is the first pick of the full order", () => {
+    fc.assert(
+      fc.property(fc.array(entryArb, { maxLength: 30 }), fc.boolean(), fc.boolean(), fc.subarray(KEYS), (items, ranked, first, warm) => {
+        const input = level({
+          queues: [0, 1, 2].map((k) => ({ id: `q${k}`, share: 1 + k, ...(first && k === 2 ? { first: true } : {}) })),
+          spill: "q0",
+          entries: items.map((item, k) => entry(`e${k}`, `q${item.queue}`, { priority: item.priority, affinity: item.affinity, since: NOW - item.hours * HOUR, overlap: item.overlap })),
+          running: { q1: 2 },
+          warm,
+          agingMs: 24 * HOUR,
+          overdue: { afterMs: 30 * HOUR, maxPriority: 1 },
+          ranked,
+        });
+        expect(shareOrder(input, 1)).toEqual(shareOrder(input).slice(0, 1));
+      }),
+    );
+  });
+
+  it("does not sort the entries", () => {
+    // Each comparison of a sort reads the priority of two entries. One look at each entry reads its priority a few times.
+    let reads = 0;
+    const entries = Array.from({ length: 1000 }, (_, k): Entry => {
+      const priority = (k * 7919) % 1000;
+      return { ...entry(`e${k}`, "q0"), get priority() { return (reads += 1) > 0 ? priority : 0; } };
+    });
+    const pick = shareOrder(level({ queues: [{ id: "q0", share: 1 }], entries }), 1)[0];
+    expect(pick?.entry.ref).toBe("e0");
+    expect(reads).toBeLessThan(5 * entries.length);
+  });
+});

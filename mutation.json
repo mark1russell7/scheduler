@@ -36,6 +36,7 @@
           "src/policies.ts",
           "src/policy.ts",
           "src/pool.ts",
+          "src/prune.ts",
           "src/rank.ts",
           "src/replay.ts",
           "src/scenario-policy.ts",

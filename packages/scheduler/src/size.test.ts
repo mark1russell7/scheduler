@@ -1,3 +1,4 @@
+import { distributionOf, random, remainderQuantile } from "@mark1russell7/rigor-generators";
 import { describe, expect, it } from "vitest";
 import { sizeProblem, sizeQuantile, sizeRemaining, type JobSize } from "./size.ts";
 
@@ -69,6 +70,21 @@ describe("the size of a job", () => {
     expect(sizeRemaining(law, 0, 0.5, 3)).toBe(sizeQuantile(law, 0.5, 3));
     // The size of a job that ran for a time is above that time, so the done part and the rest are above the plain quantile.
     expect(sizeRemaining(law, 2, 0.5, 3) + 2).toBeGreaterThan(sizeQuantile(law, 0.5, 3));
+  });
+
+  it("gives the distance to the next measured size at the probability 0", () => {
+    const measured: JobSize = { family: "recorded", values: [5, 1, 3, 2, 4] };
+    // The sizes above 2 are 3, 4 and 5. The least rest is 1, and not 0.
+    expect(sizeRemaining(measured, 2, 0)).toBe(1);
+    expect(sizeRemaining(measured, 2.5, 0)).toBe(0.5);
+    expect(sizeRemaining(measured, 5, 0)).toBe(0);
+  });
+
+  it("gives the value of the home function, and a rest also for a done part that is not finite", () => {
+    const law = { family: "lognormal", mu: 1, sigma: 0.8 } as const;
+    for (const done of [0.01, 1, 4, 40]) for (const p of [0, 0.2, 0.5, 0.95]) expect(sizeRemaining(law, done, p)).toBe(remainderQuantile(distributionOf(law, random(0)), done, p));
+    expect(sizeRemaining(law, Number.POSITIVE_INFINITY, 0.5)).toBe(0);
+    expect(sizeRemaining(law, Number.NaN, 0.5)).toBe(sizeQuantile(law, 0.5));
   });
 
   it("fixes a range parameter of a law by the seed", () => {

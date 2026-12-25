@@ -22,7 +22,7 @@
 import type { SpaceParam } from "@mark1russell7/strategy-space";
 import { drawnOf, type TreeFacts } from "../lease-tree.ts";
 import type { Job, RunningJob } from "../model.ts";
-import { numberParam, type PolicyChoice, type PolicyDefinition, type PolicyParams, type PolicyView } from "../policy.ts";
+import { NO_HISTORY, numberParam, type PolicyChoice, type PolicyDefinition, type PolicyParams, type PolicyView } from "../policy.ts";
 import { ranked } from "../rank.ts";
 import { addTo, capacityOf, freeOf, groupStartFacts, roomOf, startFacts, type Amounts, type StartFacts } from "../room.ts";
 import { ESTIMATE_PARAMS, UNIT_PARAM, doneTimes, probabilityOf } from "../single-queue/policy.ts";
@@ -227,4 +227,4 @@ function leaseQueue(view: PolicyView, params: PolicyParams): PolicyChoice | null
  * - The first job of the queue gets a hold after `headWaitMs`. Then a later job starts only when it cannot delay the first job.
  * - A job of an unknown length has an estimate of `unknownMs` or more.
  */
-export const LEASE_QUEUE_POLICY: PolicyDefinition = { kind: "lease-queue", params: LEASE_QUEUE_PARAMS, next: leaseQueue };
+export const LEASE_QUEUE_POLICY: PolicyDefinition = { kind: "lease-queue", params: LEASE_QUEUE_PARAMS, next: leaseQueue, historyMs: NO_HISTORY };

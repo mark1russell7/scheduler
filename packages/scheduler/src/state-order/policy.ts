@@ -9,7 +9,7 @@
  * Each policy reads the ready jobs as one queue. It does not read the tree or the shares of the queues.
  */
 import type { Job } from "../model.ts";
-import type { PolicyChoice, PolicyDefinition, PolicyView } from "../policy.ts";
+import { NO_HISTORY, type PolicyChoice, type PolicyDefinition, type PolicyView } from "../policy.ts";
 
 /** This function gives the first job with the lowest rank. A rank is a list of numbers. In a full tie, the earlier job of the list stays. */
 function firstLowest(ready: readonly Job[], rank: (job: Job) => readonly number[]): PolicyChoice | null {
@@ -23,13 +23,14 @@ function firstLowest(ready: readonly Job[], rank: (job: Job) => readonly number[
 }
 
 /** The priority policy in the order of the state. The lowest priority number starts first. A job of a low priority can wait without end. */
-export const PRIORITY_ORDER_POLICY: PolicyDefinition = { kind: "priority-order", params: [], next: (view: PolicyView) => firstLowest(view.ready, (job) => [job.priority]) };
+export const PRIORITY_ORDER_POLICY: PolicyDefinition = { kind: "priority-order", params: [], next: (view: PolicyView) => firstLowest(view.ready, (job) => [job.priority]), historyMs: NO_HISTORY };
 
 /** The score policy in the order of the state. The highest `score` starts first. A job with no score comes after each job with a score. */
 export const SCORE_ORDER_POLICY: PolicyDefinition = {
   kind: "score-order",
   params: [],
   next: (view: PolicyView) => firstLowest(view.ready, (job) => (job.score === undefined ? [1, 0] : [0, -job.score])),
+  historyMs: NO_HISTORY,
 };
 
 /** The due-time policy in the order of the state. The earliest `deadline` starts first, then the lowest priority number. A job with no due time comes last. */
@@ -37,6 +38,7 @@ export const DUE_ORDER_POLICY: PolicyDefinition = {
   kind: "due-order",
   params: [],
   next: (view: PolicyView) => firstLowest(view.ready, (job) => (job.deadline === undefined ? [1, 0, job.priority] : [0, job.deadline, job.priority])),
+  historyMs: NO_HISTORY,
 };
 
 /** The state-order policies, in the order of the registry of the package. */

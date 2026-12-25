@@ -5,7 +5,7 @@ import type { SpaceParam } from "@mark1russell7/strategy-space";
 import { withLastTier } from "../last-tier.ts";
 import { queuePaths, type Job, type Queue } from "../model.ts";
 import { numberParam, type PickLevel, type PolicyChoice, type PolicyDefinition, type PolicyParams, type PolicyView } from "../policy.ts";
-import { shareOrder, type OverdueRule } from "./kernel.ts";
+import { shareOrder, type OverdueRule, type ShareEntry } from "./kernel.ts";
 
 /** One day, in milliseconds. */
 const DAY_MS = 86_400_000;
@@ -44,6 +44,11 @@ function countAt(paths: readonly (readonly string[])[], depth: number): Record<s
   return Object.fromEntries(counts);
 }
 
+/** One ready job for the share rule. The field `queue` is the queue of the job on the level that the rule reads. */
+interface JobEntry extends ShareEntry {
+  readonly job: Job;
+}
+
 /** This function gives the next job of the multiqueue policy. It applies the share rule from the top level down to a queue that holds jobs. */
 function next(view: PolicyView, params: PolicyParams): PolicyChoice | null {
   const agingMs = numberParam(params, "agingMs");
@@ -53,21 +58,27 @@ function next(view: PolicyView, params: PolicyParams): PolicyChoice | null {
   if (params["overdue"] === true) overdue.push({ afterMs: numberParam(params, "overdueAfterMs"), maxPriority: numberParam(params, "overdueMaxPriority") });
   if (params["urgent"] === true) overdue.push({ afterMs: 0, maxPriority: numberParam(params, "urgentMaxPriority") });
   const paths = queuePaths(view.tree);
-  const pathOf = (queue: string): (readonly string[])[] => {
-    const path = paths.get(queue);
-    return path === undefined ? [] : [path];
+  // A long queue goes through these lists at each pick, so each list comes from one loop.
+  const pathsOf = (ids: Iterable<string>): (readonly string[])[] => {
+    const list: (readonly string[])[] = [];
+    for (const id of ids) {
+      const path = paths.get(id);
+      if (path !== undefined) list.push(path);
+    }
+    return list;
   };
-  let waiting: { readonly job: Job; readonly path: readonly string[] }[] = view.ready.flatMap((job) => pathOf(job.queue).map((path) => ({ job, path })));
-  let running = view.running.flatMap((run) => pathOf(run.job.queue));
-  let served = view.ended.flatMap((record) => (record.end > view.now - windowMs ? pathOf(record.queue) : []));
+  let waiting = view.ready;
+  let running = pathsOf(view.running.map((run) => run.job.queue));
+  let served = pathsOf(view.ended.filter((record) => record.end > view.now - windowMs).map((record) => record.queue));
   let queues: readonly Queue[] = view.tree.queues;
   let spill = view.tree.spill;
   const levels: PickLevel[] = [];
   for (let depth = 0; ; depth += 1) {
-    const entries = waiting.flatMap(({ job, path }) => {
-      const queue = path[depth];
-      return queue === undefined ? [] : [{ queue, priority: job.priority, affinity: job.affinity, since: job.since, job }];
-    });
+    const entries: JobEntry[] = [];
+    for (const job of waiting) {
+      const queue = paths.get(job.queue)?.[depth];
+      if (queue !== undefined) entries.push({ queue, priority: job.priority, affinity: job.affinity, since: job.since, job });
+    }
     const input = { queues, spill, entries, running: countAt(running, depth), served: countAt(served, depth), warm: view.warm, now: view.now, agingMs, overdue };
     const pick = shareOrder(input, 1)[0];
     if (pick === undefined) return null;
@@ -76,7 +87,7 @@ function next(view: PolicyView, params: PolicyParams): PolicyChoice | null {
     const child = queues.find((queue) => queue.id === id);
     if (child?.queues === undefined) return { job: pick.entry.job.id, levels };
     const below = (path: readonly string[]): boolean => path[depth] === id;
-    waiting = waiting.filter(({ path }) => below(path));
+    waiting = waiting.filter((job) => paths.get(job.queue)?.[depth] === id);
     running = running.filter(below);
     served = served.filter(below);
     queues = child.queues;
@@ -96,4 +107,4 @@ function next(view: PolicyView, params: PolicyParams): PolicyChoice | null {
  * - While a queue with the flag `first` has a job that can start, only the queues of its level with the flag compete.
  * - A job of the last tier of the tree starts only when no queue of the tree gives a pick.
  */
-export const MULTIQUEUE_POLICY: PolicyDefinition = withLastTier({ kind: "multiqueue", params: MULTIQUEUE_PARAMS, next });
+export const MULTIQUEUE_POLICY: PolicyDefinition = withLastTier({ kind: "multiqueue", params: MULTIQUEUE_PARAMS, next, historyMs: (params) => numberParam(params, "servedWindowMs") });
