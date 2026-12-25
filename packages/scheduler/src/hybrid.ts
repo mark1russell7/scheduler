@@ -19,6 +19,7 @@ import {
   POLICY_STAGE,
   policyConfig,
   policyOf,
+  historyOf,
   policySpace,
   resolvePolicy,
   type PolicyChoice,
@@ -305,6 +306,12 @@ function compile(term: PolicyTerm, registry: PolicyRegistry): Pick {
   throw new RangeError(`The combinator ${term.combinator} has no meaning in a pick.`);
 }
 
+/** This function gives the time for which a term reads an ended record: the longest time of its policies. */
+function termHistory(term: PolicyTerm, registry: PolicyRegistry): number {
+  if ("config" in term) return historyOf(resolvePolicy(policyOf(term.config), registry));
+  return Math.max(...term.args.map((arg) => termHistory(arg, registry)));
+}
+
 /**
  * This function gives the policy of a term. Each config of the term resolves through the registry, and each combinator
  * joins the picks of its arguments. A term of one config gives the resolved policy of that config.
@@ -322,7 +329,8 @@ export function resolveTerm(term: PolicyTerm, registry: PolicyRegistry = POLICIE
   const form = canonicalTerm(term, POLICY_COMBINATORS, policySpace(registry));
   if ("config" in form) return resolvePolicy(policyOf(form.config), registry);
   const pick = compile(form, registry);
-  return { definition: { kind: termText(form), params: [], next: (view) => pick(view) }, params: {} };
+  const history = termHistory(form, registry);
+  return { definition: { kind: termText(form), params: [], next: (view) => pick(view), historyMs: () => history }, params: {} };
 }
 
 /**
@@ -336,5 +344,5 @@ export function resolveTerm(term: PolicyTerm, registry: PolicyRegistry = POLICIE
  */
 export function hybridPolicy(kind: string, term: PolicyTerm, registry: PolicyRegistry = POLICIES): PolicyDefinition {
   const resolved = resolveTerm(term, registry);
-  return { kind, params: [], next: (view) => resolved.definition.next(view, resolved.params) };
+  return { kind, params: [], next: (view) => resolved.definition.next(view, resolved.params), historyMs: () => historyOf(resolved) };
 }

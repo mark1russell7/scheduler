@@ -107,4 +107,4 @@ function next(view: PolicyView, params: PolicyParams): PolicyChoice | null {
  * - While a queue with the flag `first` has a job that can start, only the queues of its level with the flag compete.
  * - A job of the last tier of the tree starts only when no queue of the tree gives a pick.
  */
-export const MULTIQUEUE_POLICY: PolicyDefinition = withLastTier({ kind: "multiqueue", params: MULTIQUEUE_PARAMS, next });
+export const MULTIQUEUE_POLICY: PolicyDefinition = withLastTier({ kind: "multiqueue", params: MULTIQUEUE_PARAMS, next, historyMs: (params) => numberParam(params, "servedWindowMs") });

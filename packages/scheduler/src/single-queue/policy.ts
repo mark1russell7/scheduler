@@ -16,7 +16,7 @@
  */
 import type { SpaceParam } from "@mark1russell7/strategy-space";
 import type { EndedJob } from "../model.ts";
-import { numberParam, type PolicyChoice, type PolicyDefinition, type PolicyParams, type PolicyView } from "../policy.ts";
+import { NO_HISTORY, numberParam, type PolicyChoice, type PolicyDefinition, type PolicyParams, type PolicyView } from "../policy.ts";
 import { lowest } from "../rank.ts";
 import { sizeQuantile, sizeRemaining } from "../size.ts";
 
@@ -30,7 +30,7 @@ const YEAR_MS = 365 * DAY_MS;
  * The first-in-first-out policy. The job that waits longest starts first. The wait starts at `since`.
  * A tie goes to the lower id. The policy has no params.
  */
-export const FIFO_POLICY: PolicyDefinition = { kind: "fifo", params: [], next: (view: PolicyView): PolicyChoice | null => lowest(view.ready, () => []) };
+export const FIFO_POLICY: PolicyDefinition = { kind: "fifo", params: [], next: (view: PolicyView): PolicyChoice | null => lowest(view.ready, () => []), historyMs: NO_HISTORY };
 
 /**
  * The params of the strict priority policy.
@@ -50,7 +50,7 @@ function strictPriority(view: PolicyView, params: PolicyParams): PolicyChoice | 
  * The strict priority policy with aging. The job with the lowest priority number starts first. Each wait of `agingMs`
  * lowers the number of a job by 1, so an old job of a low priority gets its start.
  */
-export const STRICT_PRIORITY_POLICY: PolicyDefinition = { kind: "strict-priority", params: STRICT_PRIORITY_PARAMS, next: strictPriority };
+export const STRICT_PRIORITY_POLICY: PolicyDefinition = { kind: "strict-priority", params: STRICT_PRIORITY_PARAMS, next: strictPriority, historyMs: NO_HISTORY };
 
 /**
  * The params of the estimate of a size.
@@ -78,7 +78,7 @@ function shortestJob(view: PolicyView, params: PolicyParams): PolicyChoice | nul
 }
 
 /** The shortest-job-first policy. The job with the smallest estimate of its size starts first. The estimate is a quantile of the law of the size. */
-export const SHORTEST_JOB_POLICY: PolicyDefinition = { kind: "shortest-job", params: ESTIMATE_PARAMS, next: shortestJob };
+export const SHORTEST_JOB_POLICY: PolicyDefinition = { kind: "shortest-job", params: ESTIMATE_PARAMS, next: shortestJob, historyMs: NO_HISTORY };
 
 /** The param `unitMs`: the milliseconds of one unit of size. The default is 1: a size is in milliseconds. */
 export const UNIT_PARAM: SpaceParam = { name: "unitMs", kind: "real", min: 0.001, max: DAY_MS, default: 1, scale: "log" };
@@ -108,7 +108,7 @@ function shortestRemaining(view: PolicyView, params: PolicyParams): PolicyChoice
  * The shortest remaining time policy. The job with the smallest estimate of the rest of its size starts first.
  * A job that started before and went back to its queue has a smaller rest. The policy does not stop a running job.
  */
-export const SHORTEST_REMAINING_POLICY: PolicyDefinition = { kind: "shortest-remaining", params: SHORTEST_REMAINING_PARAMS, next: shortestRemaining };
+export const SHORTEST_REMAINING_POLICY: PolicyDefinition = { kind: "shortest-remaining", params: SHORTEST_REMAINING_PARAMS, next: shortestRemaining, historyMs: NO_HISTORY };
 
 /** This function gives the next job of the earliest deadline policy. A job with no deadline comes after each job with a deadline. */
 function earliestDeadline(view: PolicyView): PolicyChoice | null {
@@ -119,7 +119,7 @@ function earliestDeadline(view: PolicyView): PolicyChoice | null {
  * The earliest-deadline-first policy. The job with the earliest `deadline` starts first. The jobs with no deadline come
  * after them, in the order of first in first out. The policy has no params.
  */
-export const EARLIEST_DEADLINE_POLICY: PolicyDefinition = { kind: "earliest-deadline", params: [], next: earliestDeadline };
+export const EARLIEST_DEADLINE_POLICY: PolicyDefinition = { kind: "earliest-deadline", params: [], next: earliestDeadline, historyMs: NO_HISTORY };
 
 /** The single-queue policies, in the order of the registry of the package. */
 export const SINGLE_QUEUE_POLICIES: readonly PolicyDefinition[] = [FIFO_POLICY, STRICT_PRIORITY_POLICY, SHORTEST_JOB_POLICY, SHORTEST_REMAINING_POLICY, EARLIEST_DEADLINE_POLICY];

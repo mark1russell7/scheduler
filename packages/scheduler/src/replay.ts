@@ -17,6 +17,8 @@ import { tickWith, type JobPick, type TickResult } from "./tick.ts";
  * - `cancel`: a waiting job leaves the state with no record. No job of the state depends on it, and it has no nested job.
  * - `capacity`: a resource gets a new capacity. A new id adds a resource.
  * - `warm`: the list of the warm affinity keys changes.
+ * - `prune`: the ended records with an end at `before` or earlier leave the state. The records of a job that waits or runs stay.
+ *   The record of a complete job stays while a job of the state depends on it. The records of the jobs of `keep` stay too.
  */
 export type FactEvent =
   | { readonly type: "submit"; readonly at: number; readonly job: Job }
@@ -24,7 +26,8 @@ export type FactEvent =
   | { readonly type: "requeue"; readonly at: number; readonly job: string }
   | { readonly type: "cancel"; readonly at: number; readonly job: string }
   | { readonly type: "capacity"; readonly at: number; readonly resource: string; readonly capacity: number }
-  | { readonly type: "warm"; readonly at: number; readonly keys: readonly string[] };
+  | { readonly type: "warm"; readonly at: number; readonly keys: readonly string[] }
+  | { readonly type: "prune"; readonly at: number; readonly before: number; readonly keep?: readonly string[] | undefined };
 
 /** One event of a replay: a fact, or a tick at the time `at`. */
 export type SchedulerEvent = FactEvent | { readonly type: "tick"; readonly at: number };
@@ -101,6 +104,15 @@ export function applyEvent(state: SchedulerState, event: FactEvent): SchedulerSt
     case "warm":
       if (!Array.isArray(event.keys) || !event.keys.every((key) => typeof key === "string")) throw new RangeError("The keys of a warm event are a list of texts.");
       return { ...state, warm: [...event.keys] };
+    case "prune": {
+      const { at, before, keep = [] } = event;
+      if (typeof before !== "number" || !Number.isFinite(before) || before > at) throw new RangeError("The time `before` of a prune is a finite number, at the time of the event or before it.");
+      if (!Array.isArray(keep) || !keep.every((id) => typeof id === "string")) throw new RangeError("The jobs that a prune keeps are a list of ids.");
+      const live = [...state.waiting, ...state.running.map((run) => run.job)];
+      const held = new Set([...keep, ...live.map((job) => job.id)]);
+      const needed = new Set(live.flatMap((job) => job.deps));
+      return { ...state, ended: state.ended.filter((record) => record.end > before || held.has(record.id) || (record.done && needed.has(record.id))) };
+    }
     default:
       throw new RangeError(`The event type ${String((event as { readonly type?: unknown }).type)} is not known.`);
   }

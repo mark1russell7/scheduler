@@ -166,6 +166,14 @@ export const policySchema: z.ZodType<PolicySpec> = z.looseObject({
   params: policyParams.optional(),
 });
 
+/** The schema of the event that removes the old ended records. */
+export const pruneEventSchema: z.ZodObject<{ type: z.ZodLiteral<"prune">; at: z.ZodNumber; before: z.ZodNumber; keep: z.ZodOptional<z.ZodArray<z.ZodString>> }, z.core.$loose> = z.looseObject({
+  type: z.literal("prune"),
+  at: z.number(),
+  before: z.number(),
+  keep: z.array(z.string()).optional(),
+});
+
 /** The schema of one event of a replay. */
 export const eventSchema: z.ZodType<SchedulerEvent> = z.discriminatedUnion("type", [
   z.looseObject({ type: z.literal("submit"), at: z.number(), job }),
@@ -174,6 +182,7 @@ export const eventSchema: z.ZodType<SchedulerEvent> = z.discriminatedUnion("type
   z.looseObject({ type: z.literal("cancel"), at: z.number(), job: z.string() }),
   z.looseObject({ type: z.literal("capacity"), at: z.number(), resource: z.string(), capacity: z.number() }),
   z.looseObject({ type: z.literal("warm"), at: z.number(), keys: z.array(z.string()) }),
+  pruneEventSchema,
   z.looseObject({ type: z.literal("tick"), at: z.number() }),
 ]);
 

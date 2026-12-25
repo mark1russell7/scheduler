@@ -11,6 +11,7 @@
  * One procedure gives the picks of the flat multiqueue at the times of a real pick history.
  * One procedure gives the worth of each item over a graph of impacts.
  * Four procedures give the simulator: one simulation, a compare of policies, the replay of a record and the fit of the size laws.
+ * One procedure removes the ended records that no later tick reads.
  * One procedure checks the policy of each level of a computer, and one gives the steps that let a share grow.
  * Each call has a span, metrics and a log record. The import registers nothing: a host gives `schedulerModule` to its registry.
  */
@@ -38,6 +39,7 @@ export { paceInputSchema, paceOutputSchema, schedulerPace } from "./pace.ts";
 export { planValueInputSchema, planValueOutputSchema, schedulerPlanValue } from "./plan-value.ts";
 export { poolAccountsInputSchema, poolAccountsOutputSchema, poolInputSchema, poolOutputSchema, schedulerPool, schedulerPoolAccounts } from "./pool.ts";
 export type { PoolAccounts, PoolAccountsInput, PoolInput } from "./pool.ts";
+export { pruneInputSchema, pruneOutputSchema, schedulerPrune } from "./prune.ts";
 export { scenarioRunInputSchema, scenarioRunOutputSchema, schedulerScenarioRun } from "./scenario-run.ts";
 export type { ScenarioRunInput } from "./scenario-run.ts";
 export type { CompareInput, ContextChoiceInput, ExplainInput, ReplayInput, ScenarioPolicyInput, StateInput, TableInput, TickInput } from "./schemas.ts";

@@ -14,6 +14,7 @@ import {
   planValue,
   policyTable,
   poolOf,
+  pruneEnded,
   recordTick,
   replay,
   scenarioRun,
@@ -28,6 +29,7 @@ import {
   type PlanInput,
   type PlanValueInput,
   type PolicySpec,
+  type PruneInput,
   type SchedulerEvent,
   type SchedulerState,
 } from "@mark1russell7/scheduler";
@@ -71,6 +73,9 @@ const events: SchedulerEvent[] = [
 
 const tickInput: TickInput = { state, policy, now: 0 };
 const replayInput: ReplayInput = { state: empty, policy, events };
+// The job d2 depends on b1, so the record of b1 stays. The records of the other two jobs are out of the window.
+const ended = ["b1", "old1", "old2"].map((id) => ({ id: `${PRIVATE_TEXT}/${id}`, queue: "build", start: 0, end: 1, done: true }));
+const pruneInput: PruneInput = { state: { ...state, waiting: jobs.filter((each) => each !== jobs[0]), ended }, policy: { kind: "stride", params: { windowMs: 5 } }, now: 10, keep: [PRIVATE_TEXT] };
 const explainInput: ExplainInput = { state, policy, now: 0 };
 const forwardInput: ForwardInput = { state, policy, start: 0, horizonMs: 100, unitMs: 10, lanes: { resource: "workers", lanes: [{ id: "w1" }, { id: "w2" }] } };
 const planInput: PlanInput = { ...forwardInput, horizonMs: undefined };
@@ -155,7 +160,7 @@ const contextChoiceInput: ContextChoiceInput = { calls: 40, context: { ...contex
  * The policy ids are the value of the attribute `scheduler.policy` of a good call, or `undefined` for a call with no policy.
  */
 export interface Case {
-  readonly name: "tick" | "replay" | "explain" | "forward" | "picks" | "plan" | "compare" | "state" | "place" | "table" | "scenarioPolicy" | "contextPlan" | "affinity" | "parents" | "topology" | "contextChoice" | "pace" | "pool" | "poolAccounts" | "planValue" | "scenarioRun" | "scenarioScores" | "levelCheck" | "levelReorg" | "multiqueue" | "multiqueueReplay" | "worth" | "simulate" | "simulateCompare" | "simulateReplay" | "sizeFit";
+  readonly name: "tick" | "replay" | "explain" | "forward" | "picks" | "plan" | "compare" | "state" | "place" | "table" | "scenarioPolicy" | "contextPlan" | "affinity" | "parents" | "topology" | "contextChoice" | "pace" | "pool" | "poolAccounts" | "planValue" | "scenarioRun" | "scenarioScores" | "levelCheck" | "levelReorg" | "multiqueue" | "multiqueueReplay" | "worth" | "simulate" | "simulateCompare" | "simulateReplay" | "sizeFit" | "prune";
   readonly policyIds?: string | readonly string[];
   readonly input: object;
   readonly expected: () => unknown;
@@ -288,6 +293,14 @@ export const CASES: readonly Case[] = [
     expected: () => replay(empty, policy, events),
     refused: { ...replayInput, events: [{ type: "end", at: 0, job: "no-such-job" }] },
     counts: { "scheduler.jobs.waiting": 0, "scheduler.jobs.running": 0, "scheduler.events": 7, "scheduler.picks": 3 },
+  },
+  {
+    name: "prune",
+    policyIds: "stride",
+    input: pruneInput,
+    expected: () => pruneEnded(pruneInput),
+    refused: { ...pruneInput, policy: unknownPolicy },
+    counts: { "scheduler.records": 3, "scheduler.records.removed": 2 },
   },
   {
     name: "explain",

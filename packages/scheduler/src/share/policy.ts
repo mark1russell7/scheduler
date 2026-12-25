@@ -15,7 +15,7 @@ import { random } from "@mark1russell7/rigor-generators";
 import type { SpaceParam } from "@mark1russell7/strategy-space";
 import { withLastTier } from "../last-tier.ts";
 import { queuePaths, type Job, type Queue } from "../model.ts";
-import { numberParam, type PolicyChoice, type PolicyDefinition, type PolicyParams, type PolicyView } from "../policy.ts";
+import { NO_HISTORY, numberParam, type PolicyChoice, type PolicyDefinition, type PolicyParams, type PolicyView } from "../policy.ts";
 import { lowest } from "../rank.ts";
 import { addTo, capacityOf, roomOf, type Amounts } from "../room.ts";
 
@@ -166,7 +166,7 @@ function stride(view: PolicyView, params: PolicyParams): PolicyChoice | null {
  * - The runs of a queue are its running jobs and its records that ended in the window `windowMs`.
  * - A queue of a tree has the sum of the runs of the queues below it.
  */
-export const STRIDE_POLICY: PolicyDefinition = withLastTier({ kind: "stride", params: STRIDE_PARAMS, next: stride });
+export const STRIDE_POLICY: PolicyDefinition = withLastTier({ kind: "stride", params: STRIDE_PARAMS, next: stride, historyMs: (params) => numberParam(params, "windowMs") });
 
 /** This function gives the next job of the lottery policy. A seeded draw on each level chooses a queue by the weights of the shares. */
 function lottery(view: PolicyView): PolicyChoice | null {
@@ -181,7 +181,7 @@ function lottery(view: PolicyView): PolicyChoice | null {
  * The lottery policy. On each level, a draw from the seed of the view chooses a queue. The chance of a queue is its share
  * per the sum of the shares of the queues with ready jobs. The policy has no params.
  */
-export const LOTTERY_POLICY: PolicyDefinition = withLastTier({ kind: "lottery", params: [], next: lottery });
+export const LOTTERY_POLICY: PolicyDefinition = withLastTier({ kind: "lottery", params: [], next: lottery, historyMs: NO_HISTORY });
 
 /**
  * This function gives the next job of the dominant resource fairness policy. The amounts of a queue are the holds of the
@@ -225,7 +225,7 @@ function dominantShare(amounts: Amounts, capacity: Amounts): number {
  * - The dominant share of a queue is its largest part of the capacity of one resource.
  * - A queue of a tree has the sum of the amounts of the queues below it. The policy has no params and reads no history.
  */
-export const DRF_POLICY: PolicyDefinition = withLastTier({ kind: "drf", params: [], next: dominantResource });
+export const DRF_POLICY: PolicyDefinition = withLastTier({ kind: "drf", params: [], next: dominantResource, historyMs: NO_HISTORY });
 
 /** The share policies, in the order of the registry of the package. */
 export const SHARE_POLICIES: readonly PolicyDefinition[] = [FAIR_SHARE_POLICY, STRIDE_POLICY, LOTTERY_POLICY, DRF_POLICY];

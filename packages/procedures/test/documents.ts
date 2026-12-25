@@ -42,6 +42,8 @@ import {
   sizeFitOutputSchema,
   worthInputSchema,
   worthOutputSchema,
+  pruneInputSchema,
+  pruneOutputSchema,
 } from "../src/index.ts";
 import {
   compareInputSchema,
@@ -130,6 +132,7 @@ const events: SchedulerEvent[] = [
   { type: "cancel", at: 2, job: "j9" },
   { type: "capacity", at: 3, resource: "cpu", capacity: 2 },
   { type: "warm", at: 4, keys: ["k"] },
+  { type: "prune", at: 5, before: 4, keep: ["old"] },
   { type: "tick", at: 5 },
 ];
 
@@ -267,6 +270,8 @@ export const SCHEMA_DOCUMENTS: readonly SchemaDocuments[] = [
   full("the input of tick", tickInputSchema, { state, policy, now: 1 }),
   full("the output of tick", tickOutputSchema, { picks: [pick], state }),
   full("the input of replay", replayInputSchema, { state, policy, events }),
+  full("the input of prune", pruneInputSchema, { state, policy, now: 5, keep: ["old"] }),
+  full("the output of prune", pruneOutputSchema, { event: { type: "prune", at: 5, before: 4, keep: ["old"] }, removed: 1, state }),
   full("the input of explain", explainInputSchema, { state, policy, now: 1 }),
   full("the output of explain", explainOutputSchema, explanation),
   full("the input of forward", forwardInputSchema, { ...run, policy }, { ...drawn, policy }),

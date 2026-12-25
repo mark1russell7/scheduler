@@ -19,7 +19,7 @@
  */
 import type { SpaceParam } from "@mark1russell7/strategy-space";
 import type { Job } from "../model.ts";
-import { numberParam, type PolicyChoice, type PolicyDefinition, type PolicyParams, type PolicyView } from "../policy.ts";
+import { NO_HISTORY, numberParam, type PolicyChoice, type PolicyDefinition, type PolicyParams, type PolicyView } from "../policy.ts";
 import { ranked } from "../rank.ts";
 import { addTo, capacityOf, freeOf, groupStartFacts, roomOf, rootOf, startFacts, type Amounts, type Room, type StartFacts } from "../room.ts";
 import { ESTIMATE_PARAMS, UNIT_PARAM, doneTimes, probabilityOf } from "../single-queue/policy.ts";
@@ -254,7 +254,7 @@ function conservative(view: PolicyView, params: PolicyParams): PolicyChoice | nu
  * - A nested job, and a job that a running job waits for, start also before the shadow time. So each running tree can end.
  * - The estimate of a job is a quantile of the law of the rest of its size. The unit of the sizes is `unitMs`.
  */
-export const BACKFILL_POLICY: PolicyDefinition = { kind: "backfill", params: BACKFILL_PARAMS, next: backfill };
+export const BACKFILL_POLICY: PolicyDefinition = { kind: "backfill", params: BACKFILL_PARAMS, next: backfill, historyMs: NO_HISTORY };
 
 /**
  * The conservative backfill policy. The base order is first in first out. Each job gets a reservation, in the base order.
@@ -265,4 +265,4 @@ export const BACKFILL_POLICY: PolicyDefinition = { kind: "backfill", params: BAC
  * - A nested job, and a job that a running job waits for, start at once. So each running tree can end.
  * - The params are the params of the backfill policy: the estimate of a job, and the unit of the sizes (`unitMs`).
  */
-export const CONSERVATIVE_BACKFILL_POLICY: PolicyDefinition = { kind: "conservative-backfill", params: BACKFILL_PARAMS, next: conservative };
+export const CONSERVATIVE_BACKFILL_POLICY: PolicyDefinition = { kind: "conservative-backfill", params: BACKFILL_PARAMS, next: conservative, historyMs: NO_HISTORY };

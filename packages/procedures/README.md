@@ -12,6 +12,7 @@ The package is not on npm at this time: `"private": true` in its `package.json` 
 | --- | --- | --- |
 | `scheduler.tick` | `state`, `policy`, `now` | The picks of one tick and the next state: the value of `tick`. |
 | `scheduler.replay` | `state`, `policy`, `events` | The pick history of the events and the last state: the value of `replay`. |
+| `scheduler.prune` | `state`, `policy`, `now` and an optional `keep`: the ids of jobs that keep their records | The state without the ended records that no later tick reads, the count of the removed records, and the event for the history: the value of `pruneEnded`. |
 | `scheduler.explain` | `state`, `now` and an optional `policy` | The reason of each wait, the graph of the waits and its cycles: the value of `explain`. |
 | `scheduler.forward` | `state`, `policy`, `start`, `horizonMs` and the options of `ForwardInput` | The planned start and end of each job: the value of `forwardRun`. |
 | `scheduler.picks` | `state`, `policy`, `now` | The picks and the state of a tick, and the record of each pick: the value of `recordTick`. |
@@ -87,6 +88,8 @@ The policy id in `scheduler.policy` is the kind of the policy, for example `fifo
 The span and the log record of `scheduler.scenarioPolicy` have the count of the problems of the block in `scheduler.problems`, and no policy id. The span and the log record of `scheduler.topology` have the counts of the items, the topologies, the runs and the rows. Those of `scheduler.contextChoice` have the calls of the item and the count of the policies. The counts of a pick record and a plan are numbers only. The signals of a failed call have the message of the engine, and that message can name a job or a queue.
 
 The span and the log record of `scheduler.place` have three counts: the machines, those with the room and those that cannot take the job. `scheduler.jobs.moved` is 1 when the job leaves its home, and `scheduler.jobs.unplaced` is 1 when it has no machine. No signal of a good call holds the id of a machine.
+
+The span and the log record of `scheduler.prune` have the policy id. They have the count of the ended records of the input and the count of the removed records. No signal of a good call holds the id of a job.
 
 The procedures of the context plan have no policy id. The span and the log record of `scheduler.contextPlan` have the calls and the count of the policies. They also have the index of the choice in `CONTEXT_POLICIES` and the margin. Those of `scheduler.affinity` have the count of the candidates and of the moved candidates. Those of `scheduler.parents` have the count of the jobs, of the groups and of the groups with a parent.
 

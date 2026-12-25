@@ -346,11 +346,28 @@ An event is a fact with its time, or a tick:
 - `cancel` removes a waiting job. It refuses a job that another job depends on, and it names those jobs. The state keeps no new record.
 - `capacity` gives a resource a new capacity.
 - `warm` changes the list of the warm affinity keys.
+- `prune` removes the ended records up to the time `before`. It keeps the records that a job of the state needs, and those of the jobs of `keep`.
 - `tick` does one tick.
 
 `applyEvent(state, event)` applies one fact. `replay` applies a list of events and collects the picks of each tick. `pickDifference(expected, actual)` gives the first place where two histories differ, or `null`.
 
 To hold a history, store the first state, the policy, the events and the picks. A later replay of the stored text gives the same picks.
+
+### The prune of the ended records
+
+Each end adds a record to `ended`. A service that runs for months removes the old records, so its state keeps its size:
+
+```ts
+const { event, state: next, removed } = pruneEnded({ state, policy, now });
+if (event !== null) history.push(event);
+```
+
+- `pruneEnded` removes a record only when no later tick of the policy reads it. So the later picks are the same as without the prune.
+- The window of the policy decides: `servedWindowMs` for `multiqueue` and `windowMs` for `stride`. Most other policies read no old record.
+- `fair-share` reads each record for all time, so `pruneEnded` gives no event for it. A host can apply its own `prune` event, and the shares then lose that usage.
+- A new job can depend only on a job of the state. Give the ids of the jobs that later jobs depend on in `keep`.
+- After the prune of its record, the id of a job is free again.
+- A policy of a host tells its window with `historyMs(params)` in its `PolicyDefinition`. Without it, `pruneEnded` keeps each record.
 
 ## Policies
 
@@ -1129,7 +1146,7 @@ plan.costs.map((cost) => [cost.policy, cost.ratio]); // continue 1, clear 0.62, 
 
 - The claim of a job is its data. The engine does not measure it.
 - A nested job that depends on a job outside its tree can deadlock, because the claim of the tree does not hold that job.
-- The state keeps each ended record. A prune of the old records is a next step.
+- The state keeps each ended record until a `prune` event. A host does the prune, for example one time each hour.
 - The forward run does not take nested jobs.
 - The single-queue policies do not read the shares of the tree. No policy stops a running job, because the tick has no preemption.
 - An ended record has no needs. So `fair-share` and `stride` count the ended jobs of a queue, and `drf` reads only the running trees.
