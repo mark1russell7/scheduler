@@ -495,7 +495,7 @@ class Run {
     this.#start(this.#tick(undefined, this.#workers - this.#running.length), 0, false);
   }
 
-  /** This function makes the run with the forced job for each job of the worth that is open now. */
+  /** This function makes the run with the forced job for each job of the worth that is open at this time. */
   #forkWorth(): void {
     for (const [place, fork] of this.#worth) {
       if (this.#index.openAt(place) === undefined) continue;
@@ -584,7 +584,7 @@ class Run {
  *   Each fact before that time is the same, because an edge changes only these times.
  * - The first run of a worth leaves the base run at the first time at which its job is open and a worker is free.
  *   The inert run leaves the first run at the end of the work of the job.
- * - A run that never leaves its base gives the outcome object of the base.
+ * - A run that does not leave its base gives the outcome object of the base.
  * - Each run has the same result as a run from the time 0. The tests compare it with a run of the general tick.
  */
 export function runOnce(plan: RunPlan, seed: number, policy: ResolvedPolicy, ask: RunAsk = {}): RunFamily {

@@ -43,7 +43,7 @@ import {
 } from "./index.ts";
 import { coreOf, tickOrder } from "../test/support.ts";
 import { multiqueueOrder, multiqueueReplay } from "./multiqueue/index.ts";
-import { simulate, type SimulationInput } from "./simulate/index.ts";
+import { simulate, simulateSpeedups, type SimulationInput } from "./simulate/index.ts";
 import { worthOf, worthPaths, type WorthItem } from "./worth/index.ts";
 import { drawOf, footOf, type TreeFacts } from "./lease-tree.ts";
 import { contextChoice, simulateTopologies, type ContextTerms } from "./topology/index.ts";
@@ -304,6 +304,23 @@ describe("the examples of the README", () => {
     expect(result.curve.value.map((band) => band.p50)).toEqual([0, 2, 2, 5, 5, 5, 5, 5, 5, 5, 5]);
     expect(result.groups[0]).toEqual({ group: "g", p50: 3, p80: 3, finished: 1, chain: { a: 1, b: 1 } });
     expect(result.worth[0]?.estimate).toBe(39);
+  });
+
+  it("gives the volume of an input with other speedup edges", () => {
+    const input: SimulationInput = {
+      jobs: [
+        { id: "tool", size: 1 },
+        { id: "app", size: 4, value: 2, deps: ["tool"] },
+      ],
+      workers: 1,
+      horizonDays: 10,
+      policy: { kind: "fifo" },
+      runs: 1,
+      seed: 1,
+      speedups: [{ job: "tool", factor: 2, target: { kind: "workers" } }],
+    };
+    const { base, rows } = simulateSpeedups(input, [{ label: "no edges", speedups: [] }]);
+    expect([base.volume.estimate, rows[0]?.volume.estimate, rows[0]?.difference.estimate, rows[0]?.equalRuns]).toEqual([14, 10, -4, 0]);
   });
 
   it("gives the count and the event of the pace example", () => {

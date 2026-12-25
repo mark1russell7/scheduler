@@ -16,12 +16,12 @@ import { plannedEdges, runOnce, runPlan, type RunOutcome } from "./run.ts";
 const seedArb = fc.nat(0xffff_ffff);
 
 /** This function gives the canonical text of a run of the simulator: the start and the ship of each job, by id. */
-function textOf({ jobs, starts, ships }: RunOutcome): string {
+function runText({ jobs, starts, ships }: RunOutcome): string {
   const times = (list: readonly (number | undefined)[]): Record<string, number> => Object.fromEntries(jobs.flatMap(({ id }, place) => (list[place] === undefined ? [] : [[id, list[place] as number]])));
   return canonicalJson({ jobs: jobs.map(({ id, value }) => [id, value]), starts: times(starts), ships: times(ships) });
 }
 
-/** This function gives the canonical text of a reference run, in the form of `textOf`. */
+/** This function gives the canonical text of a reference run, in the form of `runText`. */
 function referenceText({ jobs, starts, ships }: reference.RunOutcome): string {
   return canonicalJson({ jobs: jobs.map(({ id, value }) => [id, value]), starts: Object.fromEntries(starts), ships: Object.fromEntries(ships) });
 }
@@ -62,15 +62,15 @@ describe("a run of the simulator", () => {
         const worthOf = (input.worthOf ?? []).map((id) => plan.placeOf.get(id) as number);
         const lists = variantsOf(input).map((variant) => variant.speedups);
         const family = runOnce(plan, seed, policy, { worthOf, edges: lists.map((speedups) => plannedEdges(plan.placeOf, speedups)) });
-        expect(textOf(family.base)).toBe(referenceText(reference.runOnce(general, seed, policy)));
+        expect(runText(family.base)).toBe(referenceText(reference.runOnce(general, seed, policy)));
         family.edges.forEach((outcome, index) => {
           const changed = reference.runPlan({ ...input, speedups: lists[index] ?? [] });
-          expect(textOf(outcome), `edges ${index}`).toBe(referenceText(reference.runOnce(changed, seed, policy)));
+          expect(runText(outcome), `edges ${index}`).toBe(referenceText(reference.runOnce(changed, seed, policy)));
         });
         family.worth.forEach(({ first, inert }, index) => {
           const job = input.worthOf?.[index] as string;
-          expect(textOf(first), `${job} first`).toBe(referenceText(reference.runOnce(general, seed, policy, { first: job })));
-          expect(textOf(inert), `${job} inert`).toBe(referenceText(reference.runOnce(general, seed, policy, { first: job, inert: job })));
+          expect(runText(first), `${job} first`).toBe(referenceText(reference.runOnce(general, seed, policy, { first: job })));
+          expect(runText(inert), `${job} inert`).toBe(referenceText(reference.runOnce(general, seed, policy, { first: job, inert: job })));
         });
       }),
       { numRuns: 60, seed: 20_261_225 },
@@ -106,7 +106,7 @@ describe("a policy of a host", () => {
       worth.forEach(({ first }, place) => {
         const job = input.jobs[place]?.id as string;
         held += Number(plan.jobs[place]?.job.priority === 3);
-        expect(textOf(first), `${seed} ${job}`).toBe(referenceText(reference.runOnce(reference.runPlan(input), seed, policy, { first: job })));
+        expect(runText(first), `${seed} ${job}`).toBe(referenceText(reference.runOnce(reference.runPlan(input), seed, policy, { first: job })));
       });
     }
     expect(held).toBeGreaterThan(100);

@@ -4,7 +4,7 @@
  *
  * `node test/simulation-golden.ts --engine <folder of the package>` writes the record of another version of the engine.
  */
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync, realpathSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
@@ -36,7 +36,7 @@ export function resultHash(simulate: (input: SimulationInput) => Simulation, see
   return canonicalHash(simulate({ ...simulationInput(seed), keepRuns: true }));
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (process.argv[1] !== undefined && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   const { values } = parseArgs({ options: { engine: { type: "string" } } });
   if (values.engine === undefined) throw new RangeError("The script needs --engine.");
   const folder = resolve(values.engine);

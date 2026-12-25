@@ -216,7 +216,7 @@ export const simulateCompareOutputSchema: z.ZodType<SimulateCompareResult> = z.l
 
 /** The schema of the output of `scheduler.simulateSpeedups`. */
 export const simulateSpeedupsOutputSchema: z.ZodType<SpeedupComparison> = z.looseObject({
-  base: simulateOutputSchema.describe("The simulation of the input itself: the value of scheduler.simulate"),
+  base: simulateOutputSchema.describe("The simulation of the input itself. It has a worth only for the jobs of worthOf, and for no job without this list"),
   rows: z
     .array(
       z.looseObject({

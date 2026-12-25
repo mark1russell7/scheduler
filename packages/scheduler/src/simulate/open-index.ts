@@ -1,7 +1,7 @@
 /**
  * The index of the open jobs of a run. A job is open when each of its dependencies shipped at the time of the clock.
  * The index changes only at a ship, a new job and a start. Thus no clock step reads the dependencies of the whole backlog.
- * A copy of an index costs one copy of its lists, so a run that shares its first part with another run starts from a copy.
+ * A copy of an index costs one copy of its lists. A run that shares its first part with another run starts from a copy.
  */
 import type { Job } from "../model.ts";
 
@@ -95,7 +95,7 @@ export class OpenIndex {
     this.#open = { open: open.toSpliced(at, 1), places: places.toSpliced(at, 1) };
   }
 
-  /** This function gives the open job of a place at the time of the last call of `at`, or `undefined` when the job is not open. */
+  /** This function gives the open job of a place at the time of the last call of `at`. It gives `undefined` for a job that is not open. */
   openAt(place: number): Job | undefined {
     const at = this.#positionOf(place);
     return this.#open.places[at] === place ? this.#open.open[at] : undefined;
@@ -131,7 +131,7 @@ export class OpenIndex {
     return low;
   }
 
-  /** This function puts a job that is now open at its place. */
+  /** This function puts a job that opens at its place. */
   #insert(place: number): void {
     const at = this.#positionOf(place);
     const job = this.#jobs[place] as Job;

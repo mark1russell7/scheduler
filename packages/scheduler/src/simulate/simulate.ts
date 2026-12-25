@@ -296,9 +296,9 @@ interface Runs {
 }
 
 /**
- * This function does the runs of an input. For each seed, the base run, the runs of the worth and the runs of the changed edges share their first part.
+ * This function does the runs of an input. The runs of one seed share their first part: the base run, the runs of the worth and the runs of the changed edges.
  *
- * The worth of a job is the value volume of the run with the job first, less the volume of the run with the job first and inert.
+ * The worth of a job is the difference of the value volumes of two runs. The job is first in the two runs, and it is inert in the second run.
  * An inert job still takes its work time, but it gives no value, it opens no dependent job and it starts no speedup.
  * Thus the worth is the gain of the job, and its cost stays in its size.
  *
@@ -483,7 +483,7 @@ export interface SpeedupComparison {
  * of a simulation of its own, but the variants share the work of the base run.
  *
  * - An edge changes only the work times and the review delays after the ship of its job. Thus each run of a variant takes the state of the
- *   base run until the first of these times that gets another speedup, and it calculates only the rest.
+ *   base run until the first of these times that gets another speedup. It calculates only the rest.
  * - A run in which no such time differs is the base run, and it costs nothing more.
  * - Without the field `worthOf` in the input, no job of the base gets a worth.
  *

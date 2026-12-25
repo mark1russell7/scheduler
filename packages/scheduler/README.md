@@ -912,9 +912,43 @@ In the run without the job, the job still takes its work time first. But it give
 
 `compareSimulations(input, policies)` runs each policy on the same seeds. Each row has the paired difference of its volume from the first policy. `withPriorities(input, scores)` gives the rank of a score as priorities for the policy `strict-priority`. `costOfDelayScores(input)` gives the score `value-per-size` of each job, and `valuePerSizeScores` is its second name. `worthScores(input, result)` gives the score `worth-per-size`.
 
+`simulateSpeedups(input, variants)` simulates an input and the same input with other speedup edges, on the same seeds. Use it to know what the edges of each job give:
+
+```ts
+import { simulateSpeedups, type SimulationInput } from "@mark1russell7/scheduler/simulate";
+
+const input: SimulationInput = {
+  jobs: [
+    { id: "tool", size: 1 },
+    { id: "app", size: 4, value: 2, deps: ["tool"] },
+  ],
+  workers: 1,
+  horizonDays: 10,
+  policy: { kind: "fifo" },
+  runs: 1,
+  seed: 1,
+  speedups: [{ job: "tool", factor: 2, target: { kind: "workers" } }],
+};
+
+const { base, rows } = simulateSpeedups(input, [{ label: "no edges", speedups: [] }]);
+base.volume.estimate; // 14
+rows[0]?.volume.estimate; // 10
+rows[0]?.difference.estimate; // -4
+```
+
+- Each row has the `volume` of the variant and its paired `difference` from the base. They have the same bytes as a simulation of that variant.
+- An edge changes only the times after the ship of its job. Thus a variant takes the state of the base run until the first time that differs, and it calculates only the rest.
+- `equalRuns` counts the runs in which no time differs. Such a run costs nothing more.
+- The base gets the worth of a job only with the field `worthOf`.
+
 `replaySimulation(record, input)` does the input of a stored record again. It gives `same: true` when the input has the hash of the record and the new record is the same. This holds also after a pass through JSON text. Otherwise `problems` names the fields that differ. An input with another hash does no run.
 
-The cost of a run does not grow with the dependencies of the backlog. An index holds the jobs that can start, and it changes only at a ship, a new job or a start. The jobs of a simulation have equal needs, so a tick calculates the facts of their start one time. A test counts these reads, and it fails when a tick reads the full backlog again. The speed gate in CI also times two seeded simulations of 400 jobs against the base commit.
+The cost of a run does not grow with the dependencies of the backlog. An index holds the jobs that can start, and it changes only at a ship, a new job or a start. Each job of a simulation takes one worker, so a clock step asks the policy for a job and does no general tick. The two runs of a worth share their first part with the base run too. A test counts the reads of the dependencies, and it fails when a clock step reads the full backlog again.
+
+A file of the tests keeps the run of the release 0.2.1, with its general tick. The property tests compare each run with it byte for byte, for 15 policies. A golden record holds 200 full results of that release. The speed gate in CI also times two seeded simulations of 400 jobs against the base commit. Two more gates in CI read one call with 12 variants (`bench/read.ts`):
+
+- At 445 jobs, the call takes at most one fifth of the time of the release 0.2.1, with the same answers.
+- From 100 to 10000 jobs, the time grows at most 40 times. From 1000 to 10000 jobs, it grows at most 10 times. The step from 100 to 1000 jobs has no limit of its own, because the backlog fills the horizon only at the larger count.
 
 ## The worth of an item
 
