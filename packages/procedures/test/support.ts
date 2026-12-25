@@ -34,8 +34,9 @@ import {
 import { multiqueueOrder, multiqueueReplay, type HistoryJob, type MultiqueueReplayInput } from "@mark1russell7/scheduler/multiqueue";
 import { affinityOrder, contextPlan, parentPlans, type ContextPlanInput } from "@mark1russell7/scheduler/context";
 import { contextChoice, simulateTopologies, type ContextTerms, type TopologyInput } from "@mark1russell7/scheduler/topology";
+import { compareSimulations, fitSizeLaws, replaySimulation, simulate, type SimulationInput } from "@mark1russell7/scheduler/simulate";
 import { worthEdgesIn, worthOf, worthPaths, type WorthItem } from "@mark1russell7/scheduler/worth";
-import type { AffinityInput, CompareInput, ContextChoiceInput, ExplainInput, MultiqueueCallInput, ParentsInput, PoolAccountsInput, PoolInput, ReplayInput, ScenarioPolicyInput, ScenarioRunInput, ScenarioScoresInput, StateInput, TableInput, TickInput, WorthCallInput } from "../src/index.ts";
+import type { AffinityInput, CompareInput, ContextChoiceInput, ExplainInput, MultiqueueCallInput, ParentsInput, PoolAccountsInput, PoolInput, ReplayInput, ScenarioPolicyInput, ScenarioRunInput, ScenarioScoresInput, SimulateCompareInput, SizeFitInput, StateInput, TableInput, TickInput, WorthCallInput } from "../src/index.ts";
 
 /** A text of the input. The signals of a good call do not hold it. */
 export const PRIVATE_TEXT = "synthetic-private-text";
@@ -154,7 +155,7 @@ const contextChoiceInput: ContextChoiceInput = { calls: 40, context: { ...contex
  * The policy ids are the value of the attribute `scheduler.policy` of a good call, or `undefined` for a call with no policy.
  */
 export interface Case {
-  readonly name: "tick" | "replay" | "explain" | "forward" | "picks" | "plan" | "compare" | "state" | "place" | "table" | "scenarioPolicy" | "contextPlan" | "affinity" | "parents" | "topology" | "contextChoice" | "pace" | "pool" | "poolAccounts" | "planValue" | "scenarioRun" | "scenarioScores" | "levelCheck" | "levelReorg" | "multiqueue" | "multiqueueReplay" | "worth";
+  readonly name: "tick" | "replay" | "explain" | "forward" | "picks" | "plan" | "compare" | "state" | "place" | "table" | "scenarioPolicy" | "contextPlan" | "affinity" | "parents" | "topology" | "contextChoice" | "pace" | "pool" | "poolAccounts" | "planValue" | "scenarioRun" | "scenarioScores" | "levelCheck" | "levelReorg" | "multiqueue" | "multiqueueReplay" | "worth" | "simulate" | "simulateCompare" | "simulateReplay" | "sizeFit";
   readonly policyIds?: string | readonly string[];
   readonly input: object;
   readonly expected: () => unknown;
@@ -246,6 +247,29 @@ const worthItems: WorthItem[] = [
   { ref: `${PRIVATE_TEXT}/w3`, value: 9, hours: 40, groups: [{ id: PRIVATE_TEXT, share: 1 }] },
 ];
 const worthInput: WorthCallInput = { items: worthItems, horizonDays: 20, options: { damping: 0.5 }, detail: { ref: `${PRIVATE_TEXT}/w2`, limit: 5 } };
+
+/** A simulation with each option: a review, a speedup edge, a stream, a tree and a list of worths. The private text is in each id. */
+const simulateInput: SimulationInput = {
+  jobs: [
+    { id: `${PRIVATE_TEXT}/s1`, size: "small", value: 1, group: PRIVATE_TEXT, queue: PRIVATE_TEXT },
+    { id: `${PRIVATE_TEXT}/s2`, size: 2, value: 3, deps: [`${PRIVATE_TEXT}/s1`], group: PRIVATE_TEXT, queue: PRIVATE_TEXT },
+    { id: `${PRIVATE_TEXT}/s3`, size: "small", value: 2, priority: 1, queue: "docs" },
+  ],
+  sizes: { small: { median: 1, spread: 0.5 } },
+  workers: [{ day: 0, count: 1 }, { day: 5, count: 2 }],
+  horizonDays: 20,
+  policy,
+  runs: 4,
+  seed: 7,
+  review: { delay: { median: 0.5, spread: 0.2 }, fixChance: 0.3, fixDelay: { median: 0.2, spread: 0 } },
+  speedups: [{ job: `${PRIVATE_TEXT}/s1`, factor: 2, target: { kind: "workers" } }],
+  arrivals: [{ id: `${PRIVATE_TEXT}/new`, rate: 0.5, size: "small", queue: "docs" }],
+  tree: { queues: [{ id: PRIVATE_TEXT, share: 2 }, { id: "docs", share: 1 }], spill: null },
+  worthOf: [`${PRIVATE_TEXT}/s1`],
+};
+const { policy: _simulated, ...simulationRun } = simulateInput;
+const simulateCompareInput: SimulateCompareInput = { ...simulationRun, policies: [{ label: PRIVATE_TEXT, policy }, { label: "first", policy: { kind: "fifo" } }] };
+const sizeFitInput: SizeFitInput = { records: [{ size: PRIVATE_TEXT, days: 1 }, { size: PRIVATE_TEXT, days: 3 }, { size: "one", days: 2 }] };
 
 /** One case for each procedure. */
 export const CASES: readonly Case[] = [
@@ -448,6 +472,35 @@ export const CASES: readonly Case[] = [
     },
     refused: { ...worthInput, items: [...worthItems, ...worthItems] },
     counts: { "scheduler.items": 3, "scheduler.edges": 3, "scheduler.worth.steps": 3, "scheduler.worth.converged": 1, "scheduler.worth.capped": 0 },
+  },
+  {
+    name: "simulate",
+    policyIds: "multiqueue",
+    input: simulateInput,
+    expected: () => simulate(simulateInput),
+    refused: { ...simulateInput, worthOf: ["no-such-job"] },
+    counts: { "scheduler.jobs": 3, "scheduler.runs": 4, "scheduler.streams": 1, "scheduler.groups": 1, "scheduler.jobs.valued": 1 },
+  },
+  {
+    name: "simulateCompare",
+    policyIds: ["multiqueue", "fifo"],
+    input: simulateCompareInput,
+    expected: () => ({ rows: compareSimulations(simulateInput, simulateCompareInput.policies) }),
+    refused: { ...simulateCompareInput, policies: [] },
+    counts: { "scheduler.jobs": 3, "scheduler.runs": 4, "scheduler.streams": 1, "scheduler.policies": 2, "scheduler.rows": 2 },
+  },
+  {
+    name: "simulateReplay",
+    policyIds: "multiqueue",
+    input: { record: simulate(simulateInput).record, input: simulateInput },
+    expected: () => replaySimulation(simulate(simulateInput).record, simulateInput),
+    counts: { "scheduler.jobs": 3, "scheduler.runs": 4, "scheduler.streams": 1, "scheduler.replay.same": 1, "scheduler.problems": 0 },
+  },
+  {
+    name: "sizeFit",
+    input: sizeFitInput,
+    expected: () => fitSizeLaws(sizeFitInput.records),
+    counts: { "scheduler.sizes": 3, "scheduler.classes": 1, "scheduler.classes.skipped": 1 },
   },
 ];
 

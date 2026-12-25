@@ -10,6 +10,7 @@
  * One procedure gives the picks of the flat multiqueue, each one with the rule that gave it.
  * One procedure gives the picks of the flat multiqueue at the times of a real pick history.
  * One procedure gives the worth of each item over a graph of impacts.
+ * Four procedures give the simulator: one simulation, a compare of policies, the replay of a record and the fit of the size laws.
  * One procedure checks the policy of each level of a computer, and one gives the steps that let a share grow.
  * Each call has a span, metrics and a log record. The import registers nothing: a host gives `schedulerModule` to its registry.
  */
@@ -42,6 +43,22 @@ export type { ScenarioRunInput } from "./scenario-run.ts";
 export type { CompareInput, ContextChoiceInput, ExplainInput, ReplayInput, ScenarioPolicyInput, StateInput, TableInput, TickInput } from "./schemas.ts";
 export { scenarioScoresInputSchema, scenarioScoresOutputSchema, schedulerScenarioScores } from "./scenario-scores.ts";
 export type { ScenarioScoresInput, ScenarioScoresResult } from "./scenario-scores.ts";
+export {
+  schedulerSimulate,
+  schedulerSimulateCompare,
+  schedulerSimulateReplay,
+  schedulerSizeFit,
+  simulateCompareInputSchema,
+  simulateCompareOutputSchema,
+  simulateInputSchema,
+  simulateOutputSchema,
+  simulateProcedures,
+  simulateReplayInputSchema,
+  simulateReplayOutputSchema,
+  sizeFitInputSchema,
+  sizeFitOutputSchema,
+} from "./simulate.ts";
+export type { SimulateCompareInput, SimulateCompareResult, SimulateReplayInput, SizeFitInput } from "./simulate.ts";
 export { schedulerWorth, worthInputSchema, worthOutputSchema } from "./worth.ts";
 export type { WorthCallInput, WorthCallResult, WorthDetail } from "./worth.ts";
 export { OTHER_POLICY, POLICY_ATTRIBUTE, PROCEDURE_ATTRIBUTE, SCHEDULER_METRICS, SCHEDULER_SCOPE, policyId } from "./telemetry.ts";

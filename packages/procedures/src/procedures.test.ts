@@ -1,6 +1,7 @@
 /** The tests of the procedures: each one gives the value of the plain function of the engine, and refuses a bad input. */
 import { comparePlans, explain, forwardRun, parseScenarioPolicy, planPicks, policyTable, recordTick, replay, stateAt, tick, type Job, type PolicySpec, type SchedulerEvent, type SchedulerState } from "@mark1russell7/scheduler";
 import { multiqueueOrder, type MultiqueueCandidate, type OverdueRule } from "@mark1russell7/scheduler/multiqueue";
+import { SIMULATION_MAX_RUNS, type Simulation, type SimulationInput, type SizeFit } from "@mark1russell7/scheduler/simulate";
 import { contextChoice, simulateTopologies, type TopologyInput, type TopologySimulation } from "@mark1russell7/scheduler/topology";
 import { seedOf } from "@mark1russell7/rigor-generators";
 import { createRegistry, invokePath, outputValue } from "@procedures/client";
@@ -217,8 +218,35 @@ describe("the procedures of the scheduler", () => {
       "scheduler.multiqueue",
       "scheduler.multiqueueReplay",
       "scheduler.worth",
+      "scheduler.simulate",
+      "scheduler.simulateCompare",
+      "scheduler.simulateReplay",
+      "scheduler.sizeFit",
     ]);
     for (const procedure of schedulerProcedures) expect(procedure.metadata).toMatchObject({ effects: { reads: [], writes: [] } });
+  });
+});
+
+describe("the simulator over the procedures", () => {
+  const input = CASES.find((each) => each.name === "simulate")?.input as SimulationInput;
+
+  it("gives a record that the replay accepts after the trip through JSON, and a difference for a changed record", async () => {
+    const { record } = (await call("simulate", input)) as Simulation;
+    expect(await call("simulateReplay", { record, input })).toEqual({ same: true, record, problems: [] });
+    const changed = { ...record, volume: { ...record.volume, estimate: record.volume.estimate + 1 } };
+    expect(await call("simulateReplay", { record: changed, input })).toEqual({ same: false, record, problems: ["volume"] });
+    expect(await call("simulateReplay", { record, input: { ...input, seed: input.seed + 1 } })).toMatchObject({ same: false, problems: ["The input does not have the hash of the record."] });
+  });
+
+  it("gives laws that a simulation takes as its sizes", async () => {
+    const records = [1, 2, 4, 3].map((days) => ({ size: "S", days }));
+    const { laws } = (await call("sizeFit", { records })) as SizeFit;
+    const jobs = [{ id: "a", size: "S", value: 1 }];
+    expect(await call("simulate", { ...input, jobs, sizes: laws, speedups: [], arrivals: [], tree: undefined, worthOf: [] })).toMatchObject({ worth: [] });
+  });
+
+  it("refuses more runs than the limit of the simulator before a run starts", async () => {
+    await expect(call("simulate", { ...input, runs: SIMULATION_MAX_RUNS + 1 })).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
   });
 });
 

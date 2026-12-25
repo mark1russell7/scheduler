@@ -6,6 +6,7 @@
  * `scheduler.pool` and `scheduler.poolAccounts` are in `pool.ts`, and `scheduler.planValue` is in `plan-value.ts`.
  * `scheduler.levelCheck` and `scheduler.levelReorg` are in `levels.ts`, and `scheduler.scenarioRun` is in `scenario-run.ts`.
  * `scheduler.multiqueue` is in `multiqueue.ts`, and `scheduler.multiqueueReplay` is in `multiqueue-replay.ts`.
+ * The procedures of the simulator are in `simulate.ts`, and `scheduler.worth` is in `worth.ts`.
  * The list `schedulerProcedures` holds each of them.
  *
  * Each procedure uses the plain function of `@mark1russell7/scheduler` with the policies of that package. The engine stays pure:
@@ -84,6 +85,7 @@ import { schedulerPlanValue } from "./plan-value.ts";
 import { schedulerPool, schedulerPoolAccounts } from "./pool.ts";
 import { schedulerScenarioRun } from "./scenario-run.ts";
 import { schedulerScenarioScores } from "./scenario-scores.ts";
+import { simulateProcedures } from "./simulate.ts";
 import type { TopologyInput } from "@mark1russell7/scheduler/topology";
 import { observed, type Counts } from "./telemetry.ts";
 
@@ -413,4 +415,5 @@ export const schedulerProcedures: readonly AnyProcedure[] = [
   schedulerMultiqueue,
   schedulerMultiqueueReplay,
   schedulerWorth,
+  ...simulateProcedures,
 ];
