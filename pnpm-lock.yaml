@@ -205,8 +205,8 @@ importers:
         specifier: ^0.70.0
         version: 0.70.1
       '@mark1russell7/cue':
-        specifier: ^3.0.0
-        version: 3.0.0
+        specifier: ^7.0.0
+        version: 7.0.0
       '@mark1russell7/rigor-mutation':
         specifier: ^0.2.32
         version: 0.2.34
@@ -269,8 +269,8 @@ importers:
         version: 4.6.7
     devDependencies:
       '@mark1russell7/cue':
-        specifier: ^3.0.0
-        version: 3.0.0
+        specifier: ^7.0.0
+        version: 7.0.0
       '@mark1russell7/rigor-generators':
         specifier: ^0.2.13
         version: 0.2.13
@@ -336,8 +336,8 @@ importers:
         version: 0.0.46
     devDependencies:
       '@mark1russell7/cue':
-        specifier: ^3.0.0
-        version: 3.0.0
+        specifier: ^7.0.0
+        version: 7.0.0
       '@mark1russell7/rigor-bench':
         specifier: ^0.3.36
         version: 0.3.38(esbuild@0.28.2)
@@ -366,8 +366,8 @@ importers:
   packages/site:
     devDependencies:
       '@mark1russell7/cue':
-        specifier: ^3.0.0
-        version: 3.0.0
+        specifier: ^7.0.0
+        version: 7.0.0
       '@mark1russell7/site-pages':
         specifier: ^0.9.3
         version: 0.9.9
@@ -1058,8 +1058,8 @@ packages:
     engines: {node: '>=22'}
     hasBin: true
 
-  '@mark1russell7/cue@3.0.0':
-    resolution: {integrity: sha512-hD0Jy/kMfQHBiJw7hYek1bWHeiLqh1e75i3lMgQ74c006ht1w/wb6ut5IlIvf3236c/BPVCgtK2mYf19SpR+jg==}
+  '@mark1russell7/cue@7.0.0':
+    resolution: {integrity: sha512-p2FkMMj4ca/SYSn3Hlu+o+G9U4JAbDdm2gxtktqXiqqky0xAzpvjw22Pqc3KGE/lNait5KkRBCmSbyf9kMUhxw==}
     engines: {node: '>=22'}
     hasBin: true
 
@@ -1347,6 +1347,10 @@ packages:
 
   '@mark1russell7/text@0.0.46':
     resolution: {integrity: sha512-meBFhrB23kNpmwZ8Dbg+UG2wTdobeOIRxfQZ4cn4Jki33DIhYithx3qEWkyQyWtTorNcUUVBghcqhsyOQ/Cirw==}
+    engines: {node: '>=22.12'}
+
+  '@mark1russell7/text@0.0.51':
+    resolution: {integrity: sha512-++D+iVZhR4wkU7HT3na1UTWOXu67ClrngOQMOq1WIt914ZMqdYHb9JRye0W6bgKvM/qKCtT/fngf2+QdX8tq7A==}
     engines: {node: '>=22.12'}
 
   '@mark1russell7/text@0.0.6':
@@ -3518,9 +3522,9 @@ snapshots:
       acorn: 8.19.2
       yaml: 2.9.1
 
-  '@mark1russell7/cue@3.0.0':
+  '@mark1russell7/cue@7.0.0':
     dependencies:
-      '@mark1russell7/text': 0.0.46
+      '@mark1russell7/text': 0.0.51
 
   '@mark1russell7/files@0.0.13': {}
 
@@ -3652,6 +3656,8 @@ snapshots:
   '@mark1russell7/text@0.0.40': {}
 
   '@mark1russell7/text@0.0.46': {}
+
+  '@mark1russell7/text@0.0.51': {}
 
   '@mark1russell7/text@0.0.6': {}
 
