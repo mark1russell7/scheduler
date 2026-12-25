@@ -18,12 +18,11 @@ function goesBefore(a: Job, b: Job): boolean {
  * decides. With equal ranks, `goesBefore` decides. The function makes no list, because a pick compares each ready job.
  */
 function ranksBefore(left: Rank, a: Job, right: Rank, b: Job): boolean {
-  let index = 0;
-  for (const one of left) {
+  for (let index = 0; index < left.length; index += 1) {
+    const one = left[index] ?? 0;
     const other = right[index] ?? 0;
-    if (one < other) return true;
-    if (one > other) return false;
-    index += 1;
+    // Equal numbers cost one comparison: most ready jobs share their first number.
+    if (one !== other) return one < other;
   }
   return goesBefore(a, b);
 }
