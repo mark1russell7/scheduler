@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { runLimit, type JobRecords, type PairedTime } from "@mark1russell7/rigor-bench";
 import { describe, expect, it } from "vitest";
 import { REPLAYS, eventLoad, historyLoad, replayWork, simulationLoad } from "../bench/replay-loads.ts";
-import { MIN_LIMIT_JOBS, REPLAY_RUNG, caseId, parseCase, tickRead } from "../bench/tick-gate.ts";
+import { MIN_LIMIT_JOBS, REPLAY_RUNG, casesToReadAgain, caseId, parseCase, tickRead, tickReadTwice } from "../bench/tick-gate.ts";
 import { LOAD_NOW, RUNGS, tickLoad } from "../bench/tick-loads.ts";
 import { POLICIES, readyJobs, replay, stateProblems, tick } from "./index.ts";
 import { multiqueueReplay } from "./multiqueue/index.ts";
@@ -129,6 +129,74 @@ describe("the read of the speed gate", () => {
     expect(tickRead(jobs(1), { "10": 1.1 }).outcome).toBe("no read");
     expect(tickRead([], { "10": 1.1 }).outcome).toBe("no read");
     expect(tickRead(jobs(1.09), { "10": 1.1, "100": 1.1 }).outcome).toBe("no read");
+  });
+});
+
+describe("the second read of the speed gate", () => {
+  const LIMITS = { "10": 1.1, "100": 1.1 };
+  const OPEN = caseId(100, "fifo");
+
+  /** This function gives the ratio of a round of a loud case. The ratios go from 1 to 1.25, on the two sides of the limit. */
+  const loud = (round: number): number => 1 + (round % 3) * 0.125;
+
+  /** This function gives the jobs with one case at the ratio of `ratio`. Each other case is in the limit. */
+  function withCase(ratio: number | typeof loud, name = OPEN): JobRecords[] {
+    const of = (round: number): number => (typeof ratio === "number" ? ratio : ratio(round));
+    return jobs(1).map((own) => ({ ...own, candidate: own.candidate.map((record) => (record.case === name ? { ...record, b: record.a * of(record.round) } : record)) }));
+  }
+
+  /** This function gives the records of a second read of the cases `names`. */
+  function second(ratio: number | typeof loud, names: readonly string[] = [OPEN]): JobRecords[] {
+    const own = (record: PairedTime): boolean => names.includes(record.case);
+    return withCase(ratio, names[0]).map((item) => ({ job: `again-${item.job}`, candidate: item.candidate.filter(own), aa: item.aa.filter(own) }));
+  }
+
+  /** The first read has one loud case, so its interval has the limit in it. */
+  const first = withCase(loud);
+
+  it("names only the cases that the first read did not decide", () => {
+    expect(tickRead(first, LIMITS).outcome).toBe("no read");
+    expect(casesToReadAgain(tickRead(first, LIMITS))).toEqual([OPEN]);
+  });
+
+  it("names no case after a pass, after a block, and when more rounds cannot decide", () => {
+    expect(casesToReadAgain(tickRead(jobs(1), LIMITS))).toEqual([]);
+    const blocked = first.map((own) => ({ ...own, candidate: own.candidate.map((record) => (record.case === caseId(10, "fifo") ? { ...record, b: record.a * 2 } : record)) }));
+    expect(tickRead(blocked, LIMITS).outcome).toBe("block");
+    expect(casesToReadAgain(tickRead(blocked, LIMITS))).toEqual([]);
+    expect(casesToReadAgain(tickRead(first, { "100": 1.1 }))).toEqual([]);
+    expect(casesToReadAgain(tickRead([], LIMITS))).toEqual([]);
+  });
+
+  it("names each case of a group when one job decides the opposite of the pool", () => {
+    // Four quiet jobs and one slow job: the pool is in the limit, and the slow job alone is above it.
+    const opposed = jobs(1).map((own, k) => (k === 4 ? { ...job(k, 1.3), aa: own.aa } : own));
+    const read = tickRead(opposed, LIMITS);
+    expect(read.outcome).toBe("no read");
+    expect(new Set(casesToReadAgain(read))).toEqual(new Set([10, 100].flatMap((rung) => POLICY_NAMES.map((policy) => caseId(rung, policy)))));
+  });
+
+  it("gives the outcome of the second read to an undecided case", () => {
+    expect(tickReadTwice(first, second(1), LIMITS).outcome).toBe("pass");
+    expect(tickReadTwice(first, second(1.3), LIMITS).outcome).toBe("block");
+    expect(tickReadTwice(first, second(loud), LIMITS).outcome).toBe("no read");
+    const names = (read: ReturnType<typeof tickRead>): string[] => read.rungs.flatMap((rung) => rung.cases.map((item) => item.case)).sort();
+    expect(names(tickReadTwice(first, second(1), LIMITS))).toEqual(names(tickRead(first, LIMITS)));
+  });
+
+  it("does not turn a block into a pass, and it does not change a pass", () => {
+    expect(tickReadTwice(withCase(2), second(1), LIMITS).outcome).toBe("block");
+    expect(tickReadTwice(jobs(1), second(2), LIMITS).outcome).toBe("pass");
+  });
+
+  it("does not read a second record of a case that the first read decided", () => {
+    expect(tickReadTwice(first, second(1).map((own, k) => ({ ...own, candidate: [...own.candidate, ...second(2, [caseId(100, "fair-share")])[k]!.candidate] })), LIMITS).outcome).toBe("pass");
+  });
+
+  it("gives no read when a job or a case of the second read is absent", () => {
+    expect(tickReadTwice(first, [], LIMITS).outcome).toBe("no read");
+    expect(tickReadTwice(first, second(1).slice(1), LIMITS).outcome).toBe("no read");
+    expect(tickReadTwice(first, second(1).map((own, k) => (k === 2 ? { ...own, candidate: [] } : own)), LIMITS).outcome).toBe("no read");
   });
 });
 
