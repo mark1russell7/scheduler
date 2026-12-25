@@ -220,6 +220,7 @@ describe("the procedures of the scheduler", () => {
       "scheduler.worth",
       "scheduler.simulate",
       "scheduler.simulateCompare",
+      "scheduler.simulateSpeedups",
       "scheduler.simulateReplay",
       "scheduler.sizeFit",
       "scheduler.prune",

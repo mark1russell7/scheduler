@@ -1,5 +1,6 @@
 /**
- * The procedures of the simulator: `scheduler.simulate`, `scheduler.simulateCompare`, `scheduler.simulateReplay` and `scheduler.sizeFit`.
+ * The procedures of the simulator: `scheduler.simulate`, `scheduler.simulateCompare`, `scheduler.simulateSpeedups`, `scheduler.simulateReplay`
+ * and `scheduler.sizeFit`.
  *
  * Each procedure uses one plain function of `@mark1russell7/scheduler/simulate`. A simulation is pure: the same input and the same seed
  * give the same result. The engine refuses an input with a problem, with the problems of `simulationProblems`.
@@ -10,6 +11,7 @@ import {
   fitSizeLaws,
   replaySimulation,
   simulate,
+  simulateSpeedups,
   SIMULATION_MAX_RUNS,
   SIMULATION_SCHEMA,
   type ComparedPolicy,
@@ -22,6 +24,8 @@ import {
   type SimulationRecord,
   type SizeFit,
   type SizeRecord,
+  type SpeedupComparison,
+  type SpeedupVariant,
   type ValueCurve,
 } from "@mark1russell7/scheduler/simulate";
 import { createProcedure, PURE_EFFECTS, type AnyProcedure } from "@procedures/client/browser";
@@ -39,6 +43,12 @@ export interface SimulateCompareInput extends Omit<SimulationInput, "policy"> {
 export interface SimulateCompareResult {
   /** One row for each policy, in the order of the input. */
   readonly rows: readonly ComparisonRow[];
+}
+
+/** The input of `scheduler.simulateSpeedups`: the input of a simulation, with a list of variants of its speedup edges. */
+export interface SimulateSpeedupsInput extends SimulationInput {
+  /** The variants, each with its label and its own speedup edges. */
+  readonly variants: readonly SpeedupVariant[];
 }
 
 /** The input of `scheduler.simulateReplay`. */
@@ -67,6 +77,8 @@ const target = z.discriminatedUnion("kind", [
   z.looseObject({ kind: z.literal("group"), group: z.string() }),
   z.looseObject({ kind: z.literal("review") }),
 ]);
+
+const speedups = z.array(z.looseObject({ job: z.string(), factor: z.number().describe("The factor, above 0. A factor above 1 makes the target faster"), target }));
 
 /** The fields of the input of a simulation, less the policy. */
 const runFields = {
@@ -101,10 +113,7 @@ const runFields = {
     })
     .optional()
     .describe("The review stage between the end of the work and the ship time"),
-  speedups: z
-    .array(z.looseObject({ job: z.string(), factor: z.number().describe("The factor, above 0. A factor above 1 makes the target faster"), target }))
-    .optional()
-    .describe("The edges that make a target faster from the ship time of a job"),
+  speedups: speedups.optional().describe("The edges that make a target faster from the ship time of a job"),
   arrivals: z
     .array(
       z.looseObject({
@@ -133,6 +142,15 @@ export const simulateInputSchema: z.ZodType<SimulationInput> = z.strictObject({ 
 export const simulateCompareInputSchema: z.ZodType<SimulateCompareInput> = z.strictObject({
   ...runFields,
   policies: z.array(z.looseObject({ label: z.string(), policy: policySchema })).describe("The policies, each with its label. The first one is the base of the differences"),
+});
+
+/** The schema of the input of `scheduler.simulateSpeedups`. */
+export const simulateSpeedupsInputSchema: z.ZodType<SimulateSpeedupsInput> = z.strictObject({
+  ...runFields,
+  policy: policySchema,
+  variants: z
+    .array(z.looseObject({ label: z.string().describe("The label of the variant. Each label is in the list one time"), speedups: speedups.describe("The speedup edges of the variant, in place of the edges of the input") }))
+    .describe("The variants of the speedup edges. Each variant shares the first part of each run with the base"),
 });
 
 const intervalFields = {
@@ -194,6 +212,21 @@ export const simulateOutputSchema: z.ZodType<Simulation> = z.looseObject({
 /** The schema of the output of `scheduler.simulateCompare`. */
 export const simulateCompareOutputSchema: z.ZodType<SimulateCompareResult> = z.looseObject({
   rows: z.array(z.looseObject({ label: z.string(), simulation: simulateOutputSchema, difference: interval })).describe("One row for each policy, with the paired difference of its value volume from the first policy"),
+});
+
+/** The schema of the output of `scheduler.simulateSpeedups`. */
+export const simulateSpeedupsOutputSchema: z.ZodType<SpeedupComparison> = z.looseObject({
+  base: simulateOutputSchema.describe("The simulation of the input itself: the value of scheduler.simulate"),
+  rows: z
+    .array(
+      z.looseObject({
+        label: z.string(),
+        volume: interval.describe("The mean area under the value curve of the variant"),
+        difference: interval.describe("The paired difference of the value volume from the base"),
+        equalRuns: z.number().describe("The count of the runs in which the variant has the same answer as the base, with no second run"),
+      }),
+    )
+    .describe("One row for each variant, in the order of the input"),
 });
 
 /** The schema of the input of `scheduler.simulateReplay`. */
@@ -275,6 +308,30 @@ export const schedulerSimulateCompare: AnyProcedure = createProcedure()
   })
   .build();
 
+/** The procedure `scheduler.simulateSpeedups`: one simulation and its variants with other speedup edges, on the same seeds. */
+export const schedulerSimulateSpeedups: AnyProcedure = createProcedure()
+  .path(["scheduler", "simulateSpeedups"])
+  .input(simulateSpeedupsInputSchema)
+  .output(simulateSpeedupsOutputSchema)
+  .meta({
+    description: "Simulate a policy, and give the value of each variant with other speedup edges. Each variant shares the first part of each run, so a long list costs less than one call for each variant",
+    output: "json",
+    effects: PURE_EFFECTS,
+  })
+  .handler(async (input: SimulateSpeedupsInput): Promise<SpeedupComparison> => {
+    const { variants, ...run } = input;
+    return observed(
+      {
+        path: ["scheduler", "simulateSpeedups"],
+        policy: input.policy,
+        input: { ...inputCounts(run), "scheduler.variants": variants.length },
+        output: ({ rows }: SpeedupComparison) => ({ "scheduler.rows": rows.length, "scheduler.runs.equal": rows.reduce((sum, row) => sum + row.equalRuns, 0) }),
+      },
+      () => simulateSpeedups(run, variants),
+    );
+  })
+  .build();
+
 /** The procedure `scheduler.simulateReplay`: the check that the input of a stored record gives the same record again. */
 export const schedulerSimulateReplay: AnyProcedure = createProcedure()
   .path(["scheduler", "simulateReplay"])
@@ -323,4 +380,4 @@ export const schedulerSizeFit: AnyProcedure = createProcedure()
   .build();
 
 /** The procedures of the simulator. */
-export const simulateProcedures: readonly AnyProcedure[] = [schedulerSimulate, schedulerSimulateCompare, schedulerSimulateReplay, schedulerSizeFit];
+export const simulateProcedures: readonly AnyProcedure[] = [schedulerSimulate, schedulerSimulateCompare, schedulerSimulateSpeedups, schedulerSimulateReplay, schedulerSizeFit];
