@@ -1,5 +1,53 @@
 # @mark1russell7/scheduler
 
+## 0.2.2
+
+### Patch Changes
+
+- cfe3edd: The event `cancel` removes a waiting job from a state. This is a PATCH change: before 1.0.0, a feature raises PATCH.
+  
+  - The event refuses a job that does not wait. It also refuses a job with dependent or nested jobs, and the message names them.
+  - The state keeps no new record of the job. A job of a group leaves its group, and the other jobs of the group start together.
+  - A submit event refuses a dependency on a job that stopped and was cancelled, because such a dependency does not end.
+  - `scheduler.replay` takes the event too.
+- cfe3edd: The simulator and a tick over a long queue are faster. This is a PATCH change because the package is before 1.0.0, no export changes, and the picks stay the same.
+  
+  - An index holds the open jobs of a run. It changes only at a ship, a new job or a start, so a clock step does not read the dependencies of each waiting job.
+  - A tick calculates the facts of a start one time for the jobs with the same needs and the same claim.
+  - One pick of the multiqueue looks at each entry one time and does no sort.
+  - A plan of 1688 jobs with 100 runs takes about 9 seconds of processor time with the policy `multiqueue`. It took more than 2 minutes before.
+  - A dependency of a simulation now opens only at the ship of its own job. Before, a job whose id had the form `ship <id>` opened the jobs that depend on `<id>`.
+- a8fada2: A tick over a long queue does less work. The engine made a map of the running jobs for each waiting job at each pick. Now it makes this map only for a job with a parent. Each policy gives the same picks as before.
+  
+  PATCH: an internal change with no effect on the public API.
+- cfe3edd: The forward run takes groups on worker lanes, and nested jobs. This is a PATCH change: before 1.0.0, a feature raises PATCH.
+  
+  - `forwardRun`, `planPicks` and `policyTable` refused these jobs before. An input that they took before gives the same result.
+  - A group takes one free lane for each of its waiting jobs at the same time.
+  - A nested job takes no lane. Its parent ends at its planned end or at the end of its last nested job, the later of the two.
+  - The new reason `parent` tells that a nested job does not start because its parent does not start.
+  - The use of a resource in the replay table counts the needs that a nested job takes from its parent one time.
+  - `scheduler.forward`, `scheduler.plan` and `scheduler.table` take these jobs too.
+- a8fada2: The pool of the weekly limits of many accounts, and the value of a plan. This is a PATCH change because the package is before 1.0.0 and each export is new.
+  
+  - `poolOf` adds the capacity that is left in the weekly window of each account, and gives the time at which the pool is empty at one pace. `accountsFromReadings` finds the accounts in a log of readings that names no account.
+  - `paceOf`, `poolSummary` and `poolText` give the tokens of one day and the text of a pool.
+  - `planValue` gives the value curve of one plan, with its velocity and its acceleration. `valueCurve` and `dailyChange` are its parts.
+  - `@mark1russell7/text` is a new dependency.
+- cfe3edd: The prune of the ended records keeps the size of a state. This is a PATCH change: before 1.0.0, a feature raises PATCH.
+  
+  - `pruneEnded({ state, policy, now, keep })` removes the ended records that no later tick of the policy reads. The later picks stay the same.
+  - The new event `prune` is for the history of a service. `replay` and `scheduler.replay` take it.
+  - `policyHistoryMs` gives the time for which a policy reads an ended record. A policy of a host tells it with the optional `historyMs` of its `PolicyDefinition`.
+  - The new procedure `scheduler.prune` gives the same value, with the count of the records and of the removed records on its span and its log record.
+- cfe3edd: `sizeRemaining` calls `remainderQuantile` of `@mark1russell7/rigor-generators` 0.2.13. This is a PATCH change: it is a fix, and the signature stays the same.
+  
+  At the probability 0, the rest of a list of measured sizes is now the distance to the next size above the done part. Before, it was 0. The other probabilities give the same values.
+- cfe3edd: A submit event refuses a job that waits for its own end through its parent. This is a PATCH change: it is a fix, and no signature changes.
+  
+  - Before, such a job passed the submit check and never started. `stateProblems` found the cycle only after the submit.
+  - A requeue event refuses a job of a group when the waiting jobs of the group wait for the end of that job. Before, the group then never started.
+
 ## 0.2.1
 
 ### Patch Changes

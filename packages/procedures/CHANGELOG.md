@@ -1,5 +1,51 @@
 # @procedures/scheduler
 
+## 0.1.2
+
+### Patch Changes
+
+- cfe3edd: The event `cancel` removes a waiting job from a state. This is a PATCH change: before 1.0.0, a feature raises PATCH.
+  
+  - The event refuses a job that does not wait. It also refuses a job with dependent or nested jobs, and the message names them.
+  - The state keeps no new record of the job. A job of a group leaves its group, and the other jobs of the group start together.
+  - A submit event refuses a dependency on a job that stopped and was cancelled, because such a dependency does not end.
+  - `scheduler.replay` takes the event too.
+- cfe3edd: The forward run takes groups on worker lanes, and nested jobs. This is a PATCH change: before 1.0.0, a feature raises PATCH.
+  
+  - `forwardRun`, `planPicks` and `policyTable` refused these jobs before. An input that they took before gives the same result.
+  - A group takes one free lane for each of its waiting jobs at the same time.
+  - A nested job takes no lane. Its parent ends at its planned end or at the end of its last nested job, the later of the two.
+  - The new reason `parent` tells that a nested job does not start because its parent does not start.
+  - The use of a resource in the replay table counts the needs that a nested job takes from its parent one time.
+  - `scheduler.forward`, `scheduler.plan` and `scheduler.table` take these jobs too.
+- a8fada2: The procedures `scheduler.pool`, `scheduler.poolAccounts` and `scheduler.planValue`. This is a PATCH change because the package is before 1.0.0 and each procedure is new.
+- cfe3edd: The prune of the ended records keeps the size of a state. This is a PATCH change: before 1.0.0, a feature raises PATCH.
+  
+  - `pruneEnded({ state, policy, now, keep })` removes the ended records that no later tick of the policy reads. The later picks stay the same.
+  - The new event `prune` is for the history of a service. `replay` and `scheduler.replay` take it.
+  - `policyHistoryMs` gives the time for which a policy reads an ended record. A policy of a host tells it with the optional `historyMs` of its `PolicyDefinition`.
+  - The new procedure `scheduler.prune` gives the same value, with the count of the records and of the removed records on its span and its log record.
+- cfe3edd: `sizeRemaining` calls `remainderQuantile` of `@mark1russell7/rigor-generators` 0.2.13. This is a PATCH change: it is a fix, and the signature stays the same.
+  
+  At the probability 0, the rest of a list of measured sizes is now the distance to the next size above the done part. Before, it was 0. The other probabilities give the same values.
+- cfe3edd: The simulator has four procedures. This is a PATCH change before 1.0.0: each one is new, and no signature changes.
+  
+  - `scheduler.simulate` gives the value curve with bands, the finish of each group, the critical index and the worth of each job.
+  - `scheduler.simulateCompare` runs each policy on the same seeds, and gives the paired difference of the value volume from the first policy.
+  - `scheduler.simulateReplay` runs the input of a stored record again, and tells which fields differ.
+  - `scheduler.sizeFit` fits the size law of each size class from measured sizes.
+  
+  Each call has a span, metrics and a log record with counts only.
+- Updated dependencies [cfe3edd]
+- Updated dependencies [cfe3edd]
+- Updated dependencies [a8fada2]
+- Updated dependencies [cfe3edd]
+- Updated dependencies [a8fada2]
+- Updated dependencies [cfe3edd]
+- Updated dependencies [cfe3edd]
+- Updated dependencies [cfe3edd]
+  - @mark1russell7/scheduler@0.2.2
+
 ## 0.1.1
 
 ### Patch Changes
