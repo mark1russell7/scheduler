@@ -161,9 +161,13 @@ describe("the second read of the speed gate", () => {
 
   it("names no case after a pass, after a block, and when more rounds cannot decide", () => {
     expect(casesToReadAgain(tickRead(jobs(1), LIMITS))).toEqual([]);
-    const blocked = first.map((own) => ({ ...own, candidate: own.candidate.map((record) => (record.case === caseId(10, "fifo") ? { ...record, b: record.a * 2 } : record)) }));
-    expect(tickRead(blocked, LIMITS).outcome).toBe("block");
-    expect(casesToReadAgain(tickRead(blocked, LIMITS))).toEqual([]);
+    // The slow case is in another group than the loud case, and then in the same group.
+    for (const slow of [caseId(10, "fifo"), caseId(100, "fair-share")]) {
+      const blocked = first.map((own) => ({ ...own, candidate: own.candidate.map((record) => (record.case === slow ? { ...record, b: record.a * 2 } : record)) }));
+      expect(tickRead(blocked, LIMITS).outcome, slow).toBe("block");
+      expect(casesToReadAgain(tickRead(blocked, LIMITS)), slow).toEqual([]);
+      expect(tickReadTwice(blocked, second(1), LIMITS).outcome, slow).toBe("block");
+    }
     expect(casesToReadAgain(tickRead(first, { "100": 1.1 }))).toEqual([]);
     expect(casesToReadAgain(tickRead([], LIMITS))).toEqual([]);
   });
