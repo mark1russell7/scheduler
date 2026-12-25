@@ -17,8 +17,8 @@
 import type { SpaceParam } from "@mark1russell7/strategy-space";
 import type { EndedJob } from "../model.ts";
 import { NO_HISTORY, numberParam, type PolicyChoice, type PolicyDefinition, type PolicyParams, type PolicyView } from "../policy.ts";
-import { lowest } from "../rank.ts";
-import { sizeQuantile, sizeRemaining } from "../size.ts";
+import { lowest, lowestNumber } from "../rank.ts";
+import { sizeQuantile, sizeRemaining, type JobSize } from "../size.ts";
 
 /** One day, in milliseconds. */
 const DAY_MS = 86_400_000;
@@ -30,7 +30,7 @@ const YEAR_MS = 365 * DAY_MS;
  * The first-in-first-out policy. The job that waits longest starts first. The wait starts at `since`.
  * A tie goes to the lower id. The policy has no params.
  */
-export const FIFO_POLICY: PolicyDefinition = { kind: "fifo", params: [], next: (view: PolicyView): PolicyChoice | null => lowest(view.ready, () => []), historyMs: NO_HISTORY };
+export const FIFO_POLICY: PolicyDefinition = { kind: "fifo", params: [], next: (view: PolicyView): PolicyChoice | null => lowestNumber(view.ready, () => 0), historyMs: NO_HISTORY };
 
 /**
  * The params of the strict priority policy.
@@ -43,7 +43,7 @@ const STRICT_PRIORITY_PARAMS: readonly SpaceParam[] = [{ name: "agingMs", kind: 
 /** This function gives the next job of the strict priority policy: the lowest priority number less the aging of the wait. */
 function strictPriority(view: PolicyView, params: PolicyParams): PolicyChoice | null {
   const agingMs = numberParam(params, "agingMs");
-  return lowest(view.ready, (job) => [job.priority - Math.max(0, view.now - job.since) / agingMs]);
+  return lowestNumber(view.ready, (job) => job.priority - Math.max(0, view.now - job.since) / agingMs);
 }
 
 /**
@@ -74,7 +74,14 @@ export function probabilityOf(params: PolicyParams): number {
  */
 function shortestJob(view: PolicyView, params: PolicyParams): PolicyChoice | null {
   const p = probabilityOf(params);
-  return lowest(view.ready, (job) => [sizeQuantile(job.size, p, view.seed)]);
+  // The jobs of one class share one law object, and one pick has one seed. Thus the pick calculates the estimate of each law one time.
+  const estimates = new Map<JobSize, number>();
+  return lowestNumber(view.ready, ({ size }) => {
+    if (typeof size === "number") return size;
+    let estimate = estimates.get(size);
+    if (estimate === undefined) estimates.set(size, (estimate = sizeQuantile(size, p, view.seed)));
+    return estimate;
+  });
 }
 
 /** The shortest-job-first policy. The job with the smallest estimate of its size starts first. The estimate is a quantile of the law of the size. */
@@ -101,7 +108,7 @@ function shortestRemaining(view: PolicyView, params: PolicyParams): PolicyChoice
   const p = probabilityOf(params);
   const unitMs = numberParam(params, "unitMs");
   const done = doneTimes(view.ended);
-  return lowest(view.ready, (job) => [sizeRemaining(job.size, (done.get(job.id) ?? 0) / unitMs, p, view.seed)]);
+  return lowestNumber(view.ready, (job) => sizeRemaining(job.size, (done.get(job.id) ?? 0) / unitMs, p, view.seed));
 }
 
 /**
