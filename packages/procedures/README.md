@@ -40,6 +40,7 @@ The package is not on npm at this time: `"private": true` in its `package.json` 
 | `scheduler.worth` | `items`, and an optional `horizonDays`, `options` and `detail` | The worth of each item over a graph of impacts: the value of `worthOf` of the entry `/worth`. With `detail`, it also has the paths of one item and the edges that come in to it. |
 | `scheduler.simulate` | The input of `simulate`: `jobs`, `sizes`, `workers`, `horizonDays`, `policy`, `runs`, `seed` and the optional parts | The value curve with bands, the finish of each group, the critical index, the worth of each job and a record: the value of `simulate` of the entry `/simulate`. |
 | `scheduler.simulateCompare` | The input of `scheduler.simulate`, with `policies` (each with a `label` and a `policy`) in place of `policy` | `rows`: the value of `compareSimulations`. Each row has the paired difference of its value volume from the first policy. |
+| `scheduler.simulateSpeedups` | The input of `scheduler.simulate`, and `variants`: each with a `label` and its own `speedups` | `base`: the value of `simulate`. `rows`: the value volume of each variant and its paired difference from the base. Each variant shares the first part of each run: the value of `simulateSpeedups`. |
 | `scheduler.simulateReplay` | `record`: the record of a simulation, `input`: its input | `same`, the new record and the fields that differ: the value of `replaySimulation`. |
 | `scheduler.sizeFit` | `records`: the class and the days of each measured job | `laws` and `skipped`: the value of `fitSizeLaws`. The laws are a good value of `sizes` in `scheduler.simulate`. |
 
@@ -105,7 +106,7 @@ Those of `scheduler.multiqueueReplay` have the same policy id. They have the cou
 
 The span and the log record of `scheduler.worth` have the counts of the items and the edges, and no policy id. The count `scheduler.worth.steps` tells the steps of the iteration. `scheduler.worth.converged` is 1 when the iteration came to its end, and `scheduler.worth.capped` counts the items at the limit. No signal of a good call holds the ref of an item.
 
-The span and the log record of the simulator procedures have the counts of the jobs, the runs and the streams of new jobs. `scheduler.jobs.valued` is the count of the jobs with a worth. `scheduler.replay.same` is 1 when the replay gives the same record. Those of `scheduler.simulateCompare` have the list of the policy ids. Those of `scheduler.sizeFit` have the counts of the sizes and the classes, and no policy id. No signal of a good call holds the id of a job, a group or a size class.
+The span and the log record of the simulator procedures have the counts of the jobs, the runs and the streams of new jobs. `scheduler.jobs.valued` is the count of the jobs with a worth. `scheduler.replay.same` is 1 when the replay gives the same record. Those of `scheduler.simulateCompare` have the list of the policy ids. Those of `scheduler.simulateSpeedups` have the count of the variants. `scheduler.runs.equal` is the count of the runs in which a variant has the answer of the base. Those of `scheduler.sizeFit` have the counts of the sizes and the classes, and no policy id. No signal of a good call holds the id of a job, a group or a size class.
 
 The package registers no provider. A host starts OpenTelemetry, for example with `@mark1russell7/otel-ts/node`. With no provider, the signals do nothing.
 
@@ -122,6 +123,7 @@ The package registers no provider. A host starts OpenTelemetry, for example with
 
 ## Limits
 
+- To compare many lists of speedup edges, call `scheduler.simulateSpeedups` one time. One call of `scheduler.simulate` for each list does the shared part again.
 - A simulation holds the thread until its end. Its time grows with the runs, with the jobs and with the list `worthOf`: each job of that list costs two runs for each seed. With no list, each job gets a worth. A host with a server gives an empty list, or it runs the call in a worker thread.
 - A call takes the policies of the package. A policy of a host, for example a hybrid policy, needs a registry of functions, and JSON cannot hold a function.
 - A call does not use `stateProblems`, because `explain` also answers for a state with a cycle of waits. A host checks a state from a source that it does not trust.

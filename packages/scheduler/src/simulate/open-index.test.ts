@@ -32,16 +32,35 @@ describe("the index of the open jobs", () => {
     expect(index.at(1).open.map((each) => each.id)).toEqual(["b"]);
     expect(index.at(2).open.map((each) => [each.id, each.since])).toEqual([["b", 0], ["c", 9]]);
     index.ship("y", 5);
-    const { jobs, open } = index.at(5);
+    const { places, open } = index.at(5);
     expect(open.map((each) => [each.id, each.since])).toEqual([["a", 5], ["b", 0], ["c", 9]]);
-    // The list `jobs` has each job as the index got it.
-    expect(jobs.map((each) => each.since)).toEqual([1, 0, 9]);
-    index.start("b");
-    index.start("no job");
+    expect(places).toEqual([0, 1, 2]);
+    expect(index.openAt(0)?.since).toBe(5);
+    expect(index.openAt(3)).toBeUndefined();
+    index.start(1);
+    index.start(1);
+    index.start(3);
     expect(index.waiting).toBe(2);
     expect(index.at(5).open.map((each) => each.id)).toEqual(["a", "c"]);
     // A tick keeps the list that it got.
     expect(open).toHaveLength(3);
+    expect(index.openAt(1)).toBeUndefined();
+  });
+
+  it("has copies that do not change each other", () => {
+    const index = new OpenIndex();
+    index.add([job("a", { deps: ["x"] }), job("b"), job("c", { deps: ["y"] })]);
+    index.ship("x", 4);
+    const copy = new OpenIndex(index);
+    copy.ship("y", 2);
+    copy.start(1);
+    copy.add([job("d", { deps: ["y", "z"] })]);
+    expect(index.opens("z")).toBe(false);
+    index.add([job("e", { deps: ["z"] })]);
+    index.ship("z", 3);
+    const ids = (each: OpenIndex, now: number): string[] => each.at(now).open.map(({ id }) => id);
+    expect([copy.opens("z"), copy.waiting, ids(copy, 4)]).toEqual([true, 3, ["a", "c"]]);
+    expect([index.waiting, ids(index, 4)]).toEqual([4, ["a", "b", "e"]]);
   });
 
   it("gives the same open jobs as a read of each dependency of the queue, after each step", () => {
@@ -72,7 +91,7 @@ describe("the index of the open jobs", () => {
             const open = index.at(now).open;
             const picked = open[step.pick % Math.max(1, open.length)];
             if (picked !== undefined) {
-              index.start(picked.id);
+              index.start(index.at(now).places[open.indexOf(picked)] as number);
               waiting = waiting.filter((each) => each.id !== picked.id);
             }
           }
@@ -103,18 +122,20 @@ describe("the work of one run", () => {
     expect(simulationTree(input).queues).toHaveLength(6);
   });
 
-  it.each(["multiqueue", "strict-priority", "fifo"])("reads the dependencies of each job one time, and the needs of the queue one time for each tick, with the policy %s", (kind) => {
-    const plan = runPlan(input);
+  it.each(["multiqueue", "strict-priority", "fifo"])("reads the dependencies of each job one time for all runs, and the needs of no job, with the policy %s", (kind) => {
     const reads = { deps: 0, needs: 0 };
-    // Each read of the entries of an object calls the trap `ownKeys`. Each walk of a list reads its iterator.
-    const needs = new Proxy({ workers: 1 }, { ownKeys: (target) => (reads.needs++, Reflect.ownKeys(target)) });
+    // Each walk of a list reads its iterator or its map. Each read of the entries of an object calls the trap `ownKeys`.
     const counted = (deps: readonly string[]): readonly string[] => new Proxy(deps, { get: (target, key) => (key === Symbol.iterator && reads.deps++, Reflect.get(target, key)) });
+    const needs = new Proxy({ workers: 1 }, { ownKeys: (target) => (reads.needs++, Reflect.ownKeys(target)) });
+    const plan = runPlan(input);
     const jobs = plan.jobs.map((each) => ({ ...each, job: { ...each.job, needs, deps: counted(each.job.deps) } }));
-    const run = runOnce({ ...plan, jobs, byId: new Map(jobs.map((each) => [each.id, each])) }, 7, resolvePolicy({ kind }, POLICIES));
-    expect(run.starts.size).toBeGreaterThan(30);
-    // The index reads the dependencies when the job comes. A tick reads them no more.
-    expect(reads.deps).toBe(COUNT);
-    // The room reads the needs of the running jobs, at most 3 for each room. The queue of 200 jobs adds a fixed count.
-    expect(reads.needs / run.starts.size).toBeLessThan(10);
+    const index = new OpenIndex();
+    index.add(jobs.map((each) => each.job));
+    for (const seed of [7, 8, 9]) {
+      const { base } = runOnce({ ...plan, jobs, index }, seed, resolvePolicy({ kind }, POLICIES));
+      expect(base.starts.filter((start) => start !== undefined).length).toBeGreaterThan(30);
+    }
+    // The index of the plan reads the dependencies. Each run starts from a copy of the index.
+    expect(reads).toEqual({ deps: COUNT, needs: 0 });
   });
 });

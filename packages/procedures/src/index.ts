@@ -49,6 +49,7 @@ export {
   schedulerSimulate,
   schedulerSimulateCompare,
   schedulerSimulateReplay,
+  schedulerSimulateSpeedups,
   schedulerSizeFit,
   simulateCompareInputSchema,
   simulateCompareOutputSchema,
@@ -57,10 +58,12 @@ export {
   simulateProcedures,
   simulateReplayInputSchema,
   simulateReplayOutputSchema,
+  simulateSpeedupsInputSchema,
+  simulateSpeedupsOutputSchema,
   sizeFitInputSchema,
   sizeFitOutputSchema,
 } from "./simulate.ts";
-export type { SimulateCompareInput, SimulateCompareResult, SimulateReplayInput, SizeFitInput } from "./simulate.ts";
+export type { SimulateCompareInput, SimulateCompareResult, SimulateReplayInput, SimulateSpeedupsInput, SizeFitInput } from "./simulate.ts";
 export { schedulerWorth, worthInputSchema, worthOutputSchema } from "./worth.ts";
 export type { WorthCallInput, WorthCallResult, WorthDetail } from "./worth.ts";
 export { OTHER_POLICY, POLICY_ATTRIBUTE, PROCEDURE_ATTRIBUTE, SCHEDULER_METRICS, SCHEDULER_SCOPE, policyId } from "./telemetry.ts";

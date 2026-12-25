@@ -214,7 +214,7 @@ function sizeOfProblem(size: unknown, sizes: Readonly<Record<string, SizeLaw>>, 
 }
 
 /** This function gives the queue ids that the jobs and the streams name, in order of the first use. */
-export function namedQueues(input: SimulationInput): string[] {
+export function namedQueues(input: Pick<SimulationInput, "jobs" | "arrivals">): string[] {
   return [...new Set([...input.jobs.map((job) => job.queue ?? "work"), ...(input.arrivals ?? []).map((stream) => stream.queue ?? "work")])];
 }
 
@@ -285,8 +285,8 @@ function jobProblemsOf(input: SimulationInput, sizes: Readonly<Record<string, Si
   return problems;
 }
 
-/** This function gives the problems of the speedup edges and of the streams of an input. */
-function edgeProblems(input: SimulationInput, sizes: Readonly<Record<string, SizeLaw>>): string[] {
+/** This function gives the problems of the speedup edges of an input. */
+export function speedupProblems(input: Pick<SimulationInput, "jobs" | "arrivals" | "speedups">): string[] {
   const problems: string[] = [];
   const ids = new Set(input.jobs.map((job) => job.id));
   const queues = new Set(namedQueues(input));
@@ -301,6 +301,12 @@ function edgeProblems(input: SimulationInput, sizes: Readonly<Record<string, Siz
       if (!groups.has(target.group)) problems.push(`The speedup edge of the job ${edge.job} names the unknown group ${target.group}.`);
     } else if (target?.kind !== "workers" && target?.kind !== "review") problems.push(`The speedup edge of the job ${edge.job} has a target that is not workers, queue, group or review.`);
   }
+  return problems;
+}
+
+/** This function gives the problems of the streams of an input. */
+function streamProblems(input: SimulationInput, sizes: Readonly<Record<string, SizeLaw>>): string[] {
+  const problems: string[] = [];
   const streams = new Set<string>();
   for (const stream of input.arrivals ?? []) {
     if (typeof stream.id !== "string" || stream.id.trim() === "") problems.push("A stream of new jobs needs an id.");
@@ -346,7 +352,7 @@ export function simulationProblems(input: SimulationInput, registry: PolicyRegis
     const problem = lawProblem(law, `of the size class ${key}`);
     if (problem !== undefined) problems.push(problem);
   }
-  problems.push(...jobProblemsOf(input, sizes), ...workerProblems(input.workers), ...edgeProblems(input, sizes), ...runProblems(input));
+  problems.push(...jobProblemsOf(input, sizes), ...workerProblems(input.workers), ...speedupProblems(input), ...streamProblems(input, sizes), ...runProblems(input));
   if (input.review !== undefined) problems.push(...reviewProblems(input.review));
   problems.push(...policyProblems(input.policy, registry));
   if (problems.length > 0) return problems;

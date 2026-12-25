@@ -269,7 +269,10 @@ type SizeFit: build/simulate/index.d.ts#SizeFit
 type SizeLaw: build/simulate/index.d.ts#SizeLaw
 type SizeRecord: build/simulate/index.d.ts#SizeRecord
 type Speedup: build/simulate/index.d.ts#Speedup
+type SpeedupComparison: build/simulate/index.d.ts#SpeedupComparison
+type SpeedupRow: build/simulate/index.d.ts#SpeedupRow
 type SpeedupTarget: build/simulate/index.d.ts#SpeedupTarget
+type SpeedupVariant: build/simulate/index.d.ts#SpeedupVariant
 type ValueCurve: build/simulate/index.d.ts#ValueCurve
 type WorkerStep: build/simulate/index.d.ts#WorkerStep
 compareSimulations: build/simulate/index.d.ts#compareSimulations
@@ -277,6 +280,7 @@ costOfDelayScores: build/simulate/index.d.ts#costOfDelayScores
 fitSizeLaws: build/simulate/index.d.ts#fitSizeLaws
 replaySimulation: build/simulate/index.d.ts#replaySimulation
 simulate: build/simulate/index.d.ts#simulate
+simulateSpeedups: build/simulate/index.d.ts#simulateSpeedups
 simulationProblems: build/simulate/index.d.ts#simulationProblems
 simulationSeeds: build/simulate/index.d.ts#simulationSeeds
 valuePerSizeScores: build/simulate/index.d.ts#valuePerSizeScores
@@ -2215,6 +2219,20 @@ interface Speedup {
   readonly target: SpeedupTarget;
 }
 
+### build/simulate/index.d.ts#SpeedupComparison
+interface SpeedupComparison {
+  readonly base: Simulation;
+  readonly rows: readonly SpeedupRow[];
+}
+
+### build/simulate/index.d.ts#SpeedupRow
+interface SpeedupRow {
+  readonly label: string;
+  readonly volume: MeanInterval;
+  readonly difference: MeanInterval;
+  readonly equalRuns: number;
+}
+
 ### build/simulate/index.d.ts#SpeedupTarget
 type SpeedupTarget = {
   readonly kind: "workers";
@@ -2227,6 +2245,12 @@ type SpeedupTarget = {
 } | {
   readonly kind: "review";
 };
+
+### build/simulate/index.d.ts#SpeedupVariant
+interface SpeedupVariant {
+  readonly label: string;
+  readonly speedups: readonly Speedup[];
+}
 
 ### build/simulate/index.d.ts#ValueCurve
 interface ValueCurve {
@@ -2256,6 +2280,9 @@ export declare function replaySimulation(record: SimulationRecord, input: Simula
 
 ### build/simulate/index.d.ts#simulate
 export declare function simulate(input: SimulationInput, registry?: PolicyRegistry): Simulation;
+
+### build/simulate/index.d.ts#simulateSpeedups
+export declare function simulateSpeedups(input: SimulationInput, variants: readonly SpeedupVariant[], registry?: PolicyRegistry): SpeedupComparison;
 
 ### build/simulate/index.d.ts#simulationProblems
 export declare function simulationProblems(input: SimulationInput, registry?: PolicyRegistry): string[];

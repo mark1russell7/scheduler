@@ -27,6 +27,27 @@ function compare(left: Rank, a: Job, right: Rank, b: Job): number {
   return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 }
 
+/** This function tells if the job `a` goes before the job `b` of the same rank: the older `since` first, and then the lower id. */
+function goesBefore(a: Job, b: Job): boolean {
+  return a.since === b.since ? a.id < b.id : a.since < b.since;
+}
+
+/**
+ * This function gives the ready job with the lowest number, or `null` when no job is ready. With equal numbers, the older `since` goes
+ * first, and then the lower id. It gives the pick of `lowest` for a rank of one number, but it makes no list for a job.
+ */
+export function lowestNumber(ready: readonly Job[], rank: (job: Job) => number): PolicyChoice | null {
+  let best: Job | undefined;
+  let bestRank = 0;
+  for (const job of ready) {
+    const value = rank(job);
+    if (best !== undefined && !(value === bestRank ? goesBefore(job, best) : value < bestRank)) continue;
+    best = job;
+    bestRank = value;
+  }
+  return best === undefined ? null : { job: best.id };
+}
+
 /**
  * This function gives the ready job with the lowest rank, or `null` when no job is ready.
  * The `since` of the job is the last number of each rank, and the id of the job decides a full tie.

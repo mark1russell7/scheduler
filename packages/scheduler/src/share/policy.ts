@@ -16,7 +16,7 @@ import type { SpaceParam } from "@mark1russell7/strategy-space";
 import { withLastTier } from "../last-tier.ts";
 import { queuePaths, type Job, type Queue } from "../model.ts";
 import { NO_HISTORY, numberParam, type PolicyChoice, type PolicyDefinition, type PolicyParams, type PolicyView } from "../policy.ts";
-import { lowest } from "../rank.ts";
+import { lowestNumber } from "../rank.ts";
 import { addTo, capacityOf, roomOf, type Amounts } from "../room.ts";
 
 /** One day, in milliseconds. */
@@ -48,13 +48,21 @@ function walk(view: PolicyView, choose: Choose): PolicyChoice | null {
   let jobs: readonly Job[] = view.ready.filter((job) => paths.has(job.queue));
   let queues: readonly Queue[] = view.tree.queues;
   for (let depth = 0; ; depth += 1) {
+    // One pass over the jobs gives the jobs below each queue of the level, so the cost does not go up with the count of the queues.
+    const lists = new Map<string | undefined, Job[]>();
+    for (const job of jobs) {
+      const id = paths.get(job.queue)?.[depth];
+      const list = lists.get(id);
+      if (list === undefined) lists.set(id, [job]);
+      else list.push(job);
+    }
     const branches = queues.flatMap((queue): Branch[] => {
-      const below = jobs.filter((job) => paths.get(job.queue)?.[depth] === queue.id);
-      return below.length === 0 ? [] : [{ queue, jobs: below }];
+      const below = lists.get(queue.id);
+      return below === undefined ? [] : [{ queue, jobs: below }];
     });
     const branch = branches[choose(branches, depth)] ?? branches[0];
     if (branch === undefined) return null;
-    if (branch.queue.queues === undefined) return lowest(branch.jobs, (job) => [job.priority]);
+    if (branch.queue.queues === undefined) return lowestNumber(branch.jobs, (job) => job.priority);
     jobs = branch.jobs;
     queues = branch.queue.queues;
   }

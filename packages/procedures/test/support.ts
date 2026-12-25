@@ -36,9 +36,9 @@ import {
 import { multiqueueOrder, multiqueueReplay, type HistoryJob, type MultiqueueReplayInput } from "@mark1russell7/scheduler/multiqueue";
 import { affinityOrder, contextPlan, parentPlans, type ContextPlanInput } from "@mark1russell7/scheduler/context";
 import { contextChoice, simulateTopologies, type ContextTerms, type TopologyInput } from "@mark1russell7/scheduler/topology";
-import { compareSimulations, fitSizeLaws, replaySimulation, simulate, type SimulationInput } from "@mark1russell7/scheduler/simulate";
+import { compareSimulations, fitSizeLaws, replaySimulation, simulate, simulateSpeedups, type SimulationInput } from "@mark1russell7/scheduler/simulate";
 import { worthEdgesIn, worthOf, worthPaths, type WorthItem } from "@mark1russell7/scheduler/worth";
-import type { AffinityInput, CompareInput, ContextChoiceInput, ExplainInput, MultiqueueCallInput, ParentsInput, PoolAccountsInput, PoolInput, ReplayInput, ScenarioPolicyInput, ScenarioRunInput, ScenarioScoresInput, SimulateCompareInput, SizeFitInput, StateInput, TableInput, TickInput, WorthCallInput } from "../src/index.ts";
+import type { AffinityInput, CompareInput, ContextChoiceInput, ExplainInput, MultiqueueCallInput, ParentsInput, PoolAccountsInput, PoolInput, ReplayInput, ScenarioPolicyInput, ScenarioRunInput, ScenarioScoresInput, SimulateCompareInput, SimulateSpeedupsInput, SizeFitInput, StateInput, TableInput, TickInput, WorthCallInput } from "../src/index.ts";
 
 /** A text of the input. The signals of a good call do not hold it. */
 export const PRIVATE_TEXT = "synthetic-private-text";
@@ -160,7 +160,7 @@ const contextChoiceInput: ContextChoiceInput = { calls: 40, context: { ...contex
  * The policy ids are the value of the attribute `scheduler.policy` of a good call, or `undefined` for a call with no policy.
  */
 export interface Case {
-  readonly name: "tick" | "replay" | "explain" | "forward" | "picks" | "plan" | "compare" | "state" | "place" | "table" | "scenarioPolicy" | "contextPlan" | "affinity" | "parents" | "topology" | "contextChoice" | "pace" | "pool" | "poolAccounts" | "planValue" | "scenarioRun" | "scenarioScores" | "levelCheck" | "levelReorg" | "multiqueue" | "multiqueueReplay" | "worth" | "simulate" | "simulateCompare" | "simulateReplay" | "sizeFit" | "prune";
+  readonly name: "tick" | "replay" | "explain" | "forward" | "picks" | "plan" | "compare" | "state" | "place" | "table" | "scenarioPolicy" | "contextPlan" | "affinity" | "parents" | "topology" | "contextChoice" | "pace" | "pool" | "poolAccounts" | "planValue" | "scenarioRun" | "scenarioScores" | "levelCheck" | "levelReorg" | "multiqueue" | "multiqueueReplay" | "worth" | "simulate" | "simulateCompare" | "simulateSpeedups" | "simulateReplay" | "sizeFit" | "prune";
   readonly policyIds?: string | readonly string[];
   readonly input: object;
   readonly expected: () => unknown;
@@ -274,6 +274,10 @@ const simulateInput: SimulationInput = {
 };
 const { policy: _simulated, ...simulationRun } = simulateInput;
 const simulateCompareInput: SimulateCompareInput = { ...simulationRun, policies: [{ label: PRIVATE_TEXT, policy }, { label: "first", policy: { kind: "fifo" } }] };
+const simulateSpeedupsInput: SimulateSpeedupsInput = {
+  ...simulateInput,
+  variants: [{ label: PRIVATE_TEXT, speedups: [] }, { label: "same", speedups: simulateInput.speedups ?? [] }],
+};
 const sizeFitInput: SizeFitInput = { records: [{ size: PRIVATE_TEXT, days: 1 }, { size: PRIVATE_TEXT, days: 3 }, { size: "one", days: 2 }] };
 
 /** One case for each procedure. */
@@ -501,6 +505,14 @@ export const CASES: readonly Case[] = [
     expected: () => ({ rows: compareSimulations(simulateInput, simulateCompareInput.policies) }),
     refused: { ...simulateCompareInput, policies: [] },
     counts: { "scheduler.jobs": 3, "scheduler.runs": 4, "scheduler.streams": 1, "scheduler.policies": 2, "scheduler.rows": 2 },
+  },
+  {
+    name: "simulateSpeedups",
+    policyIds: "multiqueue",
+    input: simulateSpeedupsInput,
+    expected: () => simulateSpeedups(simulateInput, simulateSpeedupsInput.variants),
+    refused: { ...simulateSpeedupsInput, variants: [...simulateSpeedupsInput.variants, { label: "same", speedups: [] }] },
+    counts: { "scheduler.jobs": 3, "scheduler.runs": 4, "scheduler.streams": 1, "scheduler.variants": 2, "scheduler.rows": 2, "scheduler.runs.equal": 4 },
   },
   {
     name: "simulateReplay",

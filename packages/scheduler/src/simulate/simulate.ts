@@ -8,8 +8,8 @@ import { bootstrap, mean, quantileSorted, sorted } from "@mark1russell7/rigor-st
 import { POLICIES } from "../policies.ts";
 import { resolvePolicy, type PolicyRegistry, type PolicySpec, type ResolvedPolicy } from "../policy.ts";
 import { sizeQuantile } from "../size.ts";
-import { SIMULATION_DAY_MS, simulationProblems, type SimulationInput } from "./input.ts";
-import { runOnce, runPlan, type PlannedJob, type RunMode, type RunOutcome, type RunPlan } from "./run.ts";
+import { SIMULATION_DAY_MS, simulationProblems, speedupProblems, type SimulationInput, type Speedup } from "./input.ts";
+import { plannedEdges, runOnce, runPlan, type RunFamily, type RunOutcome, type RunPlan } from "./run.ts";
 
 /** The name of the format of the record of a simulation. */
 export const SIMULATION_SCHEMA = "scheduler-simulation/1";
@@ -140,43 +140,41 @@ function meanInterval(values: readonly number[], seed: number, label: string): M
   return { estimate, low, high, level, n: values.length };
 }
 
-/** This function gives the value of a job in a run. A job that is inert in the run has no value. */
-function valueOf(job: PlannedJob, mode: RunMode): number {
-  return job.id === mode.inert ? 0 : job.value;
-}
-
-/** This function gives the day of each job of a run in a map of times. A job that is not in the map gets `null`. */
-function daysOf(outcome: RunOutcome, times: ReadonlyMap<string, number>): Record<string, number | null> {
+/** This function gives the day of each job of a run in a list of times. A job with no time gets `null`. */
+function daysOf(outcome: RunOutcome, times: readonly (number | undefined)[]): Record<string, number | null> {
   return Object.fromEntries(
-    outcome.jobs.map((job): [string, number | null] => {
-      const at = times.get(job.id);
+    outcome.jobs.map((job, place): [string, number | null] => {
+      const at = times[place];
       return [job.id, at === undefined ? null : at / SIMULATION_DAY_MS];
     }),
   );
 }
 
 /** This function gives the value curve of one run on the grid of whole days. */
-function runCurve(outcome: RunOutcome, days: number, mode: RunMode): number[] {
+function runCurve(outcome: RunOutcome, days: number): number[] {
   const steps = new Array<number>(days + 1).fill(0);
-  for (const job of outcome.jobs) {
-    const ship = outcome.ships.get(job.id);
-    if (ship === undefined) continue;
+  outcome.jobs.forEach((job, place) => {
+    const ship = outcome.ships[place];
+    if (ship === undefined) return;
     const day = Math.ceil(ship / SIMULATION_DAY_MS);
-    if (day <= days) steps[day] = (steps[day] ?? 0) + valueOf(job, mode);
-  }
+    if (day <= days) steps[day] = (steps[day] ?? 0) + job.value;
+  });
   let total = 0;
   return steps.map((step) => (total += step));
 }
 
-/** This function gives the area under the value curve of a run from 0 to `worthDays`, in value days. */
-function runVolume(outcome: RunOutcome, worthDays: number, mode: RunMode): number {
+/**
+ * This function gives the area under the value curve of a run from 0 to `worthDays`, in value days.
+ * The job at the place `inert` gives no value.
+ */
+function runVolume(outcome: RunOutcome, worthDays: number, inert?: number): number {
   let area = 0;
-  for (const job of outcome.jobs) {
-    const ship = outcome.ships.get(job.id);
-    if (ship === undefined) continue;
+  outcome.jobs.forEach((job, place) => {
+    const ship = outcome.ships[place];
+    if (ship === undefined) return;
     const day = ship / SIMULATION_DAY_MS;
-    if (day < worthDays) area += valueOf(job, mode) * (worthDays - day);
-  }
+    if (day < worthDays) area += (place === inert ? 0 : job.value) * (worthDays - day);
+  });
   return area;
 }
 
@@ -194,36 +192,38 @@ function bands(series: readonly (readonly number[])[]): Band[] {
   return Array.from({ length }, (_, day) => band(series.map((each) => each[day] ?? 0)));
 }
 
-/** This function gives the finish day and the last job of a set of jobs in a run. It gives `null` when a job does not ship. */
-function finishOf(outcome: RunOutcome, ids: readonly string[]): { readonly day: number; readonly last: string } | null {
-  let last: string | null = null;
+/** This function gives the finish day and the place of the last job of a set of jobs in a run. It gives `null` when a job does not ship. */
+function finishOf(outcome: RunOutcome, places: readonly number[]): { readonly day: number; readonly last: number } | null {
+  const idOf = (place: number): string => outcome.jobs[place]?.id ?? "";
+  let last: number | null = null;
   let end = Number.NEGATIVE_INFINITY;
-  for (const id of ids) {
-    const ship = outcome.ships.get(id);
+  for (const place of places) {
+    const ship = outcome.ships[place];
     if (ship === undefined) return null;
-    if (ship > end || (ship === end && last !== null && id < last)) {
+    if (ship > end || (ship === end && last !== null && idOf(place) < idOf(last))) {
       end = ship;
-      last = id;
+      last = place;
     }
   }
   return last === null ? null : { day: end / SIMULATION_DAY_MS, last };
 }
 
-/** This function gives the jobs of the longest chain to a job: each time the dependency that shipped last. */
-function chainTo(outcome: RunOutcome, plan: RunPlan, last: string): string[] {
-  const chain: string[] = [];
-  for (let id: string | undefined = last; id !== undefined; ) {
-    chain.push(id);
-    let next: string | undefined;
+/** This function gives the places of the jobs of the longest chain to a job: each time the dependency that shipped last. */
+function chainTo(outcome: RunOutcome, last: number): number[] {
+  const idOf = (place: number): string => outcome.jobs[place]?.id ?? "";
+  const chain: number[] = [];
+  for (let place: number | undefined = last; place !== undefined; ) {
+    chain.push(place);
+    let next: number | undefined;
     let end = Number.NEGATIVE_INFINITY;
-    for (const dep of plan.byId.get(id)?.deps ?? []) {
-      const ship = outcome.ships.get(dep) ?? Number.NEGATIVE_INFINITY;
-      if (ship > end || (ship === end && next !== undefined && dep < next)) {
+    for (const dep of outcome.jobs[place]?.deps ?? []) {
+      const ship = outcome.ships[dep] ?? Number.NEGATIVE_INFINITY;
+      if (ship > end || (ship === end && next !== undefined && idOf(dep) < idOf(next))) {
         end = ship;
         next = dep;
       }
     }
-    id = next;
+    place = next;
   }
   return chain;
 }
@@ -238,36 +238,39 @@ function finishQuantile(days: readonly number[], p: number): number | null {
 /** The finish facts of one set of jobs over the runs. */
 interface FinishFacts {
   readonly days: number[];
-  readonly chain: Map<string, number>;
+  /** The count of the runs with each job on the chain, by the place of the job. */
+  readonly chain: Map<number, number>;
   finished: number;
 }
 
 /** This function gives the finish of each group and the critical index of each job of the start. */
 function finishes(plan: RunPlan, outcomes: readonly RunOutcome[]): { readonly groups: GroupFinish[]; readonly critical: Record<string, number> } {
-  const sets = new Map<string | null, string[]>();
-  for (const job of plan.jobs) {
+  const sets = new Map<string | null, number[]>();
+  plan.jobs.forEach((job, place) => {
     const key = job.group ?? null;
-    sets.set(key, [...(sets.get(key) ?? []), job.id]);
-  }
-  const all = plan.jobs.map((job) => job.id);
+    const set = sets.get(key);
+    if (set === undefined) sets.set(key, [place]);
+    else set.push(place);
+  });
+  const all = plan.jobs.map((_, place) => place);
   const facts = new Map<string | null, FinishFacts>();
   for (const key of sets.keys()) facts.set(key, { days: [], chain: new Map(), finished: 0 });
   for (const outcome of outcomes) {
-    for (const [key, ids] of sets) {
+    for (const [key, places] of sets) {
       const fact = facts.get(key) as FinishFacts;
-      const finish = finishOf(outcome, key === null ? all : ids);
+      const finish = finishOf(outcome, key === null ? all : places);
       fact.days.push(finish?.day ?? Number.POSITIVE_INFINITY);
       if (finish === null) continue;
       fact.finished++;
-      for (const id of chainTo(outcome, plan, finish.last)) fact.chain.set(id, (fact.chain.get(id) ?? 0) + 1);
+      for (const place of chainTo(outcome, finish.last)) fact.chain.set(place, (fact.chain.get(place) ?? 0) + 1);
     }
   }
-  const share = (fact: FinishFacts, id: string): number => (fact.finished === 0 ? 0 : (fact.chain.get(id) ?? 0) / fact.finished);
+  const share = (fact: FinishFacts, place: number): number => (fact.finished === 0 ? 0 : (fact.chain.get(place) ?? 0) / fact.finished);
   const critical: Record<string, number> = {};
-  for (const job of plan.jobs) critical[job.id] = share(facts.get(job.group ?? null) as FinishFacts, job.id);
+  plan.jobs.forEach((job, place) => (critical[job.id] = share(facts.get(job.group ?? null) as FinishFacts, place)));
   const groups = [...facts].flatMap(([key, fact]): GroupFinish[] => {
     if (key === null) return [];
-    const chain = Object.fromEntries([...fact.chain.keys()].sort().map((id) => [id, share(fact, id)]));
+    const chain = Object.fromEntries([...fact.chain.keys()].map((place): [string, number] => [plan.jobs[place]?.id ?? "", share(fact, place)]).sort(([a], [b]) => (a < b ? -1 : 1)));
     return [{ group: key, p50: finishQuantile(fact.days, 0.5), p80: finishQuantile(fact.days, 0.8), finished: fact.finished / outcomes.length, chain }];
   });
   return { groups, critical };
@@ -280,18 +283,45 @@ function prepare(input: SimulationInput, registry: PolicyRegistry): { readonly p
   return { plan: runPlan(input), policy: resolvePolicy(input.policy, registry), seeds: simulationSeeds(input), worthDays: Math.min(input.worthDays ?? 30, input.horizonDays) };
 }
 
+/** The runs of a simulation over its seeds, and the facts that the result reads. */
+interface Runs {
+  readonly plan: RunPlan;
+  readonly seeds: readonly number[];
+  readonly worthDays: number;
+  readonly outcomes: readonly RunOutcome[];
+  /** The value volume of each run. */
+  readonly volumes: readonly number[];
+  /** The worth of each job of `worthOf`, in the order of the list. */
+  readonly worth: readonly JobWorth[];
+}
+
 /**
- * This function gives the worth of one job. For each seed, it takes the value volume of the run with the job first.
- * Then it subtracts the volume of the run with the job first and inert. An inert job still takes its work time, but it gives no value,
- * it opens no dependent job and it starts no speedup. Thus the worth is the gain of the job, and its cost stays in its size.
+ * This function does the runs of an input. The runs of one seed share their first part: the base run, the runs of the worth and the runs of the changed edges.
+ *
+ * The worth of a job is the difference of the value volumes of two runs. The job is first in the two runs, and it is inert in the second run.
+ * An inert job still takes its work time, but it gives no value, it opens no dependent job and it starts no speedup.
+ * Thus the worth is the gain of the job, and its cost stays in its size.
+ *
+ * @param each - This function gets the runs of each seed. Only the base runs stay in memory after it.
  */
-function worthOf(job: string, plan: RunPlan, policy: ResolvedPolicy, seeds: readonly number[], worthDays: number, seed: number): JobWorth {
-  const differences = seeds.map((each) => {
-    const first: RunMode = { first: job };
-    const inert: RunMode = { first: job, inert: job };
-    return runVolume(runOnce(plan, each, policy, first), worthDays, first) - runVolume(runOnce(plan, each, policy, inert), worthDays, inert);
+function runAll(input: SimulationInput, registry: PolicyRegistry, changes: readonly (readonly Speedup[])[] = [], each?: (family: RunFamily, worthDays: number) => void): Runs {
+  const { plan, policy, seeds, worthDays } = prepare(input, registry);
+  const worthOf = (input.worthOf ?? plan.jobs.map((job) => job.id)).map((id) => plan.placeOf.get(id) as number);
+  const edges = changes.map((speedups) => plannedEdges(plan.placeOf, speedups));
+  const gains = worthOf.map((): number[] => []);
+  const outcomes: RunOutcome[] = [];
+  for (const seed of seeds) {
+    const family = runOnce(plan, seed, policy, { edges, worthOf });
+    outcomes.push(family.base);
+    family.worth.forEach(({ first, inert }, index) => gains[index]?.push(runVolume(first, worthDays) - runVolume(inert, worthDays, worthOf[index])));
+    each?.(family, worthDays);
+  }
+  const base = seedOf(input.seed);
+  const worth = worthOf.map((place, index): JobWorth => {
+    const job = plan.jobs[place]?.id ?? "";
+    return { job, ...meanInterval(gains[index] ?? [], base, `worth ${job}`) };
   });
-  return { job, ...meanInterval(differences, seed, `worth ${job}`) };
+  return { plan, seeds, worthDays, outcomes, volumes: outcomes.map((outcome) => runVolume(outcome, worthDays)), worth };
 }
 
 /**
@@ -311,16 +341,17 @@ function worthOf(job: string, plan: RunPlan, policy: ResolvedPolicy, seeds: read
  * @throws RangeError when the input has a problem
  */
 export function simulate(input: SimulationInput, registry: PolicyRegistry = POLICIES): Simulation {
-  const { plan, policy, seeds, worthDays } = prepare(input, registry);
+  return resultOf(input, runAll(input, registry));
+}
+
+/** This function gives the result of a simulation from its runs. */
+function resultOf(input: SimulationInput, { plan, seeds, worthDays, outcomes, volumes, worth }: Runs): Simulation {
   const base = seedOf(input.seed);
   const days = Math.floor(input.horizonDays);
   const window = input.window ?? 7;
-  const outcomes = seeds.map((seed) => runOnce(plan, seed, policy));
-  const curves = outcomes.map((outcome) => runCurve(outcome, days, {}));
+  const curves = outcomes.map((outcome) => runCurve(outcome, days));
   const velocities = curves.map((curve) => slope(curve, window));
-  const volumes = outcomes.map((outcome) => runVolume(outcome, worthDays, {}));
   const { groups, critical } = finishes(plan, outcomes);
-  const worth = (input.worthOf ?? plan.jobs.map((job) => job.id)).map((job) => worthOf(job, plan, policy, seeds, worthDays, base));
   const curve: ValueCurve = { days: Array.from({ length: days + 1 }, (_, day) => day), value: bands(curves), velocity: bands(velocities), acceleration: bands(velocities.map((series) => slope(series, window))) };
   const volume = meanInterval(volumes, base, "volume");
   const record: SimulationRecord = { schema: SIMULATION_SCHEMA, input: canonicalHash(input), policy: input.policy, seed: input.seed, seeds, horizonDays: input.horizonDays, worthDays, curve, volume, worth };
@@ -419,6 +450,74 @@ export function compareSimulations(input: SimulationInput, policies: readonly Co
     const view: Simulation = input.keepRuns === true ? simulation : { curve, volume, groups, critical, worth, record };
     return { label, simulation: view, difference: meanInterval(differences, base, `difference ${label}`) };
   });
+}
+
+/** One changed list of speedup edges, with its label. */
+export interface SpeedupVariant {
+  readonly label: string;
+  /** The speedup edges of the variant, in place of the edges of the input. */
+  readonly speedups: readonly Speedup[];
+}
+
+/** One row of `simulateSpeedups`: the result of the input with the edges of one variant. */
+export interface SpeedupRow {
+  readonly label: string;
+  /** The value volume over the runs. It is the field `volume` of `simulate` for the input with the edges of the variant. */
+  readonly volume: MeanInterval;
+  /** The paired difference of the value volume from the base. For each seed, it is the volume of the variant less the volume of the base. */
+  readonly difference: MeanInterval;
+  /** The count of the runs in which the changed edges change nothing. The base run is the result of such a run. */
+  readonly equalRuns: number;
+}
+
+/** The result of `simulateSpeedups`. */
+export interface SpeedupComparison {
+  /** The simulation of the input with its own edges. */
+  readonly base: Simulation;
+  /** One row for each variant, in the order of the list. */
+  readonly rows: readonly SpeedupRow[];
+}
+
+/**
+ * This function simulates an input, and the same input with each of a list of changed speedup edges. The result of a variant is the result
+ * of a simulation of its own, but the variants share the work of the base run.
+ *
+ * - An edge changes only the work times and the review delays after the ship of its job. Thus each run of a variant takes the state of the
+ *   base run until the first of these times that gets another speedup. It calculates only the rest.
+ * - A run in which no such time differs is the base run, and it costs nothing more.
+ * - Without the field `worthOf` in the input, no job of the base gets a worth.
+ *
+ * To know the volume that the edges of a job give, use a variant without these edges.
+ *
+ * @param input - The input. Its field `speedups` has the edges of the base.
+ * @param variants - The changed edges, with a label for each.
+ * @param registry - The definitions of the policies. The default has the policies of the package.
+ * @throws RangeError when the input or a variant has a problem, or when two variants have the same label
+ */
+export function simulateSpeedups(input: SimulationInput, variants: readonly SpeedupVariant[], registry: PolicyRegistry = POLICIES): SpeedupComparison {
+  const labels = new Set<string>();
+  for (const { label, speedups } of variants) {
+    if (labels.has(label)) throw new RangeError(`The label ${label} is in the list two times.`);
+    labels.add(label);
+    const problems = speedupProblems({ ...input, speedups });
+    if (problems.length > 0) throw new RangeError(`The variant ${label} has a problem. ${problems.join(" ")}`);
+  }
+  const given: SimulationInput = { ...input, worthOf: input.worthOf ?? [] };
+  const volumes = variants.map((): number[] => []);
+  const equal = variants.map(() => 0);
+  const runs = runAll(given, registry, variants.map((variant) => variant.speedups), (family, worthDays) => {
+    family.edges.forEach((outcome, index) => {
+      volumes[index]?.push(runVolume(outcome, worthDays));
+      if (outcome === family.base) equal[index] = (equal[index] ?? 0) + 1;
+    });
+  });
+  const base = seedOf(input.seed);
+  const rows = variants.map(({ label }, index): SpeedupRow => {
+    const own = volumes[index] ?? [];
+    const differences = own.map((volume, at) => volume - (runs.volumes[at] ?? 0));
+    return { label, volume: meanInterval(own, base, "volume"), difference: meanInterval(differences, base, `difference ${label}`), equalRuns: equal[index] ?? 0 };
+  });
+  return { base: resultOf(given, runs), rows };
 }
 
 /**
