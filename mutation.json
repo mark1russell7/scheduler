@@ -25,7 +25,7 @@
           "files": [
             "src/*.ts"
           ],
-          "count": 2
+          "count": 3
         }
       },
       "gateOver": "package",
@@ -160,5 +160,5 @@
     }
   },
   "costs": "mutation-costs.json",
-  "planPerClock": 6
+  "planPerClock": 6.9
 }
