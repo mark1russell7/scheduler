@@ -733,7 +733,7 @@ Three rules of a broker are data, and each default keeps the picks of a policy w
 
 - `openHold` is the room that a hold with no start keeps. The value `needs`, the default, keeps the needs of the first job. The value `claim` keeps its claim. Use `claim` when a start takes less room than the lease holds.
 - The field `reserve` of a job counts in the hold too. So a forced job with a reserve gets a hold only when the reserve is not sufficient.
-- `loanMaxMs` is the longest `loanMs` of a job that gets a loan. The default is 0. A job that can borrow is short: its estimate is not above its `loanMs`.
+- `loanMaxMs` is the longest `loanMs` of a job that gets a loan. The default is 0. The estimate of a run on a loan is not after the end of the loan. A start in the free room keeps its own estimate, because nothing stops that run.
 
 `leaseHoldOf(view, params)` gives the hold of a view: the first job, the start of the hold and its extra room.
 
@@ -1310,6 +1310,7 @@ plan.costs.map((cost) => [cost.policy, cost.ratio]); // continue 1, clear 0.62, 
 - A reorg of the levels is a plan. The host does each step and tells the engine the new capacity.
 - The lease queue policy reads counted amounts only. The measured memory, the conditions and the conflict rules of a broker stay in the broker.
 - The time of a run that a loan stopped counts as done work in the estimate of the lease queue, as after a `requeue`.
+- A job whose loan returned runs on. So it can still run at the start of a hold, and then the first job of the lease queue waits for it.
 - Conservative backfill gives no place beside a job with a reserve.
 - Two ticks of the lease queue at one time read the queue as one tick.
 - A hybrid keeps no state between picks. A combinator with a memory across ticks, for example a rotation of its arguments, is not in the package.

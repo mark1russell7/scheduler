@@ -38,7 +38,7 @@ export interface PickRule {
   readonly levels: readonly PickLevel[];
   /** The id of the job that the policy chose. For a job of a group, it can be another job of the group. */
   readonly chosen: string;
-  /** The count of the jobs that could start at the pick, with the chosen job. */
+  /** The count of the jobs that could start at the pick, with the chosen job. For a pick with a loan, the jobs that could borrow count too. */
   readonly choices: number;
 }
 
@@ -110,7 +110,7 @@ function stepRecords(step: PickStep, policy: ResolvedPolicy, worker: string | nu
     params: policy.params,
     levels: step.choice.levels ?? [],
     chosen: step.choice.job,
-    choices: step.gate.ready.length + (step.choice.loan === undefined ? 0 : 1),
+    choices: step.gate.ready.length + (step.choice.loan === undefined ? 0 : step.gate.loans.length),
   };
   const passed = passedJobs(step);
   const loan = step.choice.loan === undefined ? {} : { loan: step.choice.loan };

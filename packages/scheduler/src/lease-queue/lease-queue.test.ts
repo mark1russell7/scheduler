@@ -29,9 +29,9 @@ function order(before: SchedulerState, params: PolicyParams = {}): string[] {
 }
 
 /** This function gives the hold of each view of one tick. The tick asks the policy only when a job is ready, so a last small job is always ready. */
-function holds(before: SchedulerState): (LeaseHold | undefined)[] {
+function holds(before: SchedulerState, given: PolicyParams = {}): (LeaseHold | undefined)[] {
   const seen: (LeaseHold | undefined)[] = [];
-  const { params } = resolvePolicy({ kind: "lease-queue" }, POLICIES);
+  const { params } = resolvePolicy({ kind: "lease-queue", params: given }, POLICIES);
   const spy = {
     ...LEASE_QUEUE_POLICY,
     kind: "spy",
@@ -185,14 +185,26 @@ describe("the lease queue policy", () => {
     });
   });
 
-  it("reads a job that can borrow as a job of at most its loan time, also with an unknown length", () => {
-    // The hold of the first job starts in 10 minutes. The later job is short enough only with the time of its loan.
-    const later = (loanMs: number): Job => job("later", 3, 0, { size: UNKNOWN, loanMs });
+  it("reads a run on a loan as a run of at most the time of the loan, also with an unknown length", () => {
+    // The hold of the first job starts in 10 minutes. The later job needs 6 units, and 5 are free. It is short enough only on a loan.
+    const later = (room: number, loanMs: number): Job => job("later", room, 0, { size: UNKNOWN, loanMs });
     const first = job("head", 8, 11 * MINUTE);
-    expect(order(state([first, later(10 * MINUTE)], [RUN]))).toEqual([]);
-    expect(order(state([first, later(10 * MINUTE)], [RUN]), { loanMaxMs: 10 * MINUTE })).toEqual(["later"]);
-    expect(order(state([first, later(10 * MINUTE + 1)], [RUN]), { loanMaxMs: 20 * MINUTE })).toEqual([]);
-    expect(order(state([first, later(10 * MINUTE)], [RUN]), { loanMaxMs: 10 * MINUTE - 1 })).toEqual([]);
+    const lent = (waiting: readonly Job[]): SchedulerState => ({ ...state(waiting, [RUN]), lendable: { memory: 4 } });
+    expect(order(lent([first, later(6, 10 * MINUTE)]))).toEqual([]);
+    expect(order(lent([first, later(6, 10 * MINUTE)]), { loanMaxMs: 10 * MINUTE })).toEqual(["later"]);
+    expect(order(lent([first, later(6, 10 * MINUTE + 1)]), { loanMaxMs: 20 * MINUTE })).toEqual([]);
+    expect(order(lent([first, later(6, 10 * MINUTE)]), { loanMaxMs: 10 * MINUTE - 1 })).toEqual([]);
+    // A start in the free room has no end at `loanMs`. So the same job of 3 units does not pass the first job.
+    expect(order(lent([first, later(3, 10 * MINUTE)]), { loanMaxMs: 10 * MINUTE })).toEqual([]);
+  });
+
+  it("reads the end of a running loan in the hold, and the full length of a job whose loan returned", () => {
+    const guest = job("guest", 5, 0, { size: UNKNOWN, loanMs: 10 * MINUTE });
+    const holdWith = (run: Partial<RunningJob>) => holds(state([job("head", 8, 11 * MINUTE)], [{ job: guest, start: T - 4 * MINUTE, ...run }]), { loanMaxMs: 10 * MINUTE }).at(0)?.time;
+    expect(holdWith({ loan: { amounts: { memory: 1 }, until: T + 6 * MINUTE } })).toBe(T + 6 * MINUTE);
+    // With no loan, the job has an unknown length. Its end can come at any time.
+    expect(holdWith({})).toBe(T);
+    expect(holdWith({ job: { ...guest, size: 30 * MINUTE } })).toBe(T + 26 * MINUTE);
   });
 
   it("starts the jobs of a group together, at the place of its first job", () => {

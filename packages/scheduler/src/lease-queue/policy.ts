@@ -23,7 +23,7 @@
  *
  * - The job has a `loanMs` of at most `loanMaxMs`. Its draw fits in the free room with the room to lend.
  * - The loan has the part of the draw above the free room. The job has its usual place in the queue, and it does not delay the first job.
- * - The estimate of the length of such a job is not above its `loanMs`, also for a job of an unknown length.
+ * - The estimate of a run on a loan is not after the end of the loan, also for a job of an unknown length. A start with no loan keeps its own estimate.
  */
 import type { SpaceParam } from "@mark1russell7/strategy-space";
 import { drawnOf, type TreeFacts } from "../lease-tree.ts";
@@ -115,10 +115,9 @@ function walk(view: PolicyView, params: PolicyParams): Walk {
   const [agingMs, headWaitMs, backfillMs, unknownWaitMs, unknownMs, urgentMax, loanMaxMs, unitMs] = (["agingMs", "headWaitMs", "backfillMs", "unknownWaitMs", "unknownMs", "urgentMaxPriority", "loanMaxMs", "unitMs"] as const).map((name) => numberParam(params, name)) as [number, number, number, number, number, number, number, number];
   const p = probabilityOf(params);
   const done = doneTimes(view.ended);
-  // The rest of a job in milliseconds, or `undefined` for a job of an unknown length. A job that can borrow is short: its rest is not above its `loanMs`.
-  const restOf = (job: Job, ranMs: number): number | undefined => {
+  // The rest of a job in milliseconds, or `undefined` for a job of an unknown length. The rest of a run on a loan is not above the rest `most` of the loan.
+  const restOf = (job: Job, ranMs: number, most?: number): number | undefined => {
     const before = done.get(job.id) ?? 0;
-    const most = job.loanMs !== undefined && job.loanMs <= loanMaxMs ? Math.max(0, job.loanMs - ranMs) : undefined;
     if (sizeRemaining(job.size, 0, p, view.seed) * unitMs >= unknownMs) return most;
     return Math.min(most ?? Number.POSITIVE_INFINITY, sizeRemaining(job.size, Math.max(0, ranMs + before) / unitMs, p, view.seed) * unitMs);
   };
@@ -148,7 +147,7 @@ function walk(view: PolicyView, params: PolicyParams): Walk {
   const holdOf = (head: Job, claim: Amounts, open: Amounts): LeaseHold => {
     const back = givesBack(running.map((run) => run.job));
     const ends = running
-      .map((run) => ({ job: run.job, late: startedIds.has(run.job.id) ? 1 : 0, end: now + (restOf(run.job, now - run.start) ?? 0) }))
+      .map((run) => ({ job: run.job, late: startedIds.has(run.job.id) ? 1 : 0, end: now + (restOf(run.job, now - run.start, run.loan === undefined ? undefined : Math.max(0, run.loan.until - now)) ?? 0) }))
       .sort((a, b) => a.end - b.end || a.late - b.late || a.job.since - b.job.since || (a.job.id < b.job.id ? -1 : 1));
     const left: Record<string, number> = { ...open };
     for (const { job, end } of ends) {
@@ -178,10 +177,10 @@ function walk(view: PolicyView, params: PolicyParams): Walk {
     });
   };
 
-  /** This function tells if a job after the first job can start. The nested jobs come before the first job, so no hold stops them. It takes the room of such a job from the extra room. */
-  const passes = (unit: readonly Job[], { claim, reserve = {} }: StartFacts, open: Amounts): boolean => {
+  /** This function tells if a job after the first job can start, with the time of its loan when it borrows. The nested jobs come before the first job, so no hold stops them. It takes the room of such a job from the extra room. */
+  const passes = (unit: readonly Job[], { claim, reserve = {} }: StartFacts, open: Amounts, loanMs?: number): boolean => {
     if (hold === undefined) return true;
-    const rests = unit.map((job) => restOf(job, 0));
+    const rests = unit.map((job) => restOf(job, 0, loanMs));
     const unknown = rests.includes(undefined);
     if (unknown && !urgent(hold.head) && waited(hold.head) <= unknownWaitMs) return true;
     if (!unknown && now + Math.max(...rests.map((value) => value ?? 0)) <= (hold.time ?? now + backfillMs)) return true;
@@ -220,7 +219,7 @@ function walk(view: PolicyView, params: PolicyParams): Walk {
     if (!fits && running.length === view.running.length && loans.has(job.id) && (job.loanMs ?? Number.POSITIVE_INFINITY) <= loanMaxMs) {
       // The gate of the tick reads the free room. The kept room of a nested job is not free here, so the walk examines the draw again.
       const loan = Object.fromEntries(Object.entries(facts.draw).flatMap(([key, amount]) => (amount > (open[key] ?? 0) ? [[key, amount - Math.max(0, open[key] ?? 0)]] : [])));
-      if (Object.entries(loan).every(([key]) => (facts.draw[key] ?? 0) <= (open[key] ?? 0) + (view.lendable?.[key] ?? 0)) && passes(unit, facts, open)) return { next: job, hold, loan };
+      if (Object.entries(loan).every(([key]) => (facts.draw[key] ?? 0) <= (open[key] ?? 0) + (view.lendable?.[key] ?? 0)) && passes(unit, facts, open, job.loanMs)) return { next: job, hold, loan };
     }
     if (inner && !fits) for (const [key, amount] of Object.entries(facts.draw)) kept[key] = (kept[key] ?? 0) + Math.min(amount, Math.max(0, (free[key] ?? 0) - (kept[key] ?? 0)));
     if (top && (urgent(job) || waited(job) > headWaitMs)) {

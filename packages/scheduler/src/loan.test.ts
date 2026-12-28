@@ -228,6 +228,9 @@ describe("the queries of a state with loans", () => {
   it("records the loan of a pick, and the reason of a job inside a borrower", () => {
     const [record] = recordTick(LENT, LENDS, T).records;
     expect(record).toMatchObject({ job: "short", loan: { memory: 2 }, rule: { choices: 1 } });
+    // Two jobs could borrow, so the policy had two choices.
+    const [first] = recordTick({ ...LENT, waiting: [SHORT, { ...SHORT, id: "second" }] }, LENDS, T).records;
+    expect(first?.rule.choices).toBe(2);
     const inner = job("inner", 1, { parent: "short", since: T - MINUTE });
     const next = { ...LENDING, resources: [{ id: "memory", capacity: 13 }], waiting: [inner, job("other", 1)] };
     const [other] = recordTick(next, LENDS, T).records;
