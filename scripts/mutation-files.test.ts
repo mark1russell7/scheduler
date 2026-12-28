@@ -55,7 +55,7 @@ test("the plan of the lane of this repository has each part that the gate needs,
       const parts = runs.filter((run) => run.startsWith(`${name}.`)).sort();
       assert.ok(parts.length > 1, `The package ${name} has ${parts.length} parts.`);
       const globs = [...Object.values(entry.parts ?? {}), ...Object.values(entry.cuts ?? {}).map((cut) => cut.files)].flat();
-      const files = globs.flatMap((glob) => globSync(glob, { cwd: entry.dir }));
+      const files = globs.flatMap((glob) => globSync(glob, { cwd: entry.dir })).map((file) => file.replaceAll("\\", "/"));
       const plans = new Set<string>();
       for (const file of files.filter((path) => !path.endsWith(".test.ts"))) {
         const list = join(folder, "changed.txt");

@@ -72,9 +72,24 @@ describe("the replays of the speed bench", () => {
       expect(picks.length, name).toBeGreaterThan(50);
       expect(work(), name).toEqual(picks);
     }
-    // A second work of one name has its own load, so one name is sufficient here. Each mutant of the tick starts this test.
-    expect(replayWork("events-fifo", engine)()).toEqual(replayWork("events-fifo", engine)());
     expect(() => replayWork("other", engine)).toThrow(RangeError);
+  });
+
+  it("gives each new work of a name the same load", () => {
+    // This engine keeps its inputs and runs nothing, so the test costs no replay.
+    const inputsOf = (name: string): unknown[] => {
+      const inputs: unknown[] = [];
+      const keep = (...input: unknown[]): never => {
+        inputs.push(input);
+        return { picks: [], runs: [] } as never;
+      };
+      replayWork(name, { replay: keep, multiqueueReplay: keep, simulate: keep })();
+      return inputs;
+    };
+    for (const name of REPLAYS) {
+      expect(inputsOf(name).length, name).toBeGreaterThan(0);
+      expect(inputsOf(name), name).toEqual(inputsOf(name));
+    }
   });
 
   it("has a seed for each load, and the events do not come from a pick", () => {
