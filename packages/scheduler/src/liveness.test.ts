@@ -242,6 +242,12 @@ function run(load: Load, policy: ResolvedPolicy, rules: TickRules = { safeOrder:
     // A job with a loan and a job that needs no more room than its reserve gives are not in the order, because each of them ends.
     const room = roomOf(capacityOf(state.resources), state.running.map((each) => each.job), borrowersOf(state.running));
     const unsafe = safeOrder(room.lasting.trees, room.capacity).rest;
+    // The jobs hold at most the capacity, the largest reserve of a running job, and the room to lend of a resource with a loan.
+    for (const { id, capacity } of state.resources) {
+      const reserve = Math.max(0, ...state.running.map((each) => each.job.reserve?.[id] ?? 0));
+      const lends = state.running.some((each) => (each.loan?.amounts[id] ?? 0) > 0) ? (state.lendable?.[id] ?? 0) : 0;
+      if ((room.used[id] ?? 0) > capacity + reserve + lends) problems.push(`tick ${tick}: the jobs hold ${room.used[id] ?? 0} of ${id}, more than the room of ${capacity + reserve + lends}.`);
+    }
     if (unsafe.length > 0) problems.push(`tick ${tick}: no safe order reaches the running trees ${unsafe.join(", ")}.`);
     for (const pick of result.picks) {
       const job = state.running.find((each) => each.job.id === pick.job)?.job;

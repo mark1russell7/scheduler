@@ -198,6 +198,16 @@ describe("the lease queue policy", () => {
     expect(order(lent([first, later(3, 10 * MINUTE)]), { loanMaxMs: 10 * MINUTE })).toEqual([]);
   });
 
+  it("reads the loan of a job that started in this tick, as in the next tick", () => {
+    // The nested guest takes 2 units above its parent, and it borrows 1 of them for 6 minutes. The large run ends in 3 minutes.
+    // The first job needs the room of the two. The job with no need is always ready, so the policy gives one more pick after the guest.
+    const guest = job("guest", 5, 0, { size: UNKNOWN, loanMs: 6 * MINUTE, parent: "owner" });
+    const running = [run("owner", 3, 60 * MINUTE, MINUTE, { claim: { memory: 9 } }), run("large", 6, 4 * MINUTE, MINUTE)];
+    const before = { ...state([guest, job("head", 7, 11 * MINUTE), job("idle", 0, 0, { priority: 99 })], running), lendable: { memory: 5 } };
+    const seen = holds(before, { loanMaxMs: 10 * MINUTE });
+    expect(seen.at(-1)).toMatchObject({ head: { id: "head" }, time: T + 6 * MINUTE });
+  });
+
   it("reads the end of a running loan in the hold, and the full length of a job whose loan returned", () => {
     const guest = job("guest", 5, 0, { size: UNKNOWN, loanMs: 10 * MINUTE });
     const holdWith = (run: Partial<RunningJob>) => holds(state([job("head", 8, 11 * MINUTE)], [{ job: guest, start: T - 4 * MINUTE, ...run }]), { loanMaxMs: 10 * MINUTE }).at(0)?.time;

@@ -124,8 +124,8 @@ function walk(view: PolicyView, params: PolicyParams): Walk {
   const ready = new Set(view.ready.map((job) => job.id));
   const loans = new Set(view.loans ?? []);
   const needed = new Set(view.needed ?? []);
-  const started = view.running.filter((run) => run.start === now).map((run) => run.job);
-  const startedIds = new Set(started.map((job) => job.id));
+  const startedIds = new Map(view.running.filter((run) => run.start === now).map((run) => [run.job.id, run]));
+  const started = [...startedIds.values()].map((run) => run.job);
   const inside = (job: Job): boolean => job.parent !== undefined || needed.has(job.id);
   const urgent = (job: Job): boolean => job.priority <= urgentMax;
   const waited = (job: Job): number => Math.max(0, now - job.since);
@@ -209,7 +209,7 @@ function walk(view: PolicyView, params: PolicyParams): Walk {
     const fits = fitsIn(facts.draw, open);
     const starts = (fits || startedIds.has(job.id)) && passes(unit, facts, open);
     if (startedIds.has(job.id)) {
-      running.push(...unit.map((member) => ({ job: member, start: now })));
+      running.push(...unit.map((member) => startedIds.get(member.id) ?? { job: member, start: now }));
       room = roomOf(capacity, running.map((run) => run.job));
       for (const [key, amount] of Object.entries(facts.draw)) free[key] = (free[key] ?? 0) - amount;
       continue;

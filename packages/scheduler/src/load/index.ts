@@ -333,6 +333,8 @@ function streamJobs(stream: LoadStream, input: LoadInput, queues: readonly strin
   const { more = 0, maxJobs = 8, gapMs = 0 } = stream;
   if (stream.burstsPerHour === 0) return [];
   const r = random(input.seed).fork(`stream ${stream.id}`);
+  // The claims have their own draws. Thus a claim changes no other number of the load.
+  const claims = random(input.seed).fork(`claims ${stream.id}`);
   const shares = stream.kinds.map((kind) => kind.share);
   const chances = [...priorities.map((each) => each.chance), Math.max(0, 1 - priorities.reduce((sum, each) => sum + each.chance, 0))];
   const kinds = stream.kinds.map((kind) => ({
@@ -341,7 +343,7 @@ function streamJobs(stream: LoadStream, input: LoadInput, queues: readonly strin
     use: drawer(kind.use, r),
     useOfLease: drawer(kind.useOfLease ?? { law: 1 }, r),
     needs: Object.entries(kind.needs ?? {}).map(([id, draw]) => [id, drawer(draw, r)] as const),
-    claimOfLease: kind.claimOfLease === undefined ? undefined : drawer(kind.claimOfLease, r),
+    claimOfLease: kind.claimOfLease === undefined ? undefined : drawer(kind.claimOfLease, claims),
     fields: { ...(kind.reserve === undefined ? {} : { reserve: { [resource]: kind.reserve } }), ...(kind.loanMs === undefined ? {} : { loanMs: kind.loanMs }) },
   }));
   const jobs: LoadJob[] = [];

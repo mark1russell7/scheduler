@@ -1232,12 +1232,12 @@ plan.costs.map((cost) => [cost.policy, cost.ratio]); // continue 1, clear 0.62, 
 
 ## The laws that the tests hold
 
-- The running jobs do not hold more of a resource than its capacity after a tick. With loans and reserves, they do not hold more than the capacity, the loans and the reserves.
+- The running jobs do not hold more of a resource than its capacity after a tick. With loans and reserves, they do not hold more than the capacity, the largest reserve of a running job and the room to lend.
 - A tick is a function of its inputs. It does not change its inputs.
 - A job does not start before the end of each dependency.
 - With nested jobs and true claims, each job starts and ends after a finite count of ticks. Without the safe-order rule this test fails.
 - With true claims, the explain query finds no stuck job after each tick.
-- With loans, reserves, nested jobs and falls of the lent room, each job starts and ends. Without the check of the safe order at the return of a loan, this test fails.
+- With loans, reserves, nested jobs and falls of the lent room, each job starts and ends, and the running trees keep a safe order. Without the check of the safe order at the return of a loan, a seeded load breaks this order.
 - A job gets one loan at most, and no job runs on a loan after the end of that loan.
 - Each policy of the registry keeps a safe order at each start, and each job of each load starts and ends. A policy that holds back the jobs of one queue fails this test.
 - No two policies of the registry give the same picks on each state of a seeded set.
@@ -1310,6 +1310,7 @@ plan.costs.map((cost) => [cost.policy, cost.ratio]); // continue 1, clear 0.62, 
 - A reorg of the levels is a plan. The host does each step and tells the engine the new capacity.
 - The lease queue policy reads counted amounts only. The measured memory, the conditions and the conflict rules of a broker stay in the broker.
 - The time of a run that a loan stopped counts as done work in the estimate of the lease queue, as after a `requeue`.
+- A forced start that takes the free amounts lower can end a loan early, also when its reserve covers the start. The stopped job then waits again.
 - A job whose loan returned runs on. So it can still run at the start of a hold, and then the first job of the lease queue waits for it.
 - Conservative backfill gives no place beside a job with a reserve.
 - Two ticks of the lease queue at one time read the queue as one tick.

@@ -251,6 +251,10 @@ describe("the rules of a lease broker in a load", () => {
     expect(jobs.filter((each) => each.kind === "short").every((each) => each.job.claim?.["memory"] === 8)).toBe(true);
     expect(jobs.filter((each) => each.kind === "long").every((each) => each.job.claim === undefined)).toBe(true);
     expect(loadJobs(machine({ claimOfLease: { law: 0.5 } })).find((each) => each.kind === "short")?.job.claim).toEqual({ memory: 4 });
+    // A drawn claim changes no other number of the load.
+    const drawn = loadJobs(machine({ claimOfLease: { law: { family: "lognormal", mu: 0.2, sigma: 0.5 } } }));
+    expect(new Set(drawn.map((each) => each.job.claim?.["memory"])).size).toBeGreaterThan(2);
+    expect(drawn.map(({ job: { claim: _claim, ...job }, ...rest }) => ({ ...rest, job }))).toEqual(loadJobs(machine()));
     // A claim above the capacity never fits.
     const refused = runLoad(machine({ claimOfLease: { law: 3 } }));
     expect(refused.score.refused).toBe(refused.jobs.filter((each) => each.kind === "short").length);
