@@ -14,6 +14,7 @@ import { mean, quantileSorted } from "@mark1russell7/rigor-statistics";
 import { emptyState, queuePaths, stateProblems, type Job, type QueueTree, type ReservationRule, type Resource, type SchedulerState } from "../model.ts";
 import { POLICIES } from "../policies.ts";
 import { historyOf, policyProblems, resolvePolicy, type PolicyRegistry, type PolicySpec } from "../policy.ts";
+import type { LoanEnd } from "../loan.ts";
 import { applyEvent } from "../replay.ts";
 import { sizeProblem, type JobSize } from "../size.ts";
 import { tickWith } from "../tick.ts";
@@ -52,6 +53,15 @@ export interface LoadKind {
   readonly useOfLease?: LoadDraw | undefined;
   /** The needs of the other resources. For an exclusive slot, use a resource of the capacity 1 and a need of 1. */
   readonly needs?: Readonly<Record<string, LoadDraw>> | undefined;
+  /** The claim of a job divided by its lease, for the measured resource. A draw below 1 is 1. With no value, a job has no claim. */
+  readonly claimOfLease?: LoadDraw | undefined;
+  /** The room of the measured resource above the capacity that a job of the kind can use, for example a forced start. The default is no such room. */
+  readonly reserve?: number | undefined;
+  /**
+   * The longest time of a loan of a job, in milliseconds. The default is no loan. In a load with such a kind, the machine measures
+   * the room that the leases do not use before each tick. The policy gives the loans, for example `lease-queue` with `loanMaxMs`.
+   */
+  readonly loanMs?: number | undefined;
 }
 
 /** One stream of jobs. The jobs come in bursts, and each burst goes to one queue. */
@@ -125,7 +135,7 @@ export interface LoadJob {
 
 /** The record of one job after a run. */
 export interface LoadRecord extends LoadJob {
-  /** The start of the job, or `null` for a job that did not start. */
+  /** The start of the job, or `null` for a job that did not start. When a loan stopped a run of the job, it is the start after the stop. */
   readonly start: number | null;
   /** The end of the job. The value is `null` for a job that did not end inside the horizon. */
   readonly end: number | null;
@@ -147,6 +157,20 @@ export interface LoadSample {
   readonly held: number;
   /** The capacity of the measured resource. */
   readonly capacity: number;
+}
+
+/** The numbers of the loans of a run. */
+export interface LoadLoans {
+  /** The count of the starts with a loan. */
+  readonly given: number;
+  /** The count of the loans that returned: the job ran on in its own room. */
+  readonly returned: number;
+  /** The count of the runs that stopped at the end of the loan. */
+  readonly expired: number;
+  /** The count of the runs that stopped before the end of the loan. */
+  readonly early: number;
+  /** The time of the runs that stopped, in milliseconds. */
+  readonly lostMs: number;
 }
 
 /** The numbers of a run. A job that waits at the end counts with its wait up to the end. A refused job has no wait. */
@@ -172,6 +196,8 @@ export interface LoadScore {
   readonly unusedLease: number;
   /** The time for which the real use is above the capacity, in milliseconds. */
   readonly overMs: number;
+  /** The numbers of the loans. Only a load with a kind that can borrow has them. */
+  readonly loans?: LoadLoans | undefined;
 }
 
 /** The result of `runLoad`. */
@@ -226,6 +252,9 @@ function streamProblems(stream: LoadStream, input: LoadInput): string[] {
     const of = `of the kind ${kind.id}`;
     problems.push(...drawProblems(`The time ${of}`, kind.durationMs), ...drawProblems(`The use ${of}`, kind.use));
     if (kind.useOfLease !== undefined) problems.push(...drawProblems(`The use of the lease ${of}`, kind.useOfLease));
+    if (kind.claimOfLease !== undefined) problems.push(...drawProblems(`The claim ${of}`, kind.claimOfLease));
+    if (kind.reserve !== undefined && !amount(kind.reserve)) problems.push(`The reserve ${of} is 0 or more.`);
+    if (kind.loanMs !== undefined && !(finite(kind.loanMs) && kind.loanMs > 0)) problems.push(`The time of a loan ${of} is above 0.`);
     for (const [id, draw] of Object.entries(kind.needs ?? {})) {
       if (id === input.resource) problems.push(`The kind ${kind.id} has a need of the measured resource ${id}. Its lease gives that need.`);
       else if (!known.has(id)) problems.push(`The kind ${kind.id} needs the unknown resource ${id}.`);
@@ -312,6 +341,8 @@ function streamJobs(stream: LoadStream, input: LoadInput, queues: readonly strin
     use: drawer(kind.use, r),
     useOfLease: drawer(kind.useOfLease ?? { law: 1 }, r),
     needs: Object.entries(kind.needs ?? {}).map(([id, draw]) => [id, drawer(draw, r)] as const),
+    claimOfLease: kind.claimOfLease === undefined ? undefined : drawer(kind.claimOfLease, r),
+    fields: { ...(kind.reserve === undefined ? {} : { reserve: { [resource]: kind.reserve } }), ...(kind.loanMs === undefined ? {} : { loanMs: kind.loanMs }) },
   }));
   const jobs: LoadJob[] = [];
   let count = 0;
@@ -326,12 +357,13 @@ function streamJobs(stream: LoadStream, input: LoadInput, queues: readonly strin
       const held = Math.max(leaseMin, Math.ceil(use / Math.max(0.01, kind.useOfLease()) / step) * step);
       const needs: Record<string, number> = { [resource]: held };
       for (const [id, need] of kind.needs) needs[id] = need();
+      const claim = kind.claimOfLease === undefined ? {} : { claim: { ...needs, [resource]: held * Math.max(1, kind.claimOfLease()) } };
       // The draw of the normal number occurs with no error too. Thus a change of the error changes no other number of the load.
       const expected = Math.max(1, durationMs * Math.exp(timeError * r.normal()));
       const special = priorities[r.weighted(chances)];
       const id = `${stream.id}#${count++}`;
       if (since < horizonMs) {
-        const job: Job = { id, queue, size: expected, needs, deps: [], priority: special?.priority ?? priority, affinity: null, since, score: held };
+        const job: Job = { id, queue, size: expected, needs, deps: [], priority: special?.priority ?? priority, affinity: null, since, score: held, ...claim, ...kind.fields };
         jobs.push({ job, kind: kind.id, durationMs, use });
       }
       if (n >= maxJobs || !r.chance(more)) break;
@@ -388,7 +420,9 @@ function runJobs(input: LoadInput, jobs: readonly LoadJob[], registry: PolicyReg
   let capacity = state.resources.find((each) => each.id === resource)?.capacity ?? 0;
   const largest = new Map(state.resources.map((each) => [each.id, each.capacity]));
   largest.set(resource, Math.max(capacity, ...capacitySteps.map((step) => step.capacity)));
-  const refused = (job: Job): boolean => Object.entries(job.needs).some(([id, need]) => need > (largest.get(id) ?? 0));
+  const refused = (job: Job): boolean => Object.entries({ ...job.needs, ...job.claim }).some(([id, need]) => need > (largest.get(id) ?? 0) + (job.reserve?.[id] ?? 0));
+  const lends = jobs.some(({ job }) => job.loanMs !== undefined);
+  const loans = { given: 0, returned: 0, expired: 0, early: 0, lostMs: 0 };
 
   const byId = new Map(jobs.map((each) => [each.job.id, each]));
   const starts = new Map<string, number>();
@@ -405,8 +439,17 @@ function runJobs(input: LoadInput, jobs: readonly LoadJob[], registry: PolicyReg
   let now = 0;
   let nextJob = 0;
   let nextStep = 0;
+  /** This function takes a run off the machine, because its loan ended and its job does not fit. */
+  const stopRun = ({ job, end }: LoanEnd): void => {
+    loans[end] += 1;
+    if (end === "returned") return;
+    loans.lostMs += now - (starts.get(job) ?? now);
+    starts.delete(job);
+    live.delete(job);
+  };
   for (;;) {
-    const time = Math.min(horizonMs, jobs[nextJob]?.job.since ?? horizonMs, capacitySteps[nextStep]?.at ?? horizonMs, ...live.values());
+    const loanEnds = lends ? state.running.flatMap((run) => run.loan?.until ?? []) : [];
+    const time = Math.min(horizonMs, jobs[nextJob]?.job.since ?? horizonMs, capacitySteps[nextStep]?.at ?? horizonMs, ...live.values(), ...loanEnds);
     // A sample at the time of an event has the state after the event, so it waits for the next pass.
     while (samples.length * sampleMs < time) samples.push({ at: samples.length * sampleMs, waiting: state.waiting.length, running: state.running.length, used, held, capacity });
     const passed = time - now;
@@ -432,13 +475,21 @@ function runJobs(input: LoadInput, jobs: readonly LoadJob[], registry: PolicyReg
       else waiting.push(next.job);
     }
     if (waiting.length > 0) state = { ...state, waiting: [...state.waiting, ...waiting] };
-    if (state.waiting.length > 0) {
-      const { picks, state: after } = tickWith(state, policy, now);
+    if (lends) {
+      // The measure of the machine: the room of each lease that its job does not use. A job with a loan lends no room.
+      const unused = state.running.reduce((sum, { job, loan }) => sum + (loan === undefined ? Math.max(0, (job.needs[resource] ?? 0) - (byId.get(job.id) as LoadJob).use) : 0), 0);
+      state = applyEvent(state, { type: "lendable", at: now, amounts: { [resource]: unused } });
+    }
+    if (state.waiting.length > 0 || loanEnds.length > 0) {
+      const { picks, state: after, loanEnds: ended = [] } = tickWith(state, policy, now);
       state = after;
-      for (const { job } of picks) {
+      for (const end of ended) if (end.afterPicks === 0) stopRun(end);
+      for (const { job, loan } of picks) {
         starts.set(job, now);
         live.set(job, now + (byId.get(job) as LoadJob).durationMs);
+        if (loan !== undefined) loans.given += 1;
       }
+      for (const end of ended) if (end.afterPicks > 0) stopRun(end);
     }
     if (Number.isFinite(historyMs) && state.ended.length > 0) state = applyEvent(state, { type: "prune", at: now, before: now - historyMs });
     // Each sum starts at 0 again, so it does not collect the error of many additions.
@@ -462,6 +513,7 @@ function runJobs(input: LoadInput, jobs: readonly LoadJob[], registry: PolicyReg
       useOfCapacity: capacityArea === 0 ? 0 : usedArea / capacityArea,
       unusedLease: heldArea === 0 ? 0 : (heldArea - usedArea) / heldArea,
       overMs,
+      ...(lends ? { loans } : {}),
     },
   };
 }
@@ -471,7 +523,8 @@ function runJobs(input: LoadInput, jobs: readonly LoadJob[], registry: PolicyReg
  *
  * - The engine does a tick at each arrival, at each end and at each change of the capacity.
  * - A job with a need above the largest capacity is refused at its arrival.
- * - A lower capacity stops no job. The leases can then be above the capacity for a time.
+ * - A lower capacity stops no job in its own room. The leases can then be above the capacity for a time.
+ * - In a load with a kind that can borrow, the engine also does a tick at the end of each loan. A stopped job waits again, and it starts from its beginning.
  * - The policy sees the lease and the expected time of a job. The real time gives its end, and the real use gives the numbers of the use.
  *
  * @param input - The machine, the streams, the policy and the seed.

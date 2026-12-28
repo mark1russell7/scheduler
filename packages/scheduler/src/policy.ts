@@ -68,14 +68,26 @@ export interface PolicyView {
    * that they wait for. A policy that holds jobs back does not hold these jobs, so each running tree can end.
    */
   readonly needed?: readonly string[] | undefined;
+  /** The room that the running jobs hold and do not use, by resource. The view has it only when the state has it. */
+  readonly lendable?: Readonly<Record<string, number>> | undefined;
+  /**
+   * The ids of the jobs of `blocked` that can start with a loan at the time of the tick. Such a job has a `loanMs`, and its needs fit in the
+   * free amounts with the room to lend. The view has the list only when the state has room to lend.
+   */
+  readonly loans?: readonly string[] | undefined;
 }
 
-/** The choice of a policy: one job of the list `ready`. */
+/** The choice of a policy: one job of the list `ready`, or one job of the list `loans` with its loan. */
 export interface PolicyChoice {
   /** The id of the job. */
   readonly job: string;
   /** The facts of each level of the tree, from the top level to the queue of the job. A policy can leave them out. */
   readonly levels?: readonly PickLevel[] | undefined;
+  /**
+   * The amounts that the job borrows, or no value for a start with no loan. Only a job of the list `loans` of the view can borrow.
+   * The amounts have each part of the needs that is above the free amounts, and they fit in the room to lend.
+   */
+  readonly loan?: Readonly<Record<string, number>> | undefined;
 }
 
 /** The definition of one kind of policy. */

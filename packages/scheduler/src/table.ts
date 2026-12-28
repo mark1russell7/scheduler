@@ -85,10 +85,13 @@ function treeTotals(held: readonly Hold[], capacity: Amounts): Record<string, nu
 
 /** This function gives the span of a run, and the mean use of each resource over the span. */
 function useOf(input: ForwardInput, run: ForwardRun): Pick<PolicyRow, "spanMs" | "use"> {
-  const jobs = new Map(input.state.waiting.map((job) => [job.id, job]));
+  const jobs = new Map([...input.state.waiting, ...input.state.running.map(({ job }) => job)].map((job) => [job.id, job]));
+  // A job that a loan stopped held its needs up to the stop. Its next pick holds them again.
+  const stopped = run.stopped ?? [];
+  const lost = new Set(stopped.map((stop) => stop.job));
   const held: Hold[] = [
-    ...input.state.running.map(({ job }) => ({ job, start: input.start, end: run.ends[job.id] ?? run.horizonEnd })),
-    ...run.picks.flatMap((pick) => {
+    ...input.state.running.filter(({ job }) => !lost.has(job.id)).map(({ job }) => ({ job, start: input.start, end: run.ends[job.id] ?? run.horizonEnd })),
+    ...[...stopped.map((stop) => ({ ...stop, start: Math.max(stop.start, input.start) })), ...run.picks].flatMap((pick) => {
       const job = jobs.get(pick.job);
       return job === undefined ? [] : [{ job, start: pick.start, end: pick.end }];
     }),

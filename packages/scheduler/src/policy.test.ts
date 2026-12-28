@@ -156,9 +156,9 @@ describe("the policies as a strategy space", () => {
     const configs = [...enumerateSpace(space, { mode: "sample", n: 30, seed: 7 }), ...enumerateSpace(space, { mode: "grid", levels: 2 })];
     // The grid has 60 configs of the multiqueue, 1 of fifo, 2 of strict-priority, 3 of shortest-job, 6 of shortest-remaining and 1 of earliest-deadline.
     // The share policies add 2 of fair-share, 2 of stride, 1 of lottery and 1 of drf. The backfill adds 6, and the conservative backfill adds 6.
-    // The three state-order policies add 1 each. The lease queue adds 384: 2 values of each of its 6 params, and 6 estimates and units.
-    expect(configs).toHaveLength(508);
-    expect(spaceSize(space, { levels: 2 }).base).toBe(478n);
+    // The three state-order policies add 1 each. The lease queue adds 1536: 2 values of each of its 8 params, and 6 estimates and units.
+    expect(configs).toHaveLength(1660);
+    expect(spaceSize(space, { levels: 2 }).base).toBe(1630n);
     const state = sample();
     expect(stateProblems(state)).toEqual([]);
     const overdue = new Set<boolean>();

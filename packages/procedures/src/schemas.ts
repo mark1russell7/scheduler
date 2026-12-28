@@ -144,6 +144,8 @@ const job: z.ZodType<Job> = z.looseObject({
   parent: z.string().optional(),
   claim: amounts.optional(),
   group: z.string().optional(),
+  reserve: amounts.optional().describe("The room above the capacity that the job can use, for example for a forced start"),
+  loanMs: z.number().optional().describe("The longest time for which the job can run on borrowed room, in milliseconds. With no value, the job does not borrow"),
 });
 
 /** The schema of a job. */
@@ -163,12 +165,19 @@ export const stateSchema: z.ZodType<SchedulerState> = z.looseObject({
   resources: z.array(resourceSchema),
   tree: treeSchema,
   waiting: z.array(job),
-  running: z.array(z.looseObject({ job, start: z.number() })),
+  running: z.array(
+    z.looseObject({
+      job,
+      start: z.number(),
+      loan: z.looseObject({ amounts, until: z.number() }).optional().describe("The amounts that the job borrows, and the time at which the loan ends"),
+    }),
+  ),
   ended: z.array(z.looseObject({ id: z.string(), queue: z.string(), start: z.number(), end: z.number(), done: z.boolean() })),
   warm: z.array(z.string()),
   seed: z.number(),
   ticks: z.number(),
   reservation: reservationSchema.optional(),
+  lendable: amounts.optional().describe("The room that the running jobs hold and do not use, for each resource"),
 });
 
 /** The schema of a policy: its kind and the values of its params. */
@@ -192,6 +201,7 @@ export const eventSchema: z.ZodType<SchedulerEvent> = z.discriminatedUnion("type
   z.looseObject({ type: z.literal("requeue"), at: z.number(), job: z.string() }),
   z.looseObject({ type: z.literal("cancel"), at: z.number(), job: z.string() }),
   z.looseObject({ type: z.literal("capacity"), at: z.number(), resource: z.string(), capacity: z.number() }),
+  z.looseObject({ type: z.literal("lendable"), at: z.number(), amounts }),
   z.looseObject({ type: z.literal("warm"), at: z.number(), keys: z.array(z.string()) }),
   pruneEventSchema,
   z.looseObject({ type: z.literal("tick"), at: z.number() }),
@@ -253,10 +263,20 @@ export const planInputSchema: z.ZodType<PlanInput> = z.strictObject({
 
 const level: z.ZodType<PickLevel> = z.looseObject({ queue: z.string(), target: z.number(), load: z.number(), aging: z.number(), tier: z.enum(["urgent", "overdue"]).optional() });
 
-const pick: z.ZodType<JobPick> = z.looseObject({ tick: z.number(), at: z.number(), job: z.string(), queue: z.string(), levels: z.array(level) });
+const borrowed = amounts.optional().describe("The amounts that the job borrowed. A start with no loan does not have the field");
+
+const pick: z.ZodType<JobPick> = z.looseObject({ tick: z.number(), at: z.number(), job: z.string(), queue: z.string(), levels: z.array(level), loan: borrowed });
+
+const loanEnds = z
+  .array(z.looseObject({ tick: z.number(), at: z.number(), job: z.string(), queue: z.string(), end: z.enum(["returned", "expired", "early"]), afterPicks: z.number() }))
+  .optional()
+  .describe("The loans that ended. After the end returned the job runs on. After the ends expired and early the job waits again");
+
+/** The fields of the output of a tick. */
+const tickFields = { picks: z.array(pick), state: stateSchema, loanEnds };
 
 /** The schema of the output of `scheduler.tick` and `scheduler.replay`. */
-export const tickOutputSchema: z.ZodType<TickResult> = z.looseObject({ picks: z.array(pick), state: stateSchema });
+export const tickOutputSchema: z.ZodType<TickResult> = z.looseObject(tickFields);
 
 /** The reasons that a pick can pass a job. They are also reasons of the explain query. */
 const passReasons = [
@@ -264,6 +284,7 @@ const passReasons = [
   z.looseObject({ kind: z.literal("room"), resource: z.string(), amount: z.number(), free: z.number() }),
   z.looseObject({ kind: z.literal("safe-order") }),
   z.looseObject({ kind: z.literal("reservation"), job: z.string() }),
+  z.looseObject({ kind: z.literal("loan"), job: z.string() }),
   z.looseObject({ kind: z.literal("group"), group: z.string(), jobs: z.array(z.string()) }),
   z.looseObject({ kind: z.literal("policy") }),
 ] as const;
@@ -302,8 +323,13 @@ const unplanned = z.looseObject({
 /** The schema of the output of `scheduler.forward`. */
 export const forwardOutputSchema: z.ZodType<ForwardRun> = z.looseObject({
   picks: z.array(
-    z.looseObject({ rank: z.number(), job: z.string(), queue: z.string(), lane: z.string().nullable(), start: z.number(), end: z.number(), levels: z.array(level) }),
+    z.looseObject({ rank: z.number(), job: z.string(), queue: z.string(), lane: z.string().nullable(), start: z.number(), end: z.number(), levels: z.array(level), loan: borrowed }),
   ),
+  stopped: z
+    .array(z.looseObject({ job: z.string(), queue: z.string(), lane: z.string().nullable(), start: z.number(), end: z.number() }))
+    .optional()
+    .describe("The runs that stopped at the end of their loans"),
+  loanEnds,
   ends: amounts,
   unplanned: z.array(unplanned),
   horizonEnd: z.number(),
@@ -317,13 +343,14 @@ const recordFields = {
   queue: z.string(),
   worker: z.string().nullable(),
   rule: z.looseObject({ policy: z.string(), params: policyParams, levels: z.array(level), chosen: z.string(), choices: z.number() }),
+  loan: borrowed,
   passed: z.array(z.looseObject({ job: z.string(), queue: z.string(), since: z.number(), reasons: z.array(passReason) })),
 };
 
 const pickRecord: z.ZodType<PickRecord> = z.looseObject(recordFields);
 
 /** The schema of the output of `scheduler.picks`: the output of `scheduler.tick` with the record of each pick. */
-export const picksOutputSchema: z.ZodType<RecordedTick> = z.looseObject({ picks: z.array(pick), state: stateSchema, records: z.array(pickRecord) });
+export const picksOutputSchema: z.ZodType<RecordedTick> = z.looseObject({ ...tickFields, records: z.array(pickRecord) });
 
 const plannedPick: z.ZodType<PlannedPick> = z.looseObject({ ...recordFields, rank: z.number(), since: z.number(), end: z.number() });
 

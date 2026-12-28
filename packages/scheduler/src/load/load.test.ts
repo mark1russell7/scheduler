@@ -203,6 +203,60 @@ describe("a run of a load", () => {
   });
 });
 
+describe("the rules of a lease broker in a load", () => {
+  // Two kinds on a machine of 10 units. A long job holds 8 units and uses 2 of them, and a short job needs 4 units.
+  const long: LoadKind = { id: "long", share: 1, durationMs: { law: 30 * MINUTE }, use: { law: 2 }, useOfLease: { law: 0.25 } };
+  const short: LoadKind = { id: "short", share: 3, durationMs: { law: MINUTE }, use: { law: 4 } };
+  const machine = (kind: Partial<LoadKind> = {}, params: Readonly<Record<string, number | string>> = {}): LoadInput =>
+    plain({ streams: [{ id: "s", burstsPerHour: 40, kinds: [long, { ...short, ...kind }] }], policy: { kind: "lease-queue", params }, horizonMs: 8 * HOUR, seed: 5, timeError: 0 });
+
+  it("lends the room that the long jobs do not use, and the short jobs wait less", () => {
+    const params = { loanMaxMs: 2 * MINUTE };
+    const without = runLoad(machine({}, params));
+    const run = runLoad(machine({ loanMs: 2 * MINUTE }, params));
+    expect(without.score.loans).toBeUndefined();
+    expect(run.score.loans?.given).toBeGreaterThan(10);
+    expect(run.score.waitMeanMs).toBeLessThan(without.score.waitMeanMs * 0.8);
+    expect(run.score.finished).toBeGreaterThan(without.score.finished);
+    // The real use stays inside the capacity, because a loan is room that no job uses.
+    expect(run.score.overMs).toBe(0);
+    // With the default of the param, the policy gives no loan, and the run is the run with no such kind.
+    const off = runLoad(machine({ loanMs: 2 * MINUTE }));
+    expect(off.score).toEqual({ ...runLoad(machine()).score, loans: { given: 0, returned: 0, expired: 0, early: 0, lostMs: 0 } });
+  });
+
+  it("stops a job that is longer than its loan, and counts the time that the machine lost", () => {
+    const run = runLoad(machine({ loanMs: 30_000 }, { loanMaxMs: MINUTE }));
+    const loans = run.score.loans;
+    expect(loans?.expired).toBeGreaterThan(0);
+    expect(loans?.lostMs).toBeCloseTo(((loans?.expired ?? 0) * MINUTE) / 2, 3);
+    expect((loans?.returned ?? 0) + (loans?.expired ?? 0) + (loans?.early ?? 0)).toBeLessThanOrEqual(loans?.given ?? 0);
+    // The record of a stopped job has its last start, so each finished job has its full time.
+    for (const { start, end, durationMs } of run.jobs) if (start !== null && end !== null) expect(end).toBeCloseTo(start + durationMs, 6);
+  });
+
+  it("starts a job in its reserve, above the capacity", () => {
+    const without = runLoad(machine());
+    const run = runLoad(machine({ reserve: 4 }));
+    const waits = (each: typeof run): number => Math.max(...each.jobs.filter((record) => record.kind === "short").map((record) => (record.start ?? 8 * HOUR) - record.job.since));
+    expect(waits(run)).toBeLessThan(waits(without));
+    expect(run.samples.some((each) => each.held > each.capacity)).toBe(true);
+    expect(without.samples.every((each) => each.held <= each.capacity)).toBe(true);
+    // A reserve also lets a job above the capacity start.
+    expect(runLoad(plain({}, { use: { law: 11 }, reserve: 1 })).score.refused).toBe(0);
+  });
+
+  it("gives a job a claim above its lease, inside the capacity", () => {
+    const jobs = loadJobs(machine({ claimOfLease: { law: 2 } }));
+    expect(jobs.filter((each) => each.kind === "short").every((each) => each.job.claim?.["memory"] === 8)).toBe(true);
+    expect(jobs.filter((each) => each.kind === "long").every((each) => each.job.claim === undefined)).toBe(true);
+    expect(loadJobs(machine({ claimOfLease: { law: 0.5 } })).find((each) => each.kind === "short")?.job.claim).toEqual({ memory: 4 });
+    // A claim above the capacity never fits.
+    const refused = runLoad(machine({ claimOfLease: { law: 3 } }));
+    expect(refused.score.refused).toBe(refused.jobs.filter((each) => each.kind === "short").length);
+  });
+});
+
 describe("the compare of policies", () => {
   const busy = { ...load, resources: load.resources.map((each) => (each.id === "memory" ? { ...each, capacity: 5000 } : each)) };
 
@@ -256,6 +310,9 @@ describe("the problems of a load", () => {
     ["The use of the kind browser has a bad law: -1 is not a finite number of 0 or more.", { streams: [{ ...stream, kinds: [{ ...kind, use: { law: -1 } }] }] }],
     ["The time of the kind browser needs a largest value that is not below its smallest value.", { streams: [{ ...stream, kinds: [{ ...kind, durationMs: { law: 1, min: 3, max: 2 } }] }] }],
     ["The use of the lease of the kind browser needs a smallest value of 0 or more.", { streams: [{ ...stream, kinds: [{ ...kind, useOfLease: { law: 1, min: -1 } }] }] }],
+    ["The claim of the kind browser has a bad law: -1 is not a finite number of 0 or more.", { streams: [{ ...stream, kinds: [{ ...kind, claimOfLease: { law: -1 } }] }] }],
+    ["The reserve of the kind browser is 0 or more.", { streams: [{ ...stream, kinds: [{ ...kind, reserve: -1 }] }] }],
+    ["The time of a loan of the kind browser is above 0.", { streams: [{ ...stream, kinds: [{ ...kind, loanMs: 0 }] }] }],
     ["The step of a lease is above 0.", { lease: { step: 0 } }],
     ["The smallest lease is 0 or more.", { lease: { min: -1 } }],
     ["The error of the expected time is 0 or more.", { timeError: -1 }],

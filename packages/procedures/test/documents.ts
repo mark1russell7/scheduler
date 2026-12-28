@@ -103,7 +103,7 @@ const anyLoad: Omit<LoadInput, "policy"> = {
   resource: "memory",
   capacitySteps: [{ at: 1, capacity: 9 }],
   tree: { queues: [{ id: "q", share: 1 }], spill: null },
-  streams: [{ id: "s", burstsPerHour: 2, more: 0.5, maxJobs: 3, gapMs: 10, kinds: [{ id: "k", share: 1, durationMs: { law: 5, min: 1, max: 9 }, use: { law: 2 }, useOfLease: { law: 0.5 }, needs: { cores: { law: 1 } } }] }],
+  streams: [{ id: "s", burstsPerHour: 2, more: 0.5, maxJobs: 3, gapMs: 10, kinds: [{ id: "k", share: 1, durationMs: { law: 5, min: 1, max: 9 }, use: { law: 2 }, useOfLease: { law: 0.5 }, needs: { cores: { law: 1 } }, claimOfLease: { law: 2 }, reserve: 1, loanMs: 10 }] }],
   lease: { step: 2, min: 1 },
   timeError: 0.5,
   priorities: [{ priority: 1, chance: 0.1 }],
@@ -114,7 +114,7 @@ const anyLoad: Omit<LoadInput, "policy"> = {
   largeFrom: 4,
   seed: 1,
 };
-const loadScore: LoadScore = { jobs: 1, finished: 1, waiting: 0, refused: 0, waitMeanMs: 1, waitP95Ms: 1, waitMaxMs: 1, large: 1, largeWaitMeanMs: 1, useOfCapacity: 0.5, unusedLease: 0.5, overMs: 0 };
+const loadScore: LoadScore = { jobs: 1, finished: 1, waiting: 0, refused: 0, waitMeanMs: 1, waitP95Ms: 1, waitMaxMs: 1, large: 1, largeWaitMeanMs: 1, useOfCapacity: 0.5, unusedLease: 0.5, overMs: 0, loans: { given: 3, returned: 1, expired: 1, early: 1, lostMs: 5 } };
 
 const poolAccounts = [{ account: "a", reading: { at: 1, percent: 2, resetsAt: 9 }, lastUsed: 1 }];
 
@@ -132,6 +132,8 @@ const jobOf = (size: Job["size"], i: number): Job => ({
   parent: "j0",
   claim: { cpu: 2 },
   group: "g",
+  reserve: { cpu: 1 },
+  loanMs: 50,
 });
 const oneJob = jobOf(1, 9);
 
@@ -141,12 +143,13 @@ const state: SchedulerState = {
   resources: [{ id: "cpu", capacity: 4 }],
   tree,
   waiting: sizes.map(jobOf),
-  running: [{ job: oneJob, start: 1 }],
+  running: [{ job: oneJob, start: 1, loan: { amounts: { cpu: 1 }, until: 51 } }],
   ended: [{ id: "old", queue: "a", start: 1, end: 2, done: true }],
   warm: ["k"],
   seed: 1,
   ticks: 2,
   reservation: { afterMs: 10 },
+  lendable: { cpu: 1 },
 };
 
 const policy: PolicySpec = { kind: "multiqueue", params: { agingMs: 1, name: "x", on: true } };
@@ -157,6 +160,7 @@ const events: SchedulerEvent[] = [
   { type: "requeue", at: 2, job: "j9" },
   { type: "cancel", at: 2, job: "j9" },
   { type: "capacity", at: 3, resource: "cpu", capacity: 2 },
+  { type: "lendable", at: 3, amounts: { cpu: 1 } },
   { type: "warm", at: 4, keys: ["k"] },
   { type: "prune", at: 5, before: 4, keep: ["old"] },
   { type: "tick", at: 5 },
@@ -178,13 +182,15 @@ const levels: PickLevel[] = [
   { queue: "a", target: 1, load: 0, aging: 0.5, tier: "urgent" },
   { queue: "a.x", target: 1, load: 0, aging: 0, tier: "overdue" },
 ];
-const pick = { tick: 1, at: 2, job: "j1", queue: "a", levels };
+const pick = { tick: 1, at: 2, job: "j1", queue: "a", levels, loan: { cpu: 1 } };
+const loanEnds = (["returned", "expired", "early"] as const).map((end) => ({ tick: 1, at: 2, job: "j1", queue: "a", end, afterPicks: 0 }));
 
 const passReasons: PassReason[] = [
   { kind: "capacity", resource: "cpu", claim: 5, capacity: 4 },
   { kind: "room", resource: "cpu", amount: 2, free: 1 },
   { kind: "safe-order" },
   { kind: "reservation", job: "j1" },
+  { kind: "loan", job: "j0" },
   { kind: "group", group: "g", jobs: ["j2"] },
   { kind: "policy" },
 ];
@@ -195,6 +201,7 @@ const record = {
   queue: "a",
   worker: "w1",
   rule: { policy: "multiqueue", params: { agingMs: 1 }, levels, chosen: "shares", choices: 2 },
+  loan: { cpu: 1 },
   passed: [{ job: "j2", queue: "a", since: 0, reasons: passReasons }],
 };
 
@@ -295,15 +302,15 @@ const simulation: Simulation = {
 
 export const SCHEMA_DOCUMENTS: readonly SchemaDocuments[] = [
   full("the input of tick", tickInputSchema, { state, policy, now: 1 }),
-  full("the output of tick", tickOutputSchema, { picks: [pick], state }),
+  full("the output of tick", tickOutputSchema, { picks: [pick], state, loanEnds }),
   full("the input of replay", replayInputSchema, { state, policy, events }),
   full("the input of prune", pruneInputSchema, { state, policy, now: 5, keep: ["old"] }),
   full("the output of prune", pruneOutputSchema, { event: { type: "prune", at: 5, before: 4, keep: ["old"] }, removed: 1, state }),
   full("the input of explain", explainInputSchema, { state, policy, now: 1 }),
   full("the output of explain", explainOutputSchema, explanation),
   full("the input of forward", forwardInputSchema, { ...run, policy }, { ...drawn, policy }),
-  full("the output of forward", forwardOutputSchema, { picks: [{ rank: 1, job: "j1", queue: "a", lane: "w1", start: 1, end: 2, levels }], ends: { j1: 2 }, unplanned, horizonEnd: 100, state }),
-  full("the output of picks", picksOutputSchema, { picks: [pick], state, records: [record] }),
+  full("the output of forward", forwardOutputSchema, { picks: [{ rank: 1, job: "j1", queue: "a", lane: "w1", start: 1, end: 2, levels, loan: { cpu: 1 } }], stopped: [{ job: "j1", queue: "a", lane: "w1", start: 0, end: 1 }], loanEnds, ends: { j1: 2 }, unplanned, horizonEnd: 100, state }),
+  full("the output of picks", picksOutputSchema, { picks: [pick], state, loanEnds, records: [record] }),
   full("the input of plan", planInputSchema, { ...run, policy }),
   full("the output of plan", planSchema, { start: 0, horizonEnd: 100, running: [times], picks: [{ ...record, rank: 1, since: 0, end: 5 }], unplanned }),
   full("the input of state", stateInputSchema, { plan: { start: 0, running: [times], picks: [times], unplanned: [{ job: "j4" }] }, at: 1 }),

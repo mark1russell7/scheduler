@@ -97,6 +97,22 @@ function stateCounts(state: SchedulerState): Counts {
   return { "scheduler.jobs.waiting": state.waiting.length, "scheduler.jobs.running": state.running.length };
 }
 
+/** This function gives the count of the picks with a loan. */
+function loansGiven(picks: readonly { readonly loan?: unknown }[]): number {
+  return picks.filter((pick) => pick.loan !== undefined).length;
+}
+
+/** This function gives the counts of the picks and of the loans of a result. A loan that stopped a job is also in the count of the stops. */
+function pickCounts(result: Pick<TickResult, "loanEnds"> & { readonly picks: readonly { readonly loan?: unknown }[] }): Counts {
+  const ends = result.loanEnds ?? [];
+  return {
+    "scheduler.picks": result.picks.length,
+    "scheduler.loans.given": loansGiven(result.picks),
+    "scheduler.loans.ended": ends.length,
+    "scheduler.loans.stopped": ends.filter((each) => each.end !== "returned").length,
+  };
+}
+
 /** The procedure `scheduler.tick`: the picks of one tick and the next state. */
 export const schedulerTick: AnyProcedure = createProcedure()
   .path(["scheduler", "tick"])
@@ -110,7 +126,7 @@ export const schedulerTick: AnyProcedure = createProcedure()
           path: ["scheduler", "tick"],
           policy: input.policy,
           input: stateCounts(input.state),
-          output: (result: TickResult) => ({ "scheduler.picks": result.picks.length }),
+          output: (result: TickResult) => pickCounts(result),
         },
         () => tick(input.state, input.policy, input.now),
       ),
@@ -130,7 +146,7 @@ export const schedulerReplay: AnyProcedure = createProcedure()
           path: ["scheduler", "replay"],
           policy: input.policy,
           input: { ...stateCounts(input.state), "scheduler.events": input.events.length },
-          output: (result: TickResult) => ({ "scheduler.picks": result.picks.length }),
+          output: (result: TickResult) => pickCounts(result),
         },
         () => replay(input.state, input.policy, input.events),
       ),
@@ -170,7 +186,7 @@ export const schedulerForward: AnyProcedure = createProcedure()
           path: ["scheduler", "forward"],
           policy: input.policy,
           input: stateCounts(input.state),
-          output: (result: ForwardRun) => ({ "scheduler.picks": result.picks.length, "scheduler.jobs.unplanned": result.unplanned.length }),
+          output: (result: ForwardRun) => ({ ...pickCounts(result), "scheduler.jobs.unplanned": result.unplanned.length }),
         },
         () => forwardRun(input),
       ),
@@ -195,7 +211,7 @@ export const schedulerPicks: AnyProcedure = createProcedure()
           path: ["scheduler", "picks"],
           policy: input.policy,
           input: stateCounts(input.state),
-          output: (result: RecordedTick) => ({ "scheduler.picks": result.picks.length, "scheduler.jobs.passed": passedCount(result.records) }),
+          output: (result: RecordedTick) => ({ ...pickCounts(result), "scheduler.jobs.passed": passedCount(result.records) }),
         },
         () => recordTick(input.state, input.policy, input.now),
       ),
@@ -217,6 +233,7 @@ export const schedulerPlan: AnyProcedure = createProcedure()
           input: stateCounts(input.state),
           output: (result: Plan) => ({
             "scheduler.picks": result.picks.length,
+            "scheduler.loans.given": loansGiven(result.picks),
             "scheduler.jobs.passed": passedCount(result.picks),
             "scheduler.jobs.unplanned": result.unplanned.length,
           }),

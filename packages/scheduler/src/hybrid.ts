@@ -228,22 +228,26 @@ export function viewMeasure(view: PolicyView, measure: DispatchMeasure): number 
  * This function gives the pick of a `sequence`. The first part chooses a queue with its pick. The view of the second
  * part has the jobs of that queue, in `ready` and in `blocked`. It also keeps each job that a running job waits for.
  * Thus a second part that holds jobs back does not hold a running tree. The levels of the first pick go with the result.
+ * A job of the list `loans` is not in `ready`, so the function finds its queue in `blocked`.
  */
 function sequenceOf(outer: Pick, inner: Pick): Pick {
   return (view) => {
     const first = outer(view);
     if (first === null) return null;
-    const queue = view.ready.find((job) => job.id === first.job)?.queue;
+    const lent = new Set(view.loans ?? []);
+    const queueOf = (id: string): string | undefined => (view.ready.find((job) => job.id === id) ?? (lent.has(id) ? view.blocked?.find((job) => job.id === id) : undefined))?.queue;
+    const queue = queueOf(first.job);
     // The tick refuses a job that cannot start, so a first pick outside the ready jobs goes to the tick with no change.
     if (queue === undefined) return first;
     const needed = new Set(view.needed ?? []);
     const inside = (job: Job): boolean => job.queue === queue || needed.has(job.id);
-    const ready = view.ready.filter(inside);
-    const second = inner({ ...view, ready, blocked: view.blocked?.filter(inside) });
+    const blocked = view.blocked?.filter(inside);
+    const loans = view.loans === undefined ? {} : { loans: (blocked ?? []).filter((job) => lent.has(job.id)).map((job) => job.id) };
+    const second = inner({ ...view, ready: view.ready.filter(inside), blocked, ...loans });
     if (second === null) return null;
     // The levels of the first pick lead to its queue. A needed job of another queue keeps the levels of the second pick.
-    const same = ready.find((job) => job.id === second.job)?.queue === queue;
-    return { job: second.job, levels: same ? (first.levels ?? second.levels) : second.levels };
+    const same = queueOf(second.job) === queue;
+    return { ...second, levels: same ? (first.levels ?? second.levels) : second.levels };
   };
 }
 
@@ -274,7 +278,8 @@ function portfolioOf(parts: readonly Pick[], rule: PortfolioPick): Pick {
     });
     const votes = new Map<string, number>();
     for (const choice of proposals) votes.set(choice.job, (votes.get(choice.job) ?? 0) + 1);
-    const jobs = new Map(view.ready.map((job) => [job.id, job]));
+    const lent = new Set(view.loans ?? []);
+    const jobs = new Map([...view.ready, ...(view.blocked ?? []).filter((job) => lent.has(job.id))].map((job) => [job.id, job]));
     let best: { readonly choice: PolicyChoice; readonly rank: number } | undefined;
     for (const choice of proposals) {
       const rank = proposalRank(rule, jobs.get(choice.job), votes.get(choice.job) ?? 0);
