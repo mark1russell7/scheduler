@@ -265,18 +265,22 @@ describe("the compare of policies", () => {
   const busy = { ...load, resources: load.resources.map((each) => (each.id === "memory" ? { ...each, capacity: 5000 } : each)) };
 
   it("gives the score of each policy on the same jobs", () => {
-    const rows = compareLoads(busy, POLICY_LIST);
+    // The compare and the single run share the engine, so half an hour of jobs shows a difference between them. Each mutant of a policy starts this test.
+    const input = { ...busy, horizonMs: HOUR / 2 };
+    const rows = compareLoads(input, POLICY_LIST);
     expect(rows.map((row) => row.label)).toEqual(POLICY_LIST.map((each) => each.label));
     for (const [i, row] of rows.entries()) {
       const { policy, reservation } = POLICY_LIST[i] as LoadPolicy;
-      expect(row.score).toEqual(runLoad({ ...busy, policy, reservation: reservation ?? undefined }).score);
+      expect(row.score).toEqual(runLoad({ ...input, policy, reservation: reservation ?? undefined }).score);
     }
     expect(new Set(rows.map((row) => row.score.jobs + row.score.refused)).size).toBe(1);
   });
 
   it("gives a longer mean wait to a strict order than to the shortest job first", () => {
+    const compared = POLICY_LIST.filter((each) => ["strict", "shortest", "largest"].includes(each.label));
+    expect(compared).toHaveLength(3);
     for (const seed of [1, 2, 3]) {
-      const score = Object.fromEntries(compareLoads({ ...busy, seed }, POLICY_LIST).map((row) => [row.label, row.score]));
+      const score = Object.fromEntries(compareLoads({ ...busy, seed }, compared).map((row) => [row.label, row.score]));
       expect(score["strict"]?.waitMeanMs).toBeGreaterThan(score["shortest"]?.waitMeanMs as number);
       expect(score["largest"]?.largeWaitMeanMs).toBeLessThan(score["shortest"]?.largeWaitMeanMs as number);
     }

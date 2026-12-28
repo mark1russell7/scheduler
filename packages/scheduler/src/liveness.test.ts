@@ -292,7 +292,7 @@ function run(load: Load, policy: ResolvedPolicy, rules: TickRules = { safeOrder:
   return { ended, total, state, problems, lent, loanEnds };
 }
 
-const MULTIQUEUE = resolvePolicy({ kind: "multiqueue", params: { agingMs: 2000 } }, POLICIES);
+const multiqueue = (): ResolvedPolicy => resolvePolicy({ kind: "multiqueue", params: { agingMs: 2000 } }, POLICIES);
 const FIRST: ResolvedPolicy = { definition: { kind: "first", params: [], next: (view) => (view.ready[0] === undefined ? null : { job: view.ready[0].id }) }, params: {} };
 const LAST: ResolvedPolicy = { definition: { kind: "last", params: [], next: (view) => (view.ready.at(-1) === undefined ? null : { job: view.ready.at(-1)?.id ?? "" }) }, params: {} };
 
@@ -322,7 +322,7 @@ describe("the liveness of the tick (WS-156)", () => {
 
   it("starts and ends each job of each load with nesting and true claims, for each policy", () => {
     fc.assert(
-      fc.property(loadArb, fc.constantFrom(MULTIQUEUE, FIRST, LAST), (load, policy) => {
+      fc.property(loadArb, fc.constantFrom(multiqueue(), FIRST, LAST), (load, policy) => {
         const result = run(load, policy);
         expect(result.problems).toEqual([]);
         expect(result.ended).toBe(result.total);
@@ -461,7 +461,7 @@ describe("the liveness of the groups (R5)", () => {
 
   it("starts each group together and finds no stuck job in the explain query, under the first, the last and the multiqueue policy", () => {
     fc.assert(
-      fc.property(loadArb, fc.constantFrom(MULTIQUEUE, FIRST, LAST), (load, policy) => {
+      fc.property(loadArb, fc.constantFrom(multiqueue(), FIRST, LAST), (load, policy) => {
         const result = run(load, policy, undefined, { gangs: true, explain: true });
         expect(result.problems).toEqual([]);
         expect(result.ended).toBe(result.total);
@@ -492,7 +492,7 @@ describe("the liveness of the groups (R5)", () => {
 
 describe("the liveness of the loans, the reserves and the claims of a hold (R5, R15)", () => {
   /** The lease queue with the three rules of a broker: loans, reserves and a hold with no start that reads the claim. */
-  const BROKER = resolvePolicy({ kind: "lease-queue", params: { openHold: "claim", loanMaxMs: 10 * TICK_MS, headWaitMs: TICK_MS, unitMs: TICK_MS } }, POLICIES);
+  const broker = (): ResolvedPolicy => resolvePolicy({ kind: "lease-queue", params: { openHold: "claim", loanMaxMs: 10 * TICK_MS, headWaitMs: TICK_MS, unitMs: TICK_MS } }, POLICIES);
   /** A policy that lends each time it can, so the loans do not wait for another rule. */
   const LENDER: ResolvedPolicy = { definition: { kind: "lender", params: [], next: (view) => {
     const lent = view.blocked?.find((job) => view.loans?.includes(job.id));
@@ -505,8 +505,9 @@ describe("the liveness of the loans, the reserves and the claims of a hold (R5, 
   it("makes loans of each end in the seeded loads", () => {
     const ends = new Map<string, number>();
     let lent = 0;
+    const policy = broker();
     for (const load of fc.sample(loadArb, { numRuns: 200, seed: seedOf("broker loads") })) {
-      const result = run(load, BROKER, undefined, { broker: true });
+      const result = run(load, policy, undefined, { broker: true });
       lent += result.lent;
       for (const { end } of result.loanEnds) ends.set(end, (ends.get(end) ?? 0) + 1);
     }
@@ -514,7 +515,8 @@ describe("the liveness of the loans, the reserves and the claims of a hold (R5, 
     expect([...ends.keys()].sort()).toEqual(["early", "expired", "returned"]);
   });
 
-  it.each([["the lease queue with the three rules", BROKER], ["a policy that lends each time", LENDER]])("keeps a safe order and ends each job of each load, under %s", (_name, policy) => {
+  it.each([["the lease queue with the three rules", broker], ["a policy that lends each time", () => LENDER]])("keeps a safe order and ends each job of each load, under %s", (_name, policyOf) => {
+    const policy = policyOf();
     fc.assert(
       fc.property(loadArb, (load) => {
         const result = run(load, policy, undefined, { broker: true, mixed: true });
@@ -542,7 +544,7 @@ describe("the liveness of the loans, the reserves and the claims of a hold (R5, 
   it("finds no stuck job in the explain query after each tick of a load with loans", () => {
     fc.assert(
       fc.property(loadArb, (load) => {
-        const result = run(load, BROKER, undefined, { broker: true, explain: true });
+        const result = run(load, broker(), undefined, { broker: true, explain: true });
         expect(result.problems).toEqual([]);
         expect(result.ended).toBe(result.total);
       }),

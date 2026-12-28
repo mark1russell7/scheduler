@@ -40,15 +40,15 @@ describe("the top job of a job that starts", () => {
 
 describe("the safe order after a start", () => {
   // The tree a holds 2 and claims 6 of 8 units.
-  const room = roomOf({ mem: 8, disk: 1 }, [job("a", { claim: { mem: 6 } })]);
+  const room = (): Room => roomOf({ mem: 8, disk: 1 }, [job("a", { claim: { mem: 6 } })]);
 
   it("does not hold a start whose claim is its need", () => {
-    expect(startFacts(room, job("b", { claim: { mem: 2 } })).safe).toBe(true);
+    expect(startFacts(room(), job("b", { claim: { mem: 2 } })).safe).toBe(true);
   });
 
   it("holds a start whose claim is above its need on a resource, also one that its needs do not name", () => {
-    expect(startFacts(room, job("b", { needs: { mem: 3 }, claim: { mem: 8 } })).safe).toBe(false);
-    expect(startFacts(room, job("b", { claim: { disk: 2 } })).safe).toBe(false);
+    expect(startFacts(room(), job("b", { needs: { mem: 3 }, claim: { mem: 8 } })).safe).toBe(false);
+    expect(startFacts(room(), job("b", { claim: { disk: 2 } })).safe).toBe(false);
   });
 });
 

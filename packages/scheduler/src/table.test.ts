@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { FORWARD_CASES, forwardCase } from "../test/forward-inputs.ts";
 import { LEASES, PLAN, type TableInput } from "../test/recorded-inputs.ts";
-import { POLICIES, forwardRun, hybridPolicy, policyRegistry, policyTable, policyTerm, type ForwardInput, type Job, type PolicyRow } from "./index.ts";
+import { POLICIES, forwardRun, hybridPolicy, policyRegistry, policyTable, policyTerm, type ForwardInput, type Job, type PolicyDefinition, type PolicyRegistry, type PolicyRow, type PolicySpec } from "./index.ts";
 
-/** The hybrids of the recorded table, by their kinds. Each one is a term over the policies of the package. */
-const HYBRIDS = [
+/** This function gives the hybrids of the recorded table, by their kinds. Each one is a term over the policies of the package. */
+const hybrids = (): PolicyDefinition[] => [
   hybridPolicy("multiqueue, then shortest-job", { combinator: "sequence", args: [policyTerm({ kind: "multiqueue" }), policyTerm({ kind: "shortest-job" })] }),
   hybridPolicy("multiqueue, then earliest-deadline", { combinator: "sequence", args: [policyTerm({ kind: "multiqueue" }), policyTerm({ kind: "earliest-deadline" })] }),
   hybridPolicy("vote of fifo, shortest-job and drf", {
@@ -13,8 +13,15 @@ const HYBRIDS = [
     spec: { pick: "vote" },
   }),
 ];
-const REGISTRY = policyRegistry([...POLICIES.values(), ...HYBRIDS]);
-const ALL = [...REGISTRY.keys()].map((kind) => ({ kind }));
+
+/**
+ * This function gives the registry of the recorded table and all its policies. Each test calls it for itself.
+ * A constant here makes the hybrids while the file loads, and then each mutant of the hybrids starts all tests.
+ */
+function tablePolicies(): { readonly registry: PolicyRegistry; readonly all: readonly PolicySpec[] } {
+  const registry = policyRegistry([...POLICIES.values(), ...hybrids()]);
+  return { registry, all: [...registry.keys()].map((kind) => ({ kind })) };
+}
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -51,6 +58,7 @@ function job(id: string, size: number, more: Partial<Job> = {}): Job {
 
 describe("the replay table of the policies", () => {
   it("gives the recorded table of each policy on the recorded leases and on the recorded plan", async () => {
+    const { registry, all } = tablePolicies();
     const text = `# The replay table of the policies
 
 This file comes from \`packages/scheduler/src/table.test.ts\`. Do not edit it. After a change that is correct, write it again with \`vitest run src/table.test.ts -u\`.
@@ -61,13 +69,13 @@ Each row is one policy with its default params on the same jobs. \`policyTable\`
 
 ${LEASES.state.waiting.length} leases come at their recorded times, and ${LEASES.state.running.length} leases run at the start. The capacity is ${LEASES.state.resources[0]?.capacity} MB, and the horizon is ${LEASES.horizonMs / MINUTE} minutes. No lease has a deadline, so \`earliest-deadline\` gives the picks of \`fifo\`.
 
-${markdown(policyTable(LEASES, ALL, REGISTRY), MINUTE, "min")}
+${markdown(policyTable(LEASES, all, registry), MINUTE, "min")}
 
 ## A recorded plan of a queue of work
 
 ${PLAN.state.waiting.length} jobs wait, and ${PLAN.state.running.length} jobs run at the start. There are ${PLAN.lanes?.lanes.length} worker lanes, and the horizon is ${PLAN.horizonMs / HOUR} hours. The jobs that do not start have a dependency that does not end in the plan. Each job needs one lane, so the backfill policies give the picks of \`fifo\`.
 
-${markdown(policyTable(PLAN, ALL, REGISTRY), HOUR, "h")}
+${markdown(policyTable(PLAN, all, registry), HOUR, "h")}
 `;
     await expect(text).toMatchFileSnapshot("../../../docs/REPLAY-TABLE.md");
   });
@@ -102,12 +110,13 @@ ${markdown(policyTable(PLAN, ALL, REGISTRY), HOUR, "h")}
   });
 
   it("keeps the counts and the limits of each row on seeded inputs, and each row does not depend on the other rows", () => {
+    const { registry, all } = tablePolicies();
     for (let index = 0; index < FORWARD_CASES; index += 6) {
       const { policy: _, ...input } = forwardCase(index);
-      const rows = policyTable(input, ALL, REGISTRY);
-      expect(policyTable(input, [...ALL].reverse(), REGISTRY).reverse()).toEqual(rows);
+      const rows = policyTable(input, all, registry);
+      expect(policyTable(input, [...all].reverse(), registry).reverse()).toEqual(rows);
       for (const row of rows) {
-        const run = forwardRun({ ...input, policy: row.policy }, REGISTRY);
+        const run = forwardRun({ ...input, policy: row.policy }, registry);
         const label = `the policy ${row.policy.kind} on the input ${index}`;
         expect(row.started + row.unplanned, label).toBe(input.state.waiting.length);
         expect(row.waits?.count ?? 0, label).toBe(run.picks.length + run.unplanned.filter((each) => each.reason.kind === "horizon").length);
@@ -122,8 +131,9 @@ ${markdown(policyTable(PLAN, ALL, REGISTRY), HOUR, "h")}
   });
 
   it("separates the policies on the two recorded inputs", () => {
+    const { registry, all } = tablePolicies();
     for (const input of [LEASES, PLAN]) {
-      const rows = policyTable(input, ALL, REGISTRY);
+      const rows = policyTable(input, all, registry);
       expect(new Set(rows.map((row) => JSON.stringify([row.started, row.waits, row.use]))).size).toBeGreaterThanOrEqual(6);
     }
   });

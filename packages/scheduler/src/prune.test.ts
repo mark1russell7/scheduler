@@ -54,15 +54,25 @@ describe("the prune event", () => {
 });
 
 const DAY = 24 * HOUR;
-const share = policyTerm({ kind: "multiqueue", params: { servedWindowMs: 2 * HOUR } });
-const strideTerm = policyTerm({ kind: "stride", params: { windowMs: 3 * HOUR } });
-const HYBRIDS: PolicyRegistry = policyRegistry([
-  ...POLICIES.values(),
-  hybridPolicy("windows", { combinator: "fallback", args: [share, strideTerm] }),
-  hybridPolicy("one", share),
-  hybridPolicy("decay", { combinator: "sequence", args: [policyTerm({ kind: "fair-share" }), strideTerm] }),
-  { kind: "host", params: [], next: (view) => (view.ready[0] === undefined ? null : { job: view.ready[0].id }) },
-]);
+
+/** The kinds that `hybridRegistry` adds to the policies of the package. */
+const ADDED = ["windows", "one", "decay", "host"];
+
+/**
+ * This function gives the policies of the package, three hybrids and a policy of a host. Each test calls it for itself.
+ * A constant here makes the hybrids while the file loads, and then each mutant of the hybrids starts all tests.
+ */
+function hybridRegistry(): PolicyRegistry {
+  const share = policyTerm({ kind: "multiqueue", params: { servedWindowMs: 2 * HOUR } });
+  const strideTerm = policyTerm({ kind: "stride", params: { windowMs: 3 * HOUR } });
+  return policyRegistry([
+    ...POLICIES.values(),
+    hybridPolicy("windows", { combinator: "fallback", args: [share, strideTerm] }),
+    hybridPolicy("one", share),
+    hybridPolicy("decay", { combinator: "sequence", args: [policyTerm({ kind: "fair-share" }), strideTerm] }),
+    { kind: "host", params: [], next: (view) => (view.ready[0] === undefined ? null : { job: view.ready[0].id }) },
+  ]);
+}
 
 describe("the history of a policy", () => {
   it("is the window of the policy, 0 for no window, and infinite for a policy that reads all records", () => {
@@ -75,7 +85,9 @@ describe("the history of a policy", () => {
   });
 
   it("is the longest time of the parts for a hybrid, and infinite for a policy of a host that does not tell it", () => {
-    const history = (kind: string): number => policyHistoryMs({ kind }, HYBRIDS);
+    const registry = hybridRegistry();
+    expect([...registry.keys()]).toEqual([...POLICIES.keys(), ...ADDED]);
+    const history = (kind: string): number => policyHistoryMs({ kind }, registry);
     expect(history("windows")).toBe(3 * HOUR);
     expect(history("one")).toBe(2 * HOUR);
     expect(history("decay")).toBe(Number.POSITIVE_INFINITY);
@@ -106,27 +118,28 @@ function prunedReplay(initial: SchedulerState, policy: PolicySpec, events: reado
 
 describe("the prune of the ended records", () => {
   const window = 30 * MINUTE;
-  const policies: readonly PolicySpec[] = [...HYBRIDS.keys()].map((kind) =>
+  const policies: readonly PolicySpec[] = [...POLICIES.keys(), ...ADDED].map((kind) =>
     kind === "multiqueue" ? { kind, params: { servedWindowMs: window } } : kind === "stride" ? { kind, params: { windowMs: window } } : kind === "shortest-remaining" ? { kind, params: { unitMs: 10 * MINUTE } } : { kind },
   );
 
   it.each(policies)("gives the picks of the policy $kind with a prune after each event", (policy) => {
+    const registry = hybridRegistry();
     let removed = 0;
     fc.assert(
       fc.property(initialArb, intentsArb, (initial, intents) => {
-        const { events, picks, state } = scenarioOf(initial, policy, intents, HYBRIDS);
-        const pruned = prunedReplay(initial, policy, events, HYBRIDS);
+        const { events, picks, state } = scenarioOf(initial, policy, intents, registry);
+        const pruned = prunedReplay(initial, policy, events, registry);
         expect(pickDifference(picks, pruned.picks)).toBeNull();
         expect({ ...pruned.state, ended: [] }).toEqual({ ...state, ended: [] });
         expect(stateProblems(pruned.state)).toEqual([]);
         // The prune is an event of the history, so a replay of the history gives the same state.
-        expect(replay(initial, policy, pruned.events, HYBRIDS)).toEqual({ picks: pruned.picks, state: pruned.state });
+        expect(replay(initial, policy, pruned.events, registry)).toEqual({ picks: pruned.picks, state: pruned.state });
         removed += pruned.removed;
       }),
       { numRuns: 60, seed: 11 },
     );
     // A policy that reads all records keeps them. Each other policy loses records in these scenarios.
-    if (policyHistoryMs(policy, HYBRIDS) === Number.POSITIVE_INFINITY) expect(removed).toBe(0);
+    if (policyHistoryMs(policy, registry) === Number.POSITIVE_INFINITY) expect(removed).toBe(0);
     else expect(removed).toBeGreaterThan(0);
   });
 

@@ -106,9 +106,8 @@ describe("policies as data", () => {
 });
 
 describe("the policies as a strategy space", () => {
-  const space = policySpace(POLICIES);
-
   it("is a good strategy space with one stage, and each kind of policy is one option", () => {
+    const space = policySpace(POLICIES);
     expect(checkSpace(space)).toEqual([]);
     expect(space.engine).toBe(POLICY_SPACE);
     expect(space.stages.map((stage) => stage.name)).toEqual([POLICY_STAGE]);
@@ -126,6 +125,7 @@ describe("the policies as a strategy space", () => {
   });
 
   it("gives one id to the two spellings of a policy: with its defaults and without them", () => {
+    const space = policySpace(POLICIES);
     const short = configId(space, policyConfig({ kind: "multiqueue" }));
     const long = configId(space, policyConfig({ kind: "multiqueue", params: { agingMs: DAY, servedWindowMs: DAY, overdue: false, urgent: false } }));
     expect(long).toBe(short);
@@ -133,6 +133,7 @@ describe("the policies as a strategy space", () => {
   });
 
   it("agrees with the check of the space on each policy", () => {
+    const space = policySpace(POLICIES);
     const value = fc.oneof(fc.double({ min: -10, max: 400 * DAY }), fc.integer({ min: -2, max: 120 }), fc.boolean(), fc.constant("text"));
     const estimate = fc.oneof(value, fc.constantFrom("median", "quantile", "mean"));
     const params = fc.record(
@@ -153,6 +154,7 @@ describe("the policies as a strategy space", () => {
   });
 
   it("gives samples and a grid of the space, and each one is a good policy that the tick accepts", () => {
+    const space = policySpace(POLICIES);
     const configs = [...enumerateSpace(space, { mode: "sample", n: 30, seed: 7 }), ...enumerateSpace(space, { mode: "grid", levels: 2 })];
     // The grid has 60 configs of the multiqueue, 1 of fifo, 2 of strict-priority, 3 of shortest-job, 6 of shortest-remaining and 1 of earliest-deadline.
     // The share policies add 2 of fair-share, 2 of stride, 1 of lottery and 1 of drf. The backfill adds 6, and the conservative backfill adds 6.
