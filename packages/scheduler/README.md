@@ -1311,6 +1311,7 @@ plan.costs.map((cost) => [cost.policy, cost.ratio]); // continue 1, clear 0.62, 
 - The lease queue policy reads counted amounts only. The measured memory, the conditions and the conflict rules of a broker stay in the broker.
 - The time of a run that a loan stopped counts as done work in the estimate of the lease queue, as after a `requeue`.
 - A forced start that takes the free amounts lower can end a loan early, also when its reserve covers the start. The stopped job then waits again.
+- A later job with a reserve can pass a hold in the room of that reserve. If it still runs at the start of the hold, then the first job waits for it.
 - A job whose loan returned runs on. So it can still run at the start of a hold, and then the first job of the lease queue waits for it.
 - Conservative backfill gives no place beside a job with a reserve.
 - Two ticks of the lease queue at one time read the queue as one tick.

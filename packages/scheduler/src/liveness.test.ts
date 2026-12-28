@@ -196,6 +196,7 @@ function run(load: Load, policy: ResolvedPolicy, rules: TickRules = { safeOrder:
   const groups = options.gangs === true ? topGroups(load) : new Map<number, TopGroup>();
   let ended = 0;
   let lent = 0;
+  const borrowers = new Set<string>();
   const loanEnds: LoanEnd[] = [];
   const jobOf = (id: string, work: Work, queue: string, at: number, extra: Partial<Job>): Job => {
     works.set(id, work);
@@ -233,7 +234,13 @@ function run(load: Load, policy: ResolvedPolicy, rules: TickRules = { safeOrder:
       state = applyEvent(state, { type: "lendable", at, amounts });
     }
     const result = tickWith(state, policy, at, rules);
-    lent += result.picks.filter((pick) => pick.loan !== undefined).length;
+    for (const pick of result.picks) {
+      if (pick.loan === undefined) continue;
+      lent += 1;
+      if (borrowers.has(pick.job)) problems.push(`tick ${tick}: the job ${pick.job} gets a second loan.`);
+      borrowers.add(pick.job);
+    }
+    for (const { job, loan } of result.state.running) if (loan !== undefined && loan.until <= at) problems.push(`tick ${tick}: the job ${job.id} runs on a loan after its end.`);
     loanEnds.push(...(result.loanEnds ?? []));
     // A run that a loan stopped has no nested job in the run. Its nested jobs wait, and they start inside its next run.
     if (options.gangs === true) problems.push(...partStarts(state, result.picks, tick));
@@ -513,9 +520,8 @@ describe("the liveness of the loans, the reserves and the claims of a hold (R5, 
         const result = run(load, policy, undefined, { broker: true, mixed: true });
         expect(result.problems).toEqual([]);
         expect(result.ended).toBe(result.total);
-        // Each loan has at most one end, and each job gets at most one loan.
+        // Each loan has at most one end. The run itself finds a second loan of a job, and a loan after its end.
         expect(result.loanEnds.length).toBeLessThanOrEqual(result.lent);
-        expect(result.lent).toBeLessThanOrEqual(result.total);
       }),
       { numRuns: 300, seed: seedOf("broker liveness") },
     );
