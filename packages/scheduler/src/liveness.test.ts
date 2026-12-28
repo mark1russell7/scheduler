@@ -345,7 +345,7 @@ describe("the liveness of the tick (WS-156)", () => {
   it("fails without the safe-order rule: the gate finds a load that deadlocks", () => {
     const outcome = fc.check(
       fc.property(loadArb, (load) => run(load, FIRST, { safeOrder: false }).ended === countAll(load)),
-      { numRuns: 300, seed: seedOf("WS-156 liveness") },
+      { numRuns: 300, seed: seedOf("WS-156 liveness"), endOnFailure: true },
     );
     expect(outcome.failed).toBe(true);
   });
@@ -423,7 +423,7 @@ describe("the safe order and the liveness of the hybrid policies (R5, R15)", () 
     const term = { combinator: "sequence", args: [policyTerm({ kind: "fifo" }), policyTerm({ kind: "hold" })] };
     const outcome = fc.check(
       fc.property(loadArb, (load) => run(load, resolveTerm(term, registry)).ended === countAll(load)),
-      { numRuns: 300, seed: seedOf("hybrid liveness") },
+      { numRuns: 300, seed: seedOf("hybrid liveness"), endOnFailure: true },
     );
     expect(outcome.failed).toBe(true);
   });
@@ -484,7 +484,7 @@ describe("the liveness of the groups (R5)", () => {
   it("fails without the group rule: the gate finds a tick that starts a strict part of a group", () => {
     const outcome = fc.check(
       fc.property(loadArb, (load) => run(load, FIRST, { safeOrder: true, groups: false }, { gangs: true }).problems.length === 0),
-      { numRuns: 200, seed: seedOf("group liveness explain") },
+      { numRuns: 200, seed: seedOf("group liveness explain"), endOnFailure: true },
     );
     expect(outcome.failed).toBe(true);
   });
@@ -555,7 +555,7 @@ describe("the liveness of the loans, the reserves and the claims of a hold (R5, 
   it("fails without the safe-order rule: the gate finds a load with loans that deadlocks", () => {
     const outcome = fc.check(
       fc.property(loadArb, (load) => run(load, LENDER, { safeOrder: false }, { broker: true }).ended === countAll(load)),
-      { numRuns: 300, seed: seedOf("broker liveness") },
+      { numRuns: 300, seed: seedOf("broker liveness"), endOnFailure: true },
     );
     expect(outcome.failed).toBe(true);
   });

@@ -57,8 +57,11 @@ function job(id: string, size: number, more: Partial<Job> = {}): Job {
 }
 
 describe("the replay table of the policies", () => {
-  it("gives the recorded table of each policy on the recorded leases and on the recorded plan", async () => {
+  it("gives the recorded table of each policy on the recorded leases and on the recorded plan, and each input separates the policies", async () => {
     const { registry, all } = tablePolicies();
+    const leases = policyTable(LEASES, all, registry);
+    const plan = policyTable(PLAN, all, registry);
+    for (const rows of [leases, plan]) expect(new Set(rows.map((row) => JSON.stringify([row.started, row.waits, row.use]))).size).toBeGreaterThanOrEqual(6);
     const text = `# The replay table of the policies
 
 This file comes from \`packages/scheduler/src/table.test.ts\`. Do not edit it. After a change that is correct, write it again with \`vitest run src/table.test.ts -u\`.
@@ -69,13 +72,13 @@ Each row is one policy with its default params on the same jobs. \`policyTable\`
 
 ${LEASES.state.waiting.length} leases come at their recorded times, and ${LEASES.state.running.length} leases run at the start. The capacity is ${LEASES.state.resources[0]?.capacity} MB, and the horizon is ${LEASES.horizonMs / MINUTE} minutes. No lease has a deadline, so \`earliest-deadline\` gives the picks of \`fifo\`.
 
-${markdown(policyTable(LEASES, all, registry), MINUTE, "min")}
+${markdown(leases, MINUTE, "min")}
 
 ## A recorded plan of a queue of work
 
 ${PLAN.state.waiting.length} jobs wait, and ${PLAN.state.running.length} jobs run at the start. There are ${PLAN.lanes?.lanes.length} worker lanes, and the horizon is ${PLAN.horizonMs / HOUR} hours. The jobs that do not start have a dependency that does not end in the plan. Each job needs one lane, so the backfill policies give the picks of \`fifo\`.
 
-${markdown(policyTable(PLAN, all, registry), HOUR, "h")}
+${markdown(plan, HOUR, "h")}
 `;
     await expect(text).toMatchFileSnapshot("../../../docs/REPLAY-TABLE.md");
   });
@@ -127,14 +130,6 @@ ${markdown(policyTable(PLAN, all, registry), HOUR, "h")}
         expect((row.use["lanes"] ?? 0) * row.spanMs * lanes.length, label).toBeCloseTo(busy, 0);
         expect(row.use["lanes"], label).toBeLessThanOrEqual(1 + 1e-12);
       }
-    }
-  });
-
-  it("separates the policies on the two recorded inputs", () => {
-    const { registry, all } = tablePolicies();
-    for (const input of [LEASES, PLAN]) {
-      const rows = policyTable(input, all, registry);
-      expect(new Set(rows.map((row) => JSON.stringify([row.started, row.waits, row.use]))).size).toBeGreaterThanOrEqual(6);
     }
   });
 
