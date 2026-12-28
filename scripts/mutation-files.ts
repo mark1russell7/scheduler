@@ -14,10 +14,18 @@
  */
 import { globSync, readFileSync } from "node:fs";
 
+/** A group of files that the lane cuts into numbered parts, by the measured cost of their mutants. */
+export interface LaneCut {
+  readonly files: readonly string[];
+  readonly count: number;
+}
+
 /** One package of the lane file, with the fields that this program reads. */
 export interface LanePackage {
   readonly dir: string;
+  readonly mutate?: readonly string[];
   readonly parts?: Readonly<Record<string, readonly string[]>>;
+  readonly cuts?: Readonly<Record<string, LaneCut>>;
   readonly gateOver?: string;
 }
 
@@ -29,10 +37,15 @@ export interface Lane {
 /** This function gives the paths of a folder that match a glob. Each path starts at the folder. */
 export type FindFiles = (dir: string, glob: string) => readonly string[];
 
-/** This function gives the source files of all parts of a package, from the folder of the lane file. */
+/**
+ * This function gives the source files of all parts and all groups of a package, from the folder of the lane file. As in
+ * the lane, the globs with `!` of the package also apply to each part and each group.
+ */
 function partFiles(entry: LanePackage, find: FindFiles): string[] {
-  const files = Object.values(entry.parts ?? {}).flatMap((globs) => {
-    const left = new Set(globs.filter((glob) => glob.startsWith("!")).flatMap((glob) => find(entry.dir, glob.slice(1))));
+  const out = (entry.mutate ?? []).filter((glob) => glob.startsWith("!"));
+  const groups = [...Object.values(entry.parts ?? {}), ...Object.values(entry.cuts ?? {}).map((cut) => cut.files)];
+  const files = groups.flatMap((globs) => {
+    const left = new Set([...globs, ...out].filter((glob) => glob.startsWith("!")).flatMap((glob) => find(entry.dir, glob.slice(1))));
     return globs.filter((glob) => !glob.startsWith("!")).flatMap((glob) => find(entry.dir, glob).filter((file) => !left.has(file)));
   });
   return files.map((file) => `${entry.dir}/${file}`);
