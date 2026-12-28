@@ -3,6 +3,8 @@ import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { context, metrics, SpanKind, SpanStatusCode } from "@opentelemetry/api";
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
 import { Client, createRegistry, LocalTransport, pathToMethod } from "@procedures/client";
+import { emptyState, type Job, type SchedulerEvent, type SchedulerState } from "@mark1russell7/scheduler";
+import type { LoadInput, LoadRun } from "@mark1russell7/scheduler/load";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { CASES, PRIVATE_TEXT, REFUSED_CASES } from "../test/support.ts";
 import { OTHER_POLICY, policyId, schedulerModule, SCHEDULER_METRICS, SCHEDULER_SCOPE } from "./index.ts";
@@ -216,6 +218,52 @@ describe("the counts of a call", () => {
     await call("place", { job: { home: "one", needs: { memory: 4 } }, machines });
     const [span] = await engineSpans();
     expect(span?.attributes).toMatchObject({ "scheduler.machines": 2, "scheduler.machines.room": 2 - refused, "scheduler.machines.refused": refused, "scheduler.jobs.moved": moved, "scheduler.jobs.unplaced": unplaced });
+  });
+
+  it("count the loans that a call gave, and the loans that ended", async () => {
+    const minute = 60_000;
+    const lease = (id: string, memory: number, rest: Partial<Job> = {}): Job => ({ id, queue: "q", size: 9 * minute, needs: { memory }, deps: [], priority: 0, affinity: null, since: 0, ...rest });
+    const state: SchedulerState = {
+      ...emptyState({ queues: [{ id: "q", share: 1 }], spill: null }, [{ id: "memory", capacity: 10 }]),
+      waiting: [lease("guest", 4, { loanMs: 2 * minute })],
+      running: [{ job: lease("owner", 8), start: 0 }],
+      lendable: { memory: 6 },
+    };
+    const policy = { kind: "lease-queue", params: { loanMaxMs: 5 * minute } };
+    const events: SchedulerEvent[] = [{ type: "tick", at: minute }, { type: "tick", at: 3 * minute }];
+    await call("tick", { state, policy, now: minute });
+    await call("replay", { state, policy, events });
+    await call("replay", { state, policy, events: [events[0], { type: "end", at: 2 * minute, job: "owner" }, { type: "tick", at: 3 * minute }] });
+    const loans = (await engineSpans()).map(({ attributes }) => ["given", "ended", "stopped"].map((name) => attributes[`scheduler.loans.${name}`]));
+    // The first replay stops the guest at the end of its loan. In the second replay, the room of the owner lets the guest run on.
+    expect(loans).toEqual([[1, 0, 0], [1, 1, 1], [1, 1, 0]]);
+  });
+
+  it("count the loans of a load, and the runs that they stopped", async () => {
+    // A long job holds 8 of the 10 units and uses 2 of them. A short job needs 4 units for longer than its loan.
+    const load: LoadInput = {
+      resources: [{ id: "memory", capacity: 10 }],
+      resource: "memory",
+      tree: { queues: [{ id: "q", share: 1 }], spill: null },
+      streams: [
+        {
+          id: "s",
+          burstsPerHour: 40,
+          kinds: [
+            { id: "long", share: 1, durationMs: { law: 1_800_000 }, use: { law: 2 }, useOfLease: { law: 0.25 } },
+            { id: "short", share: 3, durationMs: { law: 60_000 }, use: { law: 4 }, loanMs: 30_000 },
+          ],
+        },
+      ],
+      policy: { kind: "lease-queue", params: { loanMaxMs: 60_000 } },
+      horizonMs: 8 * 3_600_000,
+      seed: 5,
+    };
+    const result = (await call("load", load)) as LoadRun;
+    const { given = 0, expired = 0, early = 0 } = result.score.loans ?? {};
+    expect([given > 0, expired + early > 0]).toEqual([true, true]);
+    const [span] = await engineSpans();
+    expect(span?.attributes).toMatchObject({ "scheduler.loans.given": given, "scheduler.loans.stopped": expired + early });
   });
 
   it("do not count a clear with no warm session in scheduler.contextPlan", async () => {

@@ -8,15 +8,17 @@
  * - With worker lanes, each lane is one unit of a resource. A free lane takes the next pick, in the order of the lanes.
  *   A lane keeps the affinity key of its last job warm. Each job of a group takes one free lane at the same time.
  * - A nested job runs inside its parent, and it takes no lane. A parent ends when its own time and its last nested job end.
+ * - A loan ends at its time in the run. The job then runs on in its own room, or its run stops and the job starts again later from its beginning.
  * - The function is pure. The same input gives the same run.
  */
 import { deriveSeed, random } from "@mark1russell7/rigor-generators";
+import { takeLoansBack, type LoanEnd } from "./loan.ts";
 import { jobContext, stateProblems, type Job, type RunningJob, type SchedulerState } from "./model.ts";
 import { POLICIES } from "./policies.ts";
 import { policyProblems, resolvePolicy, type PickLevel, type PolicyRegistry, type PolicySpec, type ResolvedPolicy } from "./policy.ts";
 import { applyEvent } from "./replay.ts";
 import { sizeQuantile } from "./size.ts";
-import { TICK_RULES, tickWith, type PickStep } from "./tick.ts";
+import { TICK_RULES, tickWith, type JobPick, type PickStep } from "./tick.ts";
 
 /** One worker lane of a forward run. */
 export interface ForwardLane {
@@ -88,6 +90,20 @@ export interface ForwardPick {
   readonly end: number;
   /** The facts of each level of the tree at the pick, from the policy. */
   readonly levels: readonly PickLevel[];
+  /** The amounts that the job borrowed, or no value for a start with no loan. */
+  readonly loan?: Readonly<Record<string, number>> | undefined;
+}
+
+/** One run that stopped, because its loan ended and its job did not fit. The job waited again from `end`. */
+export interface ForwardStop {
+  readonly job: string;
+  readonly queue: string;
+  /** The id of the lane of the run, or `null`. */
+  readonly lane: string | null;
+  /** The start of the run, in milliseconds. */
+  readonly start: number;
+  /** The time at which the run stopped, in milliseconds. */
+  readonly end: number;
 }
 
 /**
@@ -112,8 +128,12 @@ export interface Unplanned {
 
 /** The result of a forward run. */
 export interface ForwardRun {
-  /** The picks in their order. */
+  /** The picks in their order. A job is in the list one time. When a loan stopped a run of the job, the pick is the start after it. */
   readonly picks: readonly ForwardPick[];
+  /** The runs that stopped at the end of their loans, in their order. A run with no such stop does not have the list. */
+  readonly stopped?: readonly ForwardStop[] | undefined;
+  /** The loans that ended in the run, in their order. A run with no such loan does not have the list. */
+  readonly loanEnds?: readonly LoanEnd[] | undefined;
   /** The planned end of each job that runs in the run: each job that runs at the start, and each pick. */
   readonly ends: Readonly<Record<string, number>>;
   /** The jobs that wait at the end of the run, in the order of the state, each with the reason. */
@@ -276,20 +296,40 @@ interface Clock {
   readonly duration: (job: Job) => number;
   readonly ends: Map<string, number>;
   readonly picks: ForwardPick[];
+  readonly stopped: ForwardStop[];
+  readonly loanEnds: LoanEnd[];
   /** This function gets each step of a tick that starts jobs. */
   readonly observe?: ((step: PickStep) => void) | undefined;
 }
 
 /** This function adds the picks of one tick to the run. The function `laneOf` gives the lane of each job, in the order of the picks. */
-function record(clock: Clock, before: SchedulerState, picks: readonly { readonly job: string; readonly levels: readonly PickLevel[] }[], now: number, laneOf: (job: Job) => string | null): void {
+function record(clock: Clock, before: SchedulerState, picks: readonly JobPick[], now: number, laneOf: (job: Job) => string | null): void {
   const jobs = new Map(before.waiting.map((job) => [job.id, job]));
   for (const pick of picks) {
     const job = jobs.get(pick.job);
     if (job === undefined) continue;
     const end = now + clock.duration(job);
     clock.ends.set(job.id, end);
-    clock.picks.push({ rank: clock.picks.length + 1, job: job.id, queue: job.queue, lane: laneOf(job), start: now, end, levels: pick.levels });
+    clock.picks.push({ rank: clock.picks.length + 1, job: job.id, queue: job.queue, lane: laneOf(job), start: now, end, levels: pick.levels, ...(pick.loan === undefined ? {} : { loan: pick.loan }) });
   }
+}
+
+/** This function takes the runs that a loan stopped out of the picks. The job of such a run has no planned end until it starts again. */
+function recordEnds(clock: Clock, before: SchedulerState, ends: readonly LoanEnd[]): void {
+  for (const end of ends) {
+    clock.loanEnds.push(end);
+    if (end.end === "returned") continue;
+    const index = clock.picks.findIndex((pick) => pick.job === end.job);
+    const [pick] = index < 0 ? [] : clock.picks.splice(index, 1);
+    const start = pick?.start ?? before.running.find((run) => run.job.id === end.job)?.start ?? end.at;
+    clock.stopped.push({ job: end.job, queue: end.queue, lane: pick?.lane ?? null, start, end: end.at });
+    clock.ends.delete(end.job);
+  }
+}
+
+/** This function gives the time of the next end of a loan, or infinity for a state with no loan. */
+function nextLoanEnd(state: SchedulerState): number {
+  return state.running.reduce((least, run) => Math.min(least, run.loan?.until ?? Number.POSITIVE_INFINITY), Number.POSITIVE_INFINITY);
 }
 
 /** This function puts a job on a free lane: the first lane with the key of the job warm, or else the first lane. A nested job takes no lane. */
@@ -301,6 +341,11 @@ function takeLane(free: LaneState[], job: Job): string | null {
   lane.job = job.id;
   lane.warm = job.affinity;
   return lane.id;
+}
+
+/** This function frees the lane of a job that does not run. */
+function freeLane(lanes: readonly LaneState[], job: string): void {
+  for (const lane of lanes) if (lane.job === job) lane.job = null;
 }
 
 /**
@@ -321,6 +366,8 @@ function pickLanes(clock: Clock, state: SchedulerState, lanes: readonly LaneStat
     if (result.picks.length === 0) return next;
     const chosen = result.picks[0]?.job;
     record(clock, next, result.picks, now, (job) => takeLane(job.id === chosen ? free.splice(0, 1) : free, job));
+    recordEnds(clock, next, result.loanEnds ?? []);
+    for (const end of result.loanEnds ?? []) if (end.end !== "returned") freeLane(lanes, end.job);
     next = { ...result.state, warm: state.warm };
   }
 }
@@ -333,7 +380,9 @@ function pickLanes(clock: Clock, state: SchedulerState, lanes: readonly LaneStat
  * - A job with nested jobs ends at its planned end or at the end of its last nested job, the later of the two.
  * - Then the free lanes pick, one pick for each lane in the order of the lanes. Without lanes, one tick starts each job that the policy picks.
  * - A group takes one free lane for each of its waiting jobs at the same time. A nested job takes no lane.
- * - Then the clock moves to the next planned end, or to the end of a job outside the state.
+ * - Then the clock moves to the next planned end, to the end of a job outside the state or to the end of a loan.
+ * - At the end of a loan, a job that fits runs on. The run of another job stops, and the list `stopped` has it. The job then waits again.
+ * - The room to lend of the state falls at each end of a job, because the run has no new measure.
  * - In a tie, the policy decides by the order of the waiting jobs of the state.
  *
  * @param input - The input of the run. Check it first with `forwardProblems`.
@@ -361,6 +410,8 @@ export function forwardRunWith(input: ForwardInput, registry: PolicyRegistry, ob
     duration: durationRule(input),
     ends: new Map(),
     picks: [],
+    stopped: [],
+    loanEnds: [],
     observe,
   };
   const planned = new Map(Object.entries(input.ends ?? {}));
@@ -370,6 +421,9 @@ export function forwardRunWith(input: ForwardInput, registry: PolicyRegistry, ob
   let now = input.start;
   for (;;) {
     state = endRuns(state, clock.ends, now);
+    const back = now < horizonEnd ? takeLoansBack(state, now) : { state, ends: [] };
+    recordEnds(clock, state, back.ends);
+    state = back.state;
     const running = new Set(state.running.map((run) => run.job.id));
     for (const lane of lanes ?? []) if (lane.job !== null && !running.has(lane.job)) lane.job = null;
     if (now < horizonEnd && state.waiting.length > 0) {
@@ -377,20 +431,24 @@ export function forwardRunWith(input: ForwardInput, registry: PolicyRegistry, ob
       else {
         const result = tickWith(state, clock.policy, now, TICK_RULES, { outside: clock.outside, observe });
         record(clock, state, result.picks, now, () => null);
+        recordEnds(clock, state, result.loanEnds ?? []);
         state = result.state;
       }
     }
-    if (state.waiting.length === 0) break;
+    // A loan can stop a run, and its job then waits again. So the clock also runs while a job has a loan.
+    const loanEnd = nextLoanEnd(state);
+    if (state.waiting.length === 0 && !Number.isFinite(loanEnd)) break;
     // Each running job that can end ends at `now` or later. A job that waits for its nested jobs moves no clock. A pick with a duration of 0 ends at `now`, so the clock stays for one more round.
-    let next = Number.POSITIVE_INFINITY;
+    let next = loanEnd;
     for (const run of endable(state)) next = Math.min(next, clock.ends.get(run.job.id) ?? Number.POSITIVE_INFINITY);
     for (const end of clock.outside.values()) if (end > now) next = Math.min(next, end);
     if (!Number.isFinite(next) || next >= horizonEnd) break;
     now = next;
   }
   settleEnds(state, clock.ends, horizonEnd);
-  const picks = clock.picks.map((pick) => ({ ...pick, end: clock.ends.get(pick.job) ?? pick.end }));
-  return { picks, ends: Object.fromEntries(clock.ends), unplanned: unplannedJobs(input, state, clock, horizonEnd), horizonEnd, state };
+  const picks = clock.picks.map((pick, index) => ({ ...pick, rank: index + 1, end: clock.ends.get(pick.job) ?? pick.end }));
+  const loans = { ...(clock.stopped.length === 0 ? {} : { stopped: clock.stopped }), ...(clock.loanEnds.length === 0 ? {} : { loanEnds: clock.loanEnds }) };
+  return { picks, ...loans, ends: Object.fromEntries(clock.ends), unplanned: unplannedJobs(input, state, clock, horizonEnd), horizonEnd, state };
 }
 
 /** This function gives the reason of each job that waits at the end of a run. */

@@ -3,11 +3,12 @@
  * It also gives the jobs that no order of ends lets start.
  */
 import { stronglyConnectedComponents } from "@mark1russell7/collections/graph";
+import { takeLoansBack } from "./loan.ts";
 import type { SchedulerState } from "./model.ts";
 import { POLICIES } from "./policies.ts";
 import { resolvePolicy, type PolicyRegistry, type PolicySpec, type ResolvedPolicy } from "./policy.ts";
 import { applyEvent } from "./replay.ts";
-import { capacityOf, roomOf, safeOrder } from "./room.ts";
+import { capacityOf, extrasOf, roomOf, safeOrder } from "./room.ts";
 import { openJobs, startGate, tickWith } from "./tick.ts";
 
 /**
@@ -19,6 +20,7 @@ import { openJobs, startGate, tickWith } from "./tick.ts";
  * - `room`: the draw of the job is above the free amount of a resource.
  * - `safe-order`: the draw fits, but no safe order of the running trees remains after the start.
  * - `reservation`: the reservation of the job `job` holds the room.
+ * - `loan`: the parent `job` runs on a loan. A nested job does not start before the loan of its parent ends. The graph has no edge for this wait, because the loan has a time limit.
  * - `group`: the job is in the group `group`, and the jobs `jobs` of the group cannot start. A job of a group starts only
  *   with each waiting job of the group. Only a job with no reason of its own of the kinds `dependency`, `parent` and
  *   `reservation` gets this reason.
@@ -31,6 +33,7 @@ export type WaitReason =
   | { readonly kind: "room"; readonly resource: string; readonly amount: number; readonly free: number }
   | { readonly kind: "safe-order" }
   | { readonly kind: "reservation"; readonly job: string }
+  | { readonly kind: "loan"; readonly job: string }
   | { readonly kind: "group"; readonly group: string; readonly jobs: readonly string[] }
   | { readonly kind: "policy" };
 
@@ -101,10 +104,11 @@ const FIRST: ResolvedPolicy = {
 /**
  * This function gives the jobs that do not start or end in a projection of the engine. In the projection, no job comes.
  * Each running job with no live nested job ends. Each tick starts the ready jobs in the order of the state.
+ * The projection is after the end of each loan, so the first tick takes each loan back.
  */
 function stuckJobs(state: SchedulerState, now: number): string[] {
   let current = state;
-  const at = Math.max(now, ...state.running.map((run) => run.start));
+  const at = Math.max(now, ...state.running.map((run) => Math.max(run.start, run.loan?.until ?? run.start)));
   const limit = 2 * (state.waiting.length + state.running.length) + 2;
   for (let round = 0; round < limit; round += 1) {
     const result = tickWith(current, FIRST, at);
@@ -125,16 +129,18 @@ function stuckJobs(state: SchedulerState, now: number): string[] {
  *   ends frees the room. A state with a safe order has no deadlock.
  * - The list `stuck` tells the jobs that do not start or end when no job comes. With true claims and the tick of the
  *   package, it is empty.
+ * - The query first takes the loans back that end at `now`, as a tick does. A job that such a loan stopped is a waiting job here.
  *
- * @param state - The state.
+ * @param before - The state.
  * @param now - The time of the query, in milliseconds.
  * @param options - The policy, for the starts of a tick and the reason `policy`.
  * @throws RangeError when the time is not finite or the policy has a problem
  */
-export function explain(state: SchedulerState, now: number, options: ExplainOptions = {}): Explanation {
+export function explain(before: SchedulerState, now: number, options: ExplainOptions = {}): Explanation {
   if (typeof now !== "number" || !Number.isFinite(now)) throw new RangeError("The time of a query is a finite number.");
+  const { state } = takeLoansBack(before, now);
   const running = new Map(state.running.map((run) => [run.job.id, run.job]));
-  const room = roomOf(capacityOf(state.resources), [...running.values()]);
+  const room = roomOf(capacityOf(state.resources), [...running.values()], extrasOf(state.running));
   const done = new Set(state.ended.filter((record) => record.done && record.end <= now).map((record) => record.id));
   const gate = startGate(state, openJobs(state, now), state.running, now);
   const starts =
@@ -170,6 +176,7 @@ export function explain(state: SchedulerState, now: number, options: ExplainOpti
         reasons.push({ kind: "reservation", job: gate.reservation.id });
         edges.push({ from: job.id, to: gate.reservation.id, kind: "reservation" });
       }
+      if (gate.inLoan.has(job.id) && job.parent !== undefined) reasons.push({ kind: "loan", job: job.parent });
       if (options.policy !== undefined && ready.has(job.id)) reasons.push({ kind: "policy" });
     }
     return { job: job.id, reasons };
@@ -194,6 +201,9 @@ export function explain(state: SchedulerState, now: number, options: ExplainOpti
     .filter((component) => component.length > 1)
     .map((component) => [...component].sort())
     .sort((left, right) => (left.join(" ") < right.join(" ") ? -1 : 1));
-  const { order, rest } = safeOrder(room.trees, room.capacity);
-  return { now, waits: grouped, starts, reservation: gate.reservation?.id ?? null, order, unsafe: rest, edges, cycles, stuck: stuckJobs(state, now) };
+  const { order, rest } = safeOrder(room.lasting.trees, room.capacity);
+  // A tree that is not in the safe order ends with no more room, so it can come first.
+  const lasting = new Set([...order, ...rest]);
+  const first = room.trees.flatMap((tree) => (lasting.has(tree.root) ? [] : [tree.root]));
+  return { now, waits: grouped, starts, reservation: gate.reservation?.id ?? null, order: [...first, ...order], unsafe: rest, edges, cycles, stuck: stuckJobs(state, now) };
 }

@@ -51,6 +51,9 @@ const loadFields = {
             use: draw.describe("The real use of the measured resource"),
             useOfLease: draw.optional().describe("The use of a job divided by its lease. The default is 1"),
             needs: z.record(z.string(), draw).optional().describe("The needs of the other resources"),
+            claimOfLease: draw.optional().describe("The claim of a job divided by its lease. With no value, a job has no claim"),
+            reserve: z.number().optional().describe("The room above the capacity that a job of the kind can use, for example a forced start"),
+            loanMs: z.number().optional().describe("The longest time of a loan of a job, in milliseconds. The default is no loan"),
           }),
         ),
       }),
@@ -83,6 +86,10 @@ const score: z.ZodType<LoadScore> = z.looseObject({
   useOfCapacity: z.number().describe("The real use as a part of the capacity"),
   unusedLease: z.number().describe("The part of the leases that no job uses"),
   overMs: z.number().describe("The time for which the real use is above the capacity"),
+  loans: z
+    .looseObject({ given: z.number(), returned: z.number(), expired: z.number(), early: z.number(), lostMs: z.number() })
+    .optional()
+    .describe("The counts of the loans, and the time of the runs that they stopped. A load with no kind that can borrow does not have them"),
 });
 
 /** The schema of the output of `scheduler.load`. */
@@ -135,7 +142,13 @@ export const schedulerLoad: AnyProcedure = createProcedure()
         {
           path: ["scheduler", "load"],
           input: loadCounts(input),
-          output: ({ score: { jobs, waiting, refused } }: LoadRun) => ({ "scheduler.jobs": jobs, "scheduler.waiting": waiting, "scheduler.load.refused": refused }),
+          output: ({ score: { jobs, waiting, refused, loans } }: LoadRun) => ({
+            "scheduler.jobs": jobs,
+            "scheduler.waiting": waiting,
+            "scheduler.load.refused": refused,
+            "scheduler.loans.given": loans?.given ?? 0,
+            "scheduler.loans.stopped": (loans?.expired ?? 0) + (loans?.early ?? 0),
+          }),
           policy: input.policy,
         },
         () => runLoad(input),

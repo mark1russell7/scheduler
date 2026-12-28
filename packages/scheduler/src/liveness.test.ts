@@ -4,11 +4,12 @@ import { describe, expect, it } from "vitest";
 import { termArb } from "../test/policy-sets.ts";
 import { explain } from "./explain.ts";
 import { policyTerm, resolveTerm } from "./hybrid.ts";
+import type { LoanEnd } from "./loan.ts";
 import { emptyState, stateProblems, type Job, type QueueTree, type SchedulerState } from "./model.ts";
 import { POLICIES } from "./policies.ts";
 import { policyRegistry, resolvePolicy, type PolicyDefinition, type ResolvedPolicy } from "./policy.ts";
 import { applyEvent } from "./replay.ts";
-import { capacityOf, roomOf, safeOrder } from "./room.ts";
+import { capacityOf, extrasOf, roomOf, safeOrder, startFacts } from "./room.ts";
 import { tickWith, type TickRules } from "./tick.ts";
 
 // The gate of WS-156: with nested jobs and true claims, each job starts and ends within a finite count of ticks.
@@ -101,6 +102,10 @@ interface Run {
   readonly state: SchedulerState;
   /** The problems of the states, the running trees with no safe order and the stuck jobs of the explain query, after each tick. */
   readonly problems: readonly string[];
+  /** The count of the starts with a loan. */
+  readonly lent: number;
+  /** The ends of the loans, in their order. */
+  readonly loanEnds: readonly LoanEnd[];
 }
 
 /** The options of one run of the world. */
@@ -111,6 +116,11 @@ interface RunOptions {
   readonly mixed?: boolean;
   /** With `true`, some jobs get a group by the rule of `gangOf` and `topGroups`. The run checks that each group starts together. */
   readonly gangs?: boolean;
+  /**
+   * With `true`, some jobs get a reserve or the time of a loan by the rule of `brokerOf`. Before each tick, the world measures the room that the running jobs do not use.
+   * A job with a loan submits its nested jobs at its start too. A run that a loan stopped starts again from its beginning.
+   */
+  readonly broker?: boolean;
 }
 
 /** This function tells if a job of the world gets a group: the rule reads the work only, so a seed gives the same groups. */
@@ -159,6 +169,12 @@ function partStarts(before: SchedulerState, picks: readonly { readonly job: stri
   return problems;
 }
 
+/** This function gives the reserve and the time of a loan of a job of a run with a broker. The values come from the work, so a seed gives the same values. */
+function brokerOf(work: Work): Partial<Job> {
+  const reserve = (work.mem + work.cpu) % 3 === 0 ? { reserve: { mem: 1 + (work.ticks % 3) } } : {};
+  return { ...reserve, ...((work.mem * 2 + work.ticks) % 4 === 0 ? {} : { loanMs: (1 + (work.cpu % 3)) * TICK_MS }) };
+}
+
 /** This function gives the priority and the deadline of a job of a mixed run. The values come from the work, so a seed gives the same values. */
 function mixOf(work: Work, at: number): Partial<Job> {
   const priority = (work.mem + work.cpu) % 3;
@@ -179,10 +195,13 @@ function run(load: Load, policy: ResolvedPolicy, rules: TickRules = { safeOrder:
   const problems: string[] = [];
   const groups = options.gangs === true ? topGroups(load) : new Map<number, TopGroup>();
   let ended = 0;
+  let lent = 0;
+  const borrowers = new Set<string>();
+  const loanEnds: LoanEnd[] = [];
   const jobOf = (id: string, work: Work, queue: string, at: number, extra: Partial<Job>): Job => {
     works.set(id, work);
     const claim = claimOf(work);
-    const mix = options.mixed === true ? mixOf(work, at) : {};
+    const mix = { ...(options.mixed === true ? mixOf(work, at) : {}), ...(options.broker === true ? brokerOf(work) : {}) };
     return { id, queue, size: work.ticks, needs: { mem: work.mem, cpu: work.cpu }, claim, deps: [], priority: 1, affinity: null, since: at, ...mix, ...extra };
   };
   const submitInside = (parent: Job, index: number, at: number): void => {
@@ -195,7 +214,8 @@ function run(load: Load, policy: ResolvedPolicy, rules: TickRules = { safeOrder:
     next.set(parent.id, index + 1);
   };
   // Each job runs for its ticks, and a job of each tick ends in the world. The bound is far above the serial time of the load.
-  const bound = 8 + 2 * load.arrivals.reduce((sum, arrival) => sum + arrival.at + countOf(arrival.work) * 4, 0);
+  // Each job can lose one run to a loan, so a run with a broker gets two times the bound.
+  const bound = (options.broker === true ? 2 : 1) * (8 + 2 * load.arrivals.reduce((sum, arrival) => sum + arrival.at + countOf(arrival.work) * 4, 0));
   for (let tick = 0; tick < bound && ended < total; tick += 1) {
     const at = tick * TICK_MS;
     load.arrivals.forEach((arrival, index) => {
@@ -205,18 +225,44 @@ function run(load: Load, policy: ResolvedPolicy, rules: TickRules = { safeOrder:
       const job = top === undefined ? jobOf(`t${index}`, arrival.work, arrival.queue, at, { deps }) : jobOf(`t${index}`, arrival.work, top.queue, at, { deps, group: top.group });
       state = applyEvent(state, { type: "submit", at, job });
     });
+    if (options.broker === true) {
+      // The measure changes from tick to tick: a job uses all, a half or none of its room. A job with a loan is not in the measure.
+      const amounts: Record<string, number> = { mem: 0, cpu: 0 };
+      state.running.forEach(({ job, loan }, index) => {
+        if (loan === undefined) for (const key of ["mem", "cpu"]) amounts[key] = (amounts[key] ?? 0) + ((job.needs[key] ?? 0) * ((tick + index) % 3)) / 2;
+      });
+      state = applyEvent(state, { type: "lendable", at, amounts });
+    }
     const result = tickWith(state, policy, at, rules);
+    for (const pick of result.picks) {
+      if (pick.loan === undefined) continue;
+      lent += 1;
+      if (borrowers.has(pick.job)) problems.push(`tick ${tick}: the job ${pick.job} gets a second loan.`);
+      borrowers.add(pick.job);
+    }
+    for (const { job, loan } of result.state.running) if (loan !== undefined && loan.until <= at) problems.push(`tick ${tick}: the job ${job.id} runs on a loan after its end.`);
+    loanEnds.push(...(result.loanEnds ?? []));
+    // A run that a loan stopped has no nested job in the run. Its nested jobs wait, and they start inside its next run.
     if (options.gangs === true) problems.push(...partStarts(state, result.picks, tick));
     state = result.state;
     // Each start keeps a safe order (R15). A subset of trees with a safe order has one too, so one check after the tick covers each start.
-    const room = roomOf(capacityOf(state.resources), state.running.map((each) => each.job));
-    const unsafe = safeOrder(room.trees, room.capacity).rest;
+    // A job with a loan and a job that needs no more room than its reserve gives are not in the order, because each of them ends.
+    const room = roomOf(capacityOf(state.resources), state.running.map((each) => each.job), extrasOf(state.running));
+    const unsafe = safeOrder(room.lasting.trees, room.capacity).rest;
+    // The jobs hold at most the capacity, the largest reserve of a running job, and the room to lend of a resource with a loan.
+    for (const { id, capacity } of state.resources) {
+      const reserve = Math.max(0, ...state.running.map((each) => each.job.reserve?.[id] ?? 0));
+      const lends = state.running.some((each) => (each.loan?.amounts[id] ?? 0) > 0) ? (state.lendable?.[id] ?? 0) : 0;
+      if ((room.used[id] ?? 0) > capacity + reserve + lends) problems.push(`tick ${tick}: the jobs hold ${room.used[id] ?? 0} of ${id}, more than the room of ${capacity + reserve + lends}.`);
+    }
     if (unsafe.length > 0) problems.push(`tick ${tick}: no safe order reaches the running trees ${unsafe.join(", ")}.`);
     for (const pick of result.picks) {
       const job = state.running.find((each) => each.job.id === pick.job)?.job;
       const work = works.get(pick.job);
       if (job === undefined || work === undefined) continue;
       left.set(job.id, work.ticks);
+      // The nested jobs of a stopped run wait already.
+      if (next.has(job.id)) continue;
       if (work.serial) submitInside(job, 0, at);
       else for (let index = 0; index < work.inside.length; index += 1) submitInside(job, index, at);
     }
@@ -243,7 +289,7 @@ function run(load: Load, policy: ResolvedPolicy, rules: TickRules = { safeOrder:
       if (stuck.length > 0) problems.push(`tick ${tick}: the explain query gives the stuck jobs ${stuck.join(", ")}.`);
     }
   }
-  return { ended, total, state, problems };
+  return { ended, total, state, problems, lent, loanEnds };
 }
 
 const MULTIQUEUE = resolvePolicy({ kind: "multiqueue", params: { agingMs: 2000 } }, POLICIES);
@@ -439,6 +485,75 @@ describe("the liveness of the groups (R5)", () => {
     const outcome = fc.check(
       fc.property(loadArb, (load) => run(load, FIRST, { safeOrder: true, groups: false }, { gangs: true }).problems.length === 0),
       { numRuns: 200, seed: seedOf("group liveness explain") },
+    );
+    expect(outcome.failed).toBe(true);
+  });
+});
+
+describe("the liveness of the loans, the reserves and the claims of a hold (R5, R15)", () => {
+  /** The lease queue with the three rules of a broker: loans, reserves and a hold with no start that reads the claim. */
+  const BROKER = resolvePolicy({ kind: "lease-queue", params: { openHold: "claim", loanMaxMs: 10 * TICK_MS, headWaitMs: TICK_MS, unitMs: TICK_MS } }, POLICIES);
+  /** A policy that lends each time it can, so the loans do not wait for another rule. */
+  const LENDER: ResolvedPolicy = { definition: { kind: "lender", params: [], next: (view) => {
+    const lent = view.blocked?.find((job) => view.loans?.includes(job.id));
+    if (lent === undefined) return view.ready[0] === undefined ? null : { job: view.ready[0].id };
+    // The job borrows the most that the tick lets it borrow: its draw, up to the room to lend.
+    const { draw } = startFacts(roomOf(capacityOf(view.resources), view.running.map((each) => each.job)), lent);
+    return { job: lent.id, loan: Object.fromEntries(Object.entries(draw).map(([key, amount]) => [key, Math.min(amount, view.lendable?.[key] ?? 0)])) };
+  } }, params: {} };
+
+  it("makes loans of each end in the seeded loads", () => {
+    const ends = new Map<string, number>();
+    let lent = 0;
+    for (const load of fc.sample(loadArb, { numRuns: 200, seed: seedOf("broker loads") })) {
+      const result = run(load, BROKER, undefined, { broker: true });
+      lent += result.lent;
+      for (const { end } of result.loanEnds) ends.set(end, (ends.get(end) ?? 0) + 1);
+    }
+    expect(lent).toBeGreaterThan(20);
+    expect([...ends.keys()].sort()).toEqual(["early", "expired", "returned"]);
+  });
+
+  it.each([["the lease queue with the three rules", BROKER], ["a policy that lends each time", LENDER]])("keeps a safe order and ends each job of each load, under %s", (_name, policy) => {
+    fc.assert(
+      fc.property(loadArb, (load) => {
+        const result = run(load, policy, undefined, { broker: true, mixed: true });
+        expect(result.problems).toEqual([]);
+        expect(result.ended).toBe(result.total);
+        // Each loan has at most one end. The run itself finds a second loan of a job, and a loan after its end.
+        expect(result.loanEnds.length).toBeLessThanOrEqual(result.lent);
+      }),
+      { numRuns: 300, seed: seedOf("broker liveness") },
+    );
+  });
+
+  it.each([...POLICIES.keys()])("ends each job of each load with reserves and groups, under the policy %s", (kind) => {
+    const policy = resolvePolicy({ kind }, POLICIES);
+    fc.assert(
+      fc.property(loadArb, (load) => {
+        const result = run(load, policy, undefined, { broker: true, mixed: true, gangs: true });
+        expect(result.problems).toEqual([]);
+        expect(result.ended).toBe(result.total);
+      }),
+      { numRuns: 60, seed: seedOf(`broker policy ${kind}`) },
+    );
+  });
+
+  it("finds no stuck job in the explain query after each tick of a load with loans", () => {
+    fc.assert(
+      fc.property(loadArb, (load) => {
+        const result = run(load, BROKER, undefined, { broker: true, explain: true });
+        expect(result.problems).toEqual([]);
+        expect(result.ended).toBe(result.total);
+      }),
+      { numRuns: 60, seed: seedOf("broker explain") },
+    );
+  });
+
+  it("fails without the safe-order rule: the gate finds a load with loans that deadlocks", () => {
+    const outcome = fc.check(
+      fc.property(loadArb, (load) => run(load, LENDER, { safeOrder: false }, { broker: true }).ended === countAll(load)),
+      { numRuns: 300, seed: seedOf("broker liveness") },
     );
     expect(outcome.failed).toBe(true);
   });

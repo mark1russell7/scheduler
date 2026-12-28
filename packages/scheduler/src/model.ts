@@ -77,6 +77,24 @@ export interface Job {
    * or none of them starts. The jobs of a group are in one queue. They have one parent, or each job is of the top level.
    */
   readonly group?: string | undefined;
+  /**
+   * The room above the capacity that this job can use, by resource. The jobs that run inside it can use it too. The default is no such room.
+   * A host keeps the reserve out of the capacity, so no other job takes it. A forced start names it here. Two jobs with a reserve share one room.
+   */
+  readonly reserve?: Readonly<Record<string, number>> | undefined;
+  /**
+   * The longest time, in milliseconds, for which the job can run on a loan. A job with no value takes no loan.
+   * A loan is room that other running jobs hold and do not use: the amounts of `lendable` of the state. A policy gives a loan.
+   */
+  readonly loanMs?: number | undefined;
+}
+
+/** The loan of a running job. The job holds its needs, and a part of them is room that other jobs do not use. */
+export interface Loan {
+  /** The amounts that the job borrowed at its start. */
+  readonly amounts: Readonly<Record<string, number>>;
+  /** The time, in milliseconds, at which the tick takes the loan back. */
+  readonly until: number;
 }
 
 /** One job that runs, with the time of its start. */
@@ -84,6 +102,8 @@ export interface RunningJob {
   readonly job: Job;
   /** The time of the start, in milliseconds. */
   readonly start: number;
+  /** The loan of the job, or no value for a job that runs in its own room. */
+  readonly loan?: Loan | undefined;
 }
 
 /** The record of one run that ended. */
@@ -116,6 +136,11 @@ export interface SchedulerState {
   readonly ticks: number;
   /** The rule of the reservation for a large job, or no value for no reservation. */
   readonly reservation?: ReservationRule | undefined;
+  /**
+   * The amounts that the running jobs hold and do not use, from a measure of the host. The default is no such room.
+   * The jobs with a loan are not in the measure. The engine lowers the amounts when a job ends, until the next measure comes.
+   */
+  readonly lendable?: Readonly<Record<string, number>> | undefined;
 }
 
 /**
@@ -163,6 +188,33 @@ export function queuePaths(tree: QueueTree): Map<string, readonly string[]> {
 /** This function tells if a value is a finite number of 0 or more. */
 function isAmount(value: unknown): boolean {
   return typeof value === "number" && Number.isFinite(value) && value >= 0;
+}
+
+/** This function gives the problems of an optional record of amounts. The text `name` starts each problem. */
+export function amountProblems(name: string, amounts: unknown, resources: ReadonlySet<string>): string[] {
+  if (amounts === undefined) return [];
+  if (!isRecord(amounts)) return [`${name} is not a record of amounts.`];
+  return Object.entries(amounts).flatMap(([key, amount]) => [
+    ...(resources.has(key) ? [] : [`${name} names the unknown resource ${key}.`]),
+    ...(isAmount(amount) ? [] : [`${name} has an amount of ${key} that is not a finite number of 0 or more.`]),
+  ]);
+}
+
+/** This function gives the problems of the loans of the running jobs, and of the room that the jobs can borrow. */
+function loanProblems(state: SchedulerState, resources: ReadonlySet<string>): string[] {
+  const problems = amountProblems("The room to lend", state.lendable, resources);
+  for (const { job, loan } of state.running) {
+    if (loan === undefined) continue;
+    if (!isRecord(loan)) {
+      problems.push(`The job ${job.id} has a loan that is not a record.`);
+      continue;
+    }
+    problems.push(...amountProblems(`The loan of the job ${job.id}`, loan.amounts ?? null, resources));
+    if (typeof loan.until !== "number" || !Number.isFinite(loan.until)) problems.push(`The loan of the job ${job.id} has an end that is not a finite number.`);
+    const inside = state.running.filter((each) => each.job.parent === job.id).map((each) => each.job.id);
+    if (inside.length > 0) problems.push(`The job ${job.id} has a loan, but the jobs ${inside.join(", ")} run inside it.`);
+  }
+  return problems;
 }
 
 /** This function gives the problems of the tree of the queues. */
@@ -234,8 +286,8 @@ export function jobContext(state: SchedulerState): JobContext {
 
 /**
  * This function gives the problems of one job against the facts of a state. An empty list tells that the job is good.
- * It examines the id, the queue, the size, the needs, the claim, the parent and the group. It also examines the priority,
- * the wait start, the deadline and the names of the dependencies.
+ * It examines the id, the queue, the size, the needs, the claim, the reserve, the time of a loan, the parent and the group.
+ * It also examines the priority, the wait start, the deadline and the names of the dependencies.
  */
 export function jobProblems(job: Job, context: JobContext): string[] {
   if (typeof job.id !== "string" || job.id.trim() === "") return ["A job needs an id."];
@@ -258,6 +310,8 @@ export function jobProblems(job: Job, context: JobContext): string[] {
       else if (isAmount(needs[key]) && (amount as number) < (needs[key] as number)) problems.push(`The job ${job.id} claims less ${key} than it needs.`);
     }
   }
+  problems.push(...amountProblems(`The reserve of the job ${job.id}`, job.reserve, context.resources));
+  if (job.loanMs !== undefined && (typeof job.loanMs !== "number" || !Number.isFinite(job.loanMs) || job.loanMs <= 0)) problems.push(`The job ${job.id} has a time of a loan that is not a finite number above 0.`);
   if (job.parent !== undefined) {
     if (typeof job.parent !== "string" || job.parent.trim() === "") problems.push(`The job ${job.id} has a parent that is not an id.`);
     else if (job.parent === job.id) problems.push(`The job ${job.id} runs inside itself.`);
@@ -283,6 +337,7 @@ export function jobProblems(job: Job, context: JobContext): string[] {
  * It examines the resources, the tree of the queues, each job and the dependencies. A cycle of dependencies is a
  * problem, because its jobs cannot start. A cycle of waits through the parents of nested jobs is a problem too.
  * A need or a claim above the capacity of a resource is not a problem: the capacity can change.
+ * A job that runs inside a job with a loan is a problem, because the tick can stop a job with a loan.
  *
  * The rules of the groups:
  *
@@ -336,6 +391,7 @@ export function stateProblems(state: SchedulerState): string[] {
   }
   problems.push(...groupProblems(live));
   problems.push(...nestingProblems(state, complete, depCycles));
+  problems.push(...loanProblems(state, resources));
   for (const run of state.running) {
     if (typeof run.start !== "number" || !Number.isFinite(run.start)) problems.push(`The job ${run.job.id} has a start that is not a finite number.`);
   }

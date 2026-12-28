@@ -6,7 +6,8 @@
  * Each pick can have a record of its reason, and a plan of the next hour is a list of such records.
  */
 export { emptyState, queuePaths, stateProblems } from "./model.ts";
-export type { EndedJob, Job, Queue, QueueTree, ReservationRule, Resource, RunningJob, SchedulerState } from "./model.ts";
+export type { LoanEnd, LoanEndKind } from "./loan.ts";
+export type { EndedJob, Job, Loan, Queue, QueueTree, ReservationRule, Resource, RunningJob, SchedulerState } from "./model.ts";
 export { sizeProblem, sizeQuantile, sizeRemaining } from "./size.ts";
 export type { JobSize } from "./size.ts";
 export { POLICY_SPACE, POLICY_STAGE, numberParam, policyConfig, policyOf, policyProblems, policyRegistry, policySpace, resolvePolicy } from "./policy.ts";
@@ -35,7 +36,7 @@ export type { Pool, PoolAccount, PoolAccountInput, PoolAccountState, PoolForecas
 export { dailyChange, planValue, valueCurve } from "./plan-value.ts";
 export type { PlanValue, PlanValueInput, ShippedValue } from "./plan-value.ts";
 export { forwardProblems, forwardRun } from "./forward.ts";
-export type { ForwardDurations, ForwardInput, ForwardLane, ForwardLanes, ForwardPick, ForwardRun, Unplanned, UnplannedReason } from "./forward.ts";
+export type { ForwardDurations, ForwardInput, ForwardLane, ForwardLanes, ForwardPick, ForwardRun, ForwardStop, Unplanned, UnplannedReason } from "./forward.ts";
 export { policyTable } from "./table.ts";
 export type { PolicyRow, WaitSummary } from "./table.ts";
 export { explain } from "./explain.ts";

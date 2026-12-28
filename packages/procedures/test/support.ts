@@ -302,7 +302,7 @@ export const CASES: readonly Case[] = [
     input: tickInput,
     expected: () => tick(state, policy, 0),
     refused: { ...tickInput, policy: unknownPolicy },
-    counts: { "scheduler.jobs.waiting": 4, "scheduler.jobs.running": 0, "scheduler.picks": 2 },
+    counts: { "scheduler.jobs.waiting": 4, "scheduler.jobs.running": 0, "scheduler.picks": 2, "scheduler.loans.given": 0, "scheduler.loans.ended": 0, "scheduler.loans.stopped": 0 },
   },
   {
     name: "replay",
@@ -310,7 +310,7 @@ export const CASES: readonly Case[] = [
     input: replayInput,
     expected: () => replay(empty, policy, events),
     refused: { ...replayInput, events: [{ type: "end", at: 0, job: "no-such-job" }] },
-    counts: { "scheduler.jobs.waiting": 0, "scheduler.jobs.running": 0, "scheduler.events": 7, "scheduler.picks": 3 },
+    counts: { "scheduler.jobs.waiting": 0, "scheduler.jobs.running": 0, "scheduler.events": 7, "scheduler.picks": 3, "scheduler.loans.given": 0, "scheduler.loans.ended": 0, "scheduler.loans.stopped": 0 },
   },
   {
     name: "prune",
@@ -334,7 +334,7 @@ export const CASES: readonly Case[] = [
     input: forwardInput,
     expected: () => forwardRun(forwardInput),
     refused: { ...forwardInput, horizonMs: -1 },
-    counts: { "scheduler.jobs.waiting": 4, "scheduler.jobs.running": 0, "scheduler.picks": 4, "scheduler.jobs.unplanned": 0 },
+    counts: { "scheduler.jobs.waiting": 4, "scheduler.jobs.running": 0, "scheduler.picks": 4, "scheduler.loans.given": 0, "scheduler.loans.ended": 0, "scheduler.loans.stopped": 0, "scheduler.jobs.unplanned": 0 },
   },
   {
     name: "picks",
@@ -342,7 +342,7 @@ export const CASES: readonly Case[] = [
     input: tickInput,
     expected: () => recordTick(state, policy, 0),
     refused: { ...tickInput, policy: unknownPolicy },
-    counts: { "scheduler.jobs.waiting": 4, "scheduler.jobs.running": 0, "scheduler.picks": 2, "scheduler.jobs.passed": 1 },
+    counts: { "scheduler.jobs.waiting": 4, "scheduler.jobs.running": 0, "scheduler.picks": 2, "scheduler.loans.given": 0, "scheduler.loans.ended": 0, "scheduler.loans.stopped": 0, "scheduler.jobs.passed": 1 },
   },
   {
     name: "plan",
@@ -350,7 +350,7 @@ export const CASES: readonly Case[] = [
     input: planInput,
     expected: () => planPicks(planInput),
     refused: { ...planInput, horizonMs: -1 },
-    counts: { "scheduler.jobs.waiting": 4, "scheduler.jobs.running": 0, "scheduler.picks": 4, "scheduler.jobs.passed": 1, "scheduler.jobs.unplanned": 0 },
+    counts: { "scheduler.jobs.waiting": 4, "scheduler.jobs.running": 0, "scheduler.picks": 4, "scheduler.loans.given": 0, "scheduler.jobs.passed": 1, "scheduler.jobs.unplanned": 0 },
   },
   {
     name: "compare",
@@ -510,7 +510,7 @@ export const CASES: readonly Case[] = [
     input: loadInput,
     expected: () => runLoad(loadInput),
     refused: { ...loadInput, resource: "disk" },
-    counts: { "scheduler.streams": 1, "scheduler.load.hours": 2, "scheduler.jobs": 17, "scheduler.waiting": 0, "scheduler.load.refused": 10 },
+    counts: { "scheduler.streams": 1, "scheduler.load.hours": 2, "scheduler.jobs": 17, "scheduler.waiting": 0, "scheduler.load.refused": 10, "scheduler.loans.given": 0, "scheduler.loans.stopped": 0 },
   },
   {
     name: "loadCompare",

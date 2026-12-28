@@ -13,6 +13,8 @@ The package is on npm. In this repository, use it with `workspace:*`.
 - **Jobs.** Each job has a size, needs, dependencies, a priority, an affinity key and an optional deadline. A job can run inside a running job.
 - **No deadlock.** Each start keeps a safe order of the running jobs, from the claim of each job.
 - **Groups of jobs.** The waiting jobs of a group start in the same tick, or no job of the group starts.
+- **Loans of room.** A short job can run for a limited time in the room that other jobs hold and do not use. The tick takes the room back.
+- **A reserve for a forced start.** A job can use an amount of a resource above the capacity. No other job gets that amount.
 - **Policies as data.** A policy is a record with a kind and params. A registry gives the pure function of each kind.
 - **One pure tick.** `tick(state, policy, now)` gives the picks and the next state.
 - **A replay.** `replay(state, policy, events)` gives the pick history of a list of events.
@@ -92,6 +94,7 @@ A `SchedulerState` has these parts:
 | `warm` | The affinity keys that are warm. |
 | `seed`, `ticks` | The seed of the state and the count of the ticks. A policy that draws gets its seed from them. |
 | `reservation` | Optional. The rule of the reservation for a large job: `{ afterMs }`. |
+| `lendable` | Optional. The amounts that the running jobs hold and do not use. The host measures them. With no value, no job borrows. |
 
 `stateProblems(state)` gives the problems of a state as a list of sentences. An empty list tells that the state is good. A cycle of dependencies is a problem. A cycle of waits through the parents of nested jobs is a problem too. A group with jobs in two queues or with two parents is a problem, and so is a group that waits for itself.
 
@@ -110,6 +113,8 @@ The field `score` of a job is optional. It is a rank that the host calculates, f
 - A safe order of the running jobs remains after the start.
 - The reservation of a large job does not hold the room.
 - Each other waiting job of the group of the job can start too.
+
+Two optional fields of a job change the second condition: [`reserve`](#a-reserve-for-a-forced-start) and [`loanMs`](#loans-of-room).
 
 A job that cannot start stays in its queue, and the tick continues with the jobs that can start.
 
@@ -133,6 +138,56 @@ With the rule `reservation: { afterMs }`, a job of the top level that waited `af
 
 Thus the reservation keeps a safe order. A job whose claim is above the capacity gets no reservation.
 
+## A reserve for a forced start
+
+A host can keep a part of a resource for a person who forces a start. The capacity does not count that part. The field `reserve` of a job is the amount of each resource above the capacity that the job can use:
+
+```ts
+import { emptyState, tick, type Job } from "@mark1russell7/scheduler";
+
+const lease = (id: string, memory: number, extra: Partial<Job> = {}): Job => ({
+  id, queue: "leases", size: 60_000, needs: { memory }, deps: [], priority: 0, affinity: null, since: 0, ...extra,
+});
+
+const machine = emptyState({ queues: [{ id: "leases", share: 1 }], spill: null }, [{ id: "memory", capacity: 10 }]);
+const full = { ...machine, running: [{ job: lease("large", 9), start: 0 }] };
+const starts = (job: Job) => tick({ ...full, waiting: [job] }, { kind: "lease-queue" }, 1000).picks.map((pick) => pick.job);
+
+starts(lease("usual", 3)); // []: one unit is free
+starts(lease("forced", 3, { reserve: { memory: 2 } })); // ["forced"]
+```
+
+- The reserve is a field of the job. No other job reads it, and it does not change the capacity.
+- Two forced jobs share the reserve. The amounts of the running jobs count against the capacity and the reserve together.
+- A nested job uses the reserve of its top job. It uses its own reserve too when its claim is not above its needs. The larger amount counts.
+- A job with a claim above its needs starts only when a safe order remains for that claim. The reserve does not remove this rule.
+- A start with a reserve can bring the free amount below 0. Then no job without a reserve takes that resource until the room is there again.
+
+## Loans of room
+
+A running job often holds more room than it uses. A short job can borrow that room for a limited time:
+
+- The host measures the room that no job uses, and gives it with the event `lendable`. A new event replaces the old amounts.
+- The field `loanMs` of a job is the longest time of its loan. A job with no `loanMs` does not borrow.
+- The policy gives the loan. In the package, only `lease-queue` with the param `loanMaxMs` does so. The default of the param is 0, no loan.
+- The pick has the amounts in the field `loan`. The running job has them too, with the time `until` at which the loan ends.
+
+A tick takes the loans back that end before its first pick. The result has each one in `loanEnds`:
+
+| End | Cause | The job |
+| --- | --- | --- |
+| `returned` | The job fits in the room of its own, and the safe order remains. | It runs on, with no time limit. |
+| `expired` | The time `until` came, and the job does not fit. | It stops, and it waits again. |
+| `early` | The jobs need the lent room before that time. | It stops, and it waits again. |
+
+- A job that stopped does not borrow again. Its next start is in its own room, so each job starts and ends.
+- The state after a stop has the job in its queue, with no `loanMs`. The host must stop the process of the job.
+- A job of a group does not borrow, and no job starts inside a job with a loan.
+- A nested job that starts can take the room that its parent lent. Then the loan ends in the same tick, after that pick. The field `afterPicks` gives this order.
+- Do a tick at the time `until` of each loan. The forward run does so.
+
+A loan does not weaken the safe order. The order holds for the running jobs with no loan, because each loan ends at a known time.
+
 ## Groups of jobs
 
 The field `group` of a job is the id of its group. A job with no group starts alone, as before. The waiting jobs of one group are one start, a gang start:
@@ -154,7 +209,7 @@ A group that waits for the end of one of its own jobs cannot start, so `statePro
 
 | Part | Content |
 | --- | --- |
-| `waits` | The reasons of each waiting job: `dependency`, `parent`, `capacity`, `room`, `safe-order`, `reservation`, `group` or `policy`. The reason `group` names the jobs of the group that cannot start. |
+| `waits` | The reasons of each waiting job: `dependency`, `parent`, `capacity`, `room`, `safe-order`, `reservation`, `loan`, `group` or `policy`. The reason `group` names the jobs of the group that cannot start. The reason `loan` names the parent that runs on a loan. |
 | `starts` | With a policy, the jobs that a tick at `now` starts. |
 | `reservation` | The job with the reservation, or `null`. |
 | `order`, `unsafe` | The running trees in a safe order, and the trees that no safe order reaches. |
@@ -351,6 +406,7 @@ An event is a fact with its time, or a tick:
 - `requeue` stops a job and puts it back in its queue. It refuses a job of a group whose waiting jobs wait for the end of that job.
 - `cancel` removes a waiting job. It refuses a job that another job depends on, and it names those jobs. The state keeps no new record.
 - `capacity` gives a resource a new capacity.
+- `lendable` gives the room that the running jobs hold and do not use. It replaces the amounts of the event before it.
 - `warm` changes the list of the warm affinity keys.
 - `prune` removes the ended records up to the time `before`. It keeps the records that a job of the state needs, and those of the jobs of `keep`.
 - `tick` does one tick.
@@ -673,6 +729,12 @@ The kind `lease-queue` is the queue of a lease broker, for example the memory le
 - With a hold, a later job starts when it ends before the start of the hold, or when it fits in the extra room.
 - A job of an unknown length has a size of `unknownMs` or more. It passes the first job only while that job waited at most `unknownWaitMs`.
 
+Three rules of a broker are data, and each default keeps the picks of a policy with no such rule:
+
+- `openHold` is the room that a hold with no start keeps. The value `needs`, the default, keeps the needs of the first job. The value `claim` keeps its claim. Use `claim` when a start takes less room than the lease holds.
+- The field `reserve` of a job counts in the hold too. So a forced job with a reserve gets a hold only when the reserve is not sufficient.
+- `loanMaxMs` is the longest `loanMs` of a job that gets a loan. The default is 0. The estimate of a run on a loan is not after the end of the loan. A start in the free room keeps its own estimate, because nothing stops that run.
+
 `leaseHoldOf(view, params)` gives the hold of a view: the first job, the start of the hold and its extra room.
 
 `backfill` gives a reservation to the first job that cannot start, at each pick. `lease-queue` gives a hold only to the first job of the queue at the start of the tick.
@@ -994,6 +1056,7 @@ rows.map((row) => row.score.jobs === score.jobs); // [true, true]: each policy g
 - **The facts of a policy.** A policy sees the lease and the expected time. `timeError` sets the error of the expected time. The real time gives the end of a job, and the real use gives the numbers of the use.
 - **The policies.** Each policy of the engine runs, and there is no second copy of a policy. `fifo` starts the oldest job that fits. With a reservation after 0 milliseconds, a job that cannot start holds its room, and a smaller job does not take that room. The score of a job is its lease, so `score-order` starts the largest job that fits.
 - **The sizes.** A size is in milliseconds. Give `unitMs: 1` to a policy with the param `unitMs`, for example `backfill`.
+- **The rules of a broker.** A kind can have a claim above its lease (`claimOfLease`), a `reserve` and a `loanMs`. With a `loanMs`, the machine measures the unused room of the leases before each tick. The score then has `loans`: the counts of the loans and the time that the stopped runs lost.
 - **An exclusive slot.** Use a resource of the capacity 1. Two kinds that cannot run together need the same resource.
 - **The seed.** The same input gives the same run. A longer horizon keeps the first jobs, and one more stream does not change the jobs of the others. Thus a page can continue a run with a longer horizon.
 - **The machine.** `capacitySteps` changes the capacity of the measured resource over time. A job above the largest capacity is refused.
@@ -1169,11 +1232,13 @@ plan.costs.map((cost) => [cost.policy, cost.ratio]); // continue 1, clear 0.62, 
 
 ## The laws that the tests hold
 
-- The running jobs do not hold more of a resource than its capacity after a tick.
+- The running jobs do not hold more of a resource than its capacity after a tick. With loans and reserves, they do not hold more than the capacity, the largest reserve of a running job and the room to lend.
 - A tick is a function of its inputs. It does not change its inputs.
 - A job does not start before the end of each dependency.
 - With nested jobs and true claims, each job starts and ends after a finite count of ticks. Without the safe-order rule this test fails.
 - With true claims, the explain query finds no stuck job after each tick.
+- With loans, reserves, nested jobs and falls of the lent room, each job starts and ends, and the running trees keep a safe order. Without the check of the safe order at the return of a loan, a seeded load breaks this order.
+- A job gets one loan at most, and no job runs on a loan after the end of that loan.
 - Each policy of the registry keeps a safe order at each start, and each job of each load starts and ends. A policy that holds back the jobs of one queue fails this test.
 - No two policies of the registry give the same picks on each state of a seeded set.
 - Each hybrid of a seeded sample of terms keeps a safe order at each start, and each job of each load starts and ends. A hybrid that holds back the jobs of one queue fails this test.
@@ -1238,12 +1303,17 @@ plan.costs.map((cost) => [cost.policy, cost.ratio]); // continue 1, clear 0.62, 
 - The claim of a job is its data. The engine does not measure it.
 - A nested job that depends on a job outside its tree can deadlock, because the claim of the tree does not hold that job.
 - The state keeps each ended record until a `prune` event. A host does the prune, for example one time each hour.
-- The single-queue policies do not read the shares of the tree. No policy stops a running job, because the tick has no preemption.
+- The single-queue policies do not read the shares of the tree. No policy stops a running job. The tick stops a job only at the end of its loan.
 - An ended record has no needs. So `fair-share` and `stride` count the ended jobs of a queue, and `drf` reads only the running trees.
 - A tick with a limit of picks does not start a group with more jobs than the rest of the limit.
 - Conservative backfill plans with the estimates of the sizes. A run that is longer than its estimate can delay a reservation, as in EASY backfill.
 - A reorg of the levels is a plan. The host does each step and tells the engine the new capacity.
-- The lease queue policy reads counted amounts only. The measured memory, the loans, the conditions and the conflict rules of a broker stay in the broker.
+- The lease queue policy reads counted amounts only. The measured memory, the conditions and the conflict rules of a broker stay in the broker.
+- The time of a run that a loan stopped counts as done work in the estimate of the lease queue, as after a `requeue`.
+- A forced start that takes the free amounts lower can end a loan early, also when its reserve covers the start. The stopped job then waits again.
+- A later job with a reserve can pass a hold in the room of that reserve. If it still runs at the start of the hold, then the first job waits for it.
+- A job whose loan returned runs on. So it can still run at the start of a hold, and then the first job of the lease queue waits for it.
+- Conservative backfill gives no place beside a job with a reserve.
 - Two ticks of the lease queue at one time read the queue as one tick.
 - A hybrid keeps no state between picks. A combinator with a memory across ticks, for example a rotation of its arguments, is not in the package.
 - The simulator gives each job one worker, and it takes no nested jobs and no start groups.

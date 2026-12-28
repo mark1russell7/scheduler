@@ -23,6 +23,7 @@
       "parts": {
         "tick": [
           "src/tick.ts",
+          "src/loan.ts",
           "src/room.ts"
         ],
         "rest": [

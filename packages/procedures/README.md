@@ -90,6 +90,8 @@ The policy id in `scheduler.policy` is the kind of the policy, for example `fifo
 
 The span and the log record of `scheduler.scenarioPolicy` have the count of the problems of the block in `scheduler.problems`, and no policy id. The span and the log record of `scheduler.topology` have the counts of the items, the topologies, the runs and the rows. Those of `scheduler.contextChoice` have the calls of the item and the count of the policies. The counts of a pick record and a plan are numbers only. The signals of a failed call have the message of the engine, and that message can name a job or a queue.
 
+The calls that give picks also count the loans of room. `scheduler.loans.given` is the count of the starts with a loan. `scheduler.loans.ended` is the count of the loans that ended, and `scheduler.loans.stopped` is the count of those that stopped their job. `scheduler.plan` has only the first count, and `scheduler.load` has the first and the last.
+
 The span and the log record of `scheduler.place` have three counts: the machines, those with the room and those that cannot take the job. `scheduler.jobs.moved` is 1 when the job leaves its home, and `scheduler.jobs.unplaced` is 1 when it has no machine. No signal of a good call holds the id of a machine.
 
 The span and the log record of `scheduler.prune` have the policy id. They have the count of the ended records of the input and the count of the removed records. No signal of a good call holds the id of a job.

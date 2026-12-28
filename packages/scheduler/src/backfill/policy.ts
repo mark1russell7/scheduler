@@ -66,15 +66,24 @@ function fitsIn(amounts: Amounts, room: Amounts): boolean {
   return Object.entries(amounts).every(([key, amount]) => !(amount > 0) || amount <= (room[key] ?? 0));
 }
 
+/** This function gives the sum of two records of amounts. */
+function plus(room: Amounts, more: Amounts | undefined): Amounts {
+  if (more === undefined) return room;
+  const sum: Record<string, number> = { ...room };
+  addTo(sum, more);
+  return sum;
+}
+
 /**
  * This function gives the shadow time and the extra room of a head job, or `undefined` when its claim is above the capacity.
  * It frees the holds of the running trees in the order of their estimated ends, until the claim of the head fits.
+ * The room of the head has its reserve from the start.
  * The facts are the facts of the start of the head, or of the start of its group.
  */
 function shadowOf(room: Room, head: Job, facts: StartFacts, ends: ReadonlyMap<string, number>, now: number): Reservation | undefined {
   if (facts.over.length > 0) return undefined;
   const free: Record<string, number> = {};
-  for (const resource of Object.keys(room.capacity)) free[resource] = freeOf(room, resource);
+  for (const resource of Object.keys(room.capacity)) free[resource] = freeOf(room, resource) + (facts.reserve?.[resource] ?? 0);
   const reservation = (time: number): Reservation => ({ head, time, extra: Object.fromEntries(Object.entries(free).map(([key, value]) => [key, value - (facts.claim[key] ?? 0)])) });
   if (fitsIn(facts.claim, free)) return reservation(now);
   const trees = room.trees.map((tree) => ({ tree, end: Math.max(now, ends.get(tree.root) ?? now) })).sort((a, b) => a.end - b.end || (a.tree.root < b.tree.root ? -1 : 1));
@@ -140,7 +149,8 @@ function backfill(view: PolicyView, params: PolicyParams): PolicyChoice | null {
     if (!passed || reservation === undefined || job.parent !== undefined || needed.has(job.id)) return { job: job.id };
     // A group starts together: its last estimated end and the sum of its claims decide.
     const unit = unitOf(order, job);
-    if (Math.max(...unit.map(endOf)) <= reservation.time || fitsIn(factsOf(room, unit).claim, reservation.extra)) return { job: job.id };
+    const { claim, reserve } = factsOf(room, unit);
+    if (Math.max(...unit.map(endOf)) <= reservation.time || fitsIn(claim, plus(reservation.extra, reserve))) return { job: job.id };
   }
   return null;
 }
@@ -219,9 +229,10 @@ function walk(view: PolicyView, params: PolicyParams, stop: boolean): Walk {
     if (job.parent !== undefined) continue;
     const unit = unitOf(order, job);
     for (const member of unit) placed.add(member.id);
-    if (factsOf(room, unit).over.length > 0) continue;
+    const { over, reserve } = factsOf(room, unit);
+    if (over.length > 0) continue;
     const parts = unit.map((member) => ({ claim: startFacts(room, member).claim, length: Math.max(LEAST_MS, endOf(member) - view.now) }));
-    const time = earliestFit(room.capacity, pieces, parts, view.now);
+    const time = earliestFit(plus(room.capacity, reserve), pieces, parts, view.now);
     for (const member of unit) times.set(member.id, time);
     if (stop && time === view.now && ready.has(job.id)) return { choice: job, times };
     for (const part of parts) pieces.push({ start: time, end: time + part.length, claim: part.claim });
@@ -261,6 +272,7 @@ export const BACKFILL_POLICY: PolicyDefinition = { kind: "backfill", params: BAC
  *
  * - The plan of the room has the claim of each running tree until its estimated end, and the claim of each reservation.
  * - The reservation of a job is the earliest time at which its claim fits in the plan for its estimated size.
+ * - A job with a `reserve` fits above the capacity. The plan has its full claim, so no other job has a place beside it until it ends.
  * - A ready job starts when its reservation is at the time of the view. So no start delays the reservation of a waiting job.
  * - A nested job, and a job that a running job waits for, start at once. So each running tree can end.
  * - The params are the params of the backfill policy: the estimate of a job, and the unit of the sizes (`unitMs`).

@@ -14,9 +14,9 @@ import { TICK_RULES, tickWith, type PickStep, type TickResult } from "./tick.ts"
  * One reason that a pick passed a job. The kinds are the kinds of `WaitReason` of the explain query.
  *
  * - `policy`: the job can start, but the rule chose the pick first.
- * - `capacity`, `room`, `safe-order`, `reservation` and `group`: the job cannot start at the time of the pick.
+ * - `capacity`, `room`, `safe-order`, `reservation`, `loan` and `group`: the job cannot start at the time of the pick.
  */
-export type PassReason = Extract<WaitReason, { readonly kind: "capacity" | "room" | "safe-order" | "reservation" | "group" | "policy" }>;
+export type PassReason = Extract<WaitReason, { readonly kind: "capacity" | "room" | "safe-order" | "reservation" | "loan" | "group" | "policy" }>;
 
 /** One job that a pick passed: the job waited before the picked job, and it did not start with the pick. */
 export interface PassedJob {
@@ -38,7 +38,7 @@ export interface PickRule {
   readonly levels: readonly PickLevel[];
   /** The id of the job that the policy chose. For a job of a group, it can be another job of the group. */
   readonly chosen: string;
-  /** The count of the jobs that could start at the pick, with the chosen job. */
+  /** The count of the jobs that could start at the pick, with the chosen job. For a pick with a loan, the jobs that could borrow count too. */
   readonly choices: number;
 }
 
@@ -53,6 +53,8 @@ export interface PickRecord {
   /** The id of the worker of the pick, or `null` when the pick has no worker. A plan with lanes gives the lane of each pick. */
   readonly worker: string | null;
   readonly rule: PickRule;
+  /** The amounts that the job borrowed, or no value for a start with no loan. */
+  readonly loan?: Readonly<Record<string, number>> | undefined;
   /** The jobs that the pick passed, from the job that waited longest. */
   readonly passed: readonly PassedJob[];
 }
@@ -73,6 +75,7 @@ function blockReasons(job: Job, step: PickStep): PassReason[] {
     for (const short of facts?.short ?? []) reasons.push({ kind: "room", resource: short.resource, amount: short.amount, free: short.free });
     if (facts !== undefined && !facts.safe && rules.safeOrder) reasons.push({ kind: "safe-order" });
     if (gate.held.has(id) && gate.reservation !== null) reasons.push({ kind: "reservation", job: gate.reservation.id });
+    if (id === job.id && job.parent !== undefined && gate.inLoan.has(id)) reasons.push({ kind: "loan", job: job.parent });
     return reasons;
   };
   const reasons = own(job.id);
@@ -89,7 +92,7 @@ function blockReasons(job: Job, step: PickStep): PassReason[] {
 function passedJobs(step: PickStep): PassedJob[] {
   const order = new Map(step.waiting.map((job, index) => [job.id, index]));
   const ready = new Set(step.gate.ready.map((job) => job.id));
-  const chosen = step.gate.ready.find((job) => job.id === step.choice.job);
+  const chosen = [...step.gate.ready, ...step.gate.loans].find((job) => job.id === step.choice.job);
   if (chosen === undefined) return [];
   const starts = new Set(step.members.map((job) => job.id));
   const place = (job: Job): number => order.get(job.id) ?? Number.POSITIVE_INFINITY;
@@ -107,10 +110,11 @@ function stepRecords(step: PickStep, policy: ResolvedPolicy, worker: string | nu
     params: policy.params,
     levels: step.choice.levels ?? [],
     chosen: step.choice.job,
-    choices: step.gate.ready.length,
+    choices: step.gate.ready.length + (step.choice.loan === undefined ? 0 : step.gate.loans.length),
   };
   const passed = passedJobs(step);
-  return step.members.map((job) => ({ tick: step.tick, at: step.now, job: job.id, queue: job.queue, worker, rule, passed }));
+  const loan = step.choice.loan === undefined ? {} : { loan: step.choice.loan };
+  return step.members.map((job) => ({ tick: step.tick, at: step.now, job: job.id, queue: job.queue, worker, rule, ...loan, passed }));
 }
 
 /**
@@ -176,6 +180,7 @@ export interface Plan {
  * - The plan is the forward run of `forwardRun`, with the record of each pick. Each pick of the run has one record.
  * - With lanes, the worker of each record is its lane. Without lanes, the worker is `null`. A nested job takes no lane, so its worker is `null` too.
  * - The plan has the times of each job that runs at the start, so `stateAt` gives the place of each job at a time.
+ *   A job that runs at the start and stops at the end of its loan is not in that list. It is a pick, or it is not in the plan.
  * - The function is pure. The same input gives the same plan.
  *
  * @param input - The input of the plan. Check it first with `forwardProblems`, with a horizon.
@@ -192,7 +197,7 @@ export function planPicks(input: PlanInput, registry: PolicyRegistry = POLICIES)
     // The pick of the run has the lane of each job, so the records of the step need no worker.
     for (const record of stepRecords(step, resolved, null)) records.set(record.job, record);
   });
-  const jobs = new Map(input.state.waiting.map((job) => [job.id, job]));
+  const jobs = new Map([...input.state.waiting, ...input.state.running.map((each) => each.job)].map((job) => [job.id, job]));
   const ended = new Map(input.state.ended.map((job) => [job.id, job.end]));
   const starts = new Map([...input.state.running.map(({ job, start }) => [job.id, start] as const), ...run.picks.map((pick) => [pick.job, pick.start] as const)]);
   const planned = new Map([...Object.entries(input.outside ?? {}), ...Object.entries(run.ends)]);
@@ -205,7 +210,9 @@ export function planPicks(input: PlanInput, registry: PolicyRegistry = POLICIES)
     const since = Math.min(Math.max(job.since, inside, ...deps), pick.start);
     return { ...record, worker: pick.lane, since, at: pick.start, rank: pick.rank, end: pick.end };
   });
-  const running = input.state.running.map(({ job, start }): JobTimes => {
+  // A job that a loan stopped waits again, so its place comes from its new pick or from the list of the jobs with no pick.
+  const again = new Set([...run.picks, ...run.unplanned].map((each) => each.job));
+  const running = input.state.running.filter(({ job }) => !again.has(job.id)).map(({ job, start }): JobTimes => {
     const end = Math.max(run.ends[job.id] ?? start, start);
     return { job: job.id, queue: job.queue, worker: null, since: Math.min(job.since, start), at: start, end };
   });

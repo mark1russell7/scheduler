@@ -27,6 +27,7 @@ type ForwardLane: build/index.d.ts#ForwardLane
 type ForwardLanes: build/index.d.ts#ForwardLanes
 type ForwardPick: build/index.d.ts#ForwardPick
 type ForwardRun: build/index.d.ts#ForwardRun
+type ForwardStop: build/index.d.ts#ForwardStop
 JOB_PLACES: build/state-at.d.ts#JOB_PLACES
 type Job: build/policy.chunk.d.ts#Job
 type JobPick: build/index.d.ts#JobPick
@@ -50,6 +51,9 @@ type LevelReorg: build/index.d.ts#LevelReorg
 type LevelShare: build/index.d.ts#LevelShare
 type LevelStep: build/index.d.ts#LevelStep
 type LevelTree: build/index.d.ts#LevelTree
+type Loan: build/policy.chunk.d.ts#Loan
+type LoanEnd: build/index.d.ts#LoanEnd
+type LoanEndKind: build/index.d.ts#LoanEndKind
 MAX_TERM_DEPTH: build/index.d.ts#MAX_TERM_DEPTH
 MULTIQUEUE_PARAMS: build/index.d.ts#MULTIQUEUE_PARAMS
 MULTIQUEUE_POLICY: build/index.d.ts#MULTIQUEUE_POLICY
@@ -487,6 +491,7 @@ LoadDraw: build/load/index.d.ts#LoadDraw
 LoadInput: build/load/index.d.ts#LoadInput
 LoadJob: build/load/index.d.ts#LoadJob
 LoadKind: build/load/index.d.ts#LoadKind
+LoadLoans: build/load/index.d.ts#LoadLoans
 LoadPolicy: build/load/index.d.ts#LoadPolicy
 LoadRecord: build/load/index.d.ts#LoadRecord
 LoadRun: build/load/index.d.ts#LoadRun
@@ -833,6 +838,10 @@ type FactEvent = {
   readonly at: number;
   readonly keys: readonly string[];
 } | {
+  readonly type: "lendable";
+  readonly at: number;
+  readonly amounts: Readonly<Record<string, number>>;
+} | {
   readonly type: "prune";
   readonly at: number;
   readonly before: number;
@@ -882,15 +891,27 @@ interface ForwardPick {
   readonly start: number;
   readonly end: number;
   readonly levels: readonly PickLevel[];
+  readonly loan?: Readonly<Record<string, number>> | undefined;
 }
 
 ### build/index.d.ts#ForwardRun
 interface ForwardRun {
   readonly picks: readonly ForwardPick[];
+  readonly stopped?: readonly ForwardStop[] | undefined;
+  readonly loanEnds?: readonly LoanEnd[] | undefined;
   readonly ends: Readonly<Record<string, number>>;
   readonly unplanned: readonly Unplanned[];
   readonly horizonEnd: number;
   readonly state: SchedulerState;
+}
+
+### build/index.d.ts#ForwardStop
+interface ForwardStop {
+  readonly job: string;
+  readonly queue: string;
+  readonly lane: string | null;
+  readonly start: number;
+  readonly end: number;
 }
 
 ### build/index.d.ts#JobPick
@@ -900,6 +921,7 @@ interface JobPick {
   readonly job: string;
   readonly queue: string;
   readonly levels: readonly PickLevel[];
+  readonly loan?: Readonly<Record<string, number>> | undefined;
 }
 
 ### build/index.d.ts#JobWait
@@ -989,6 +1011,19 @@ interface LevelTree {
   readonly boxes: readonly LevelBox[];
 }
 
+### build/index.d.ts#LoanEnd
+interface LoanEnd {
+  readonly tick: number;
+  readonly at: number;
+  readonly job: string;
+  readonly queue: string;
+  readonly end: LoanEndKind;
+  readonly afterPicks: number;
+}
+
+### build/index.d.ts#LoanEndKind
+type LoanEndKind = "returned" | "expired" | "early";
+
 ### build/index.d.ts#MAX_TERM_DEPTH
 export declare const MAX_TERM_DEPTH: number;
 
@@ -1074,7 +1109,7 @@ interface ParsedScenarioPolicy {
 
 ### build/index.d.ts#PassReason
 type PassReason = Extract<WaitReason, {
-  readonly kind: "capacity" | "room" | "safe-order" | "reservation" | "group" | "policy";
+  readonly kind: "capacity" | "room" | "safe-order" | "reservation" | "loan" | "group" | "policy";
 }>;
 
 ### build/index.d.ts#PassedJob
@@ -1100,6 +1135,7 @@ interface PickRecord {
   readonly queue: string;
   readonly worker: string | null;
   readonly rule: PickRule;
+  readonly loan?: Readonly<Record<string, number>> | undefined;
   readonly passed: readonly PassedJob[];
 }
 
@@ -1417,6 +1453,7 @@ interface ShippedValue {
 interface TickResult {
   readonly picks: readonly JobPick[];
   readonly state: SchedulerState;
+  readonly loanEnds?: readonly LoanEnd[] | undefined;
 }
 
 ### build/index.d.ts#Unplanned
@@ -1472,6 +1509,9 @@ type WaitReason = {
   readonly kind: "reservation";
   readonly job: string;
 } | {
+  readonly kind: "loan";
+  readonly job: string;
+} | {
   readonly kind: "group";
   readonly group: string;
   readonly jobs: readonly string[];
@@ -1511,7 +1551,7 @@ export declare function comparePlans(base: ComparedPlan, other: ComparedPlan): P
 export declare function dailyChange(curve: readonly number[]): number[];
 
 ### build/index.d.ts#explain
-export declare function explain(state: SchedulerState, now: number, options?: ExplainOptions): Explanation;
+export declare function explain(before: SchedulerState, now: number, options?: ExplainOptions): Explanation;
 
 ### build/index.d.ts#forwardProblems
 export declare function forwardProblems(input: ForwardInput, registry?: PolicyRegistry): string[];
@@ -1859,6 +1899,18 @@ export interface LoadKind {
   readonly use: LoadDraw;
   readonly useOfLease?: LoadDraw | undefined;
   readonly needs?: Readonly<Record<string, LoadDraw>> | undefined;
+  readonly claimOfLease?: LoadDraw | undefined;
+  readonly reserve?: number | undefined;
+  readonly loanMs?: number | undefined;
+}
+
+### build/load/index.d.ts#LoadLoans
+export interface LoadLoans {
+  readonly given: number;
+  readonly returned: number;
+  readonly expired: number;
+  readonly early: number;
+  readonly lostMs: number;
 }
 
 ### build/load/index.d.ts#LoadPolicy
@@ -1906,6 +1958,7 @@ export interface LoadScore {
   readonly useOfCapacity: number;
   readonly unusedLease: number;
   readonly overMs: number;
+  readonly loans?: LoadLoans | undefined;
 }
 
 ### build/load/index.d.ts#LoadStream
@@ -2061,6 +2114,14 @@ export interface Job {
   readonly parent?: string | undefined;
   readonly claim?: Readonly<Record<string, number>> | undefined;
   readonly group?: string | undefined;
+  readonly reserve?: Readonly<Record<string, number>> | undefined;
+  readonly loanMs?: number | undefined;
+}
+
+### build/policy.chunk.d.ts#Loan
+export interface Loan {
+  readonly amounts: Readonly<Record<string, number>>;
+  readonly until: number;
 }
 
 ### build/policy.chunk.d.ts#POLICY_SPACE
@@ -2082,6 +2143,7 @@ export interface PickLevel {
 export interface PolicyChoice {
   readonly job: string;
   readonly levels?: readonly PickLevel[] | undefined;
+  readonly loan?: Readonly<Record<string, number>> | undefined;
 }
 
 ### build/policy.chunk.d.ts#PolicyDefinition
@@ -2117,6 +2179,8 @@ export interface PolicyView {
   readonly seed: number;
   readonly blocked?: readonly Job[] | undefined;
   readonly needed?: readonly string[] | undefined;
+  readonly lendable?: Readonly<Record<string, number>> | undefined;
+  readonly loans?: readonly string[] | undefined;
 }
 
 ### build/policy.chunk.d.ts#Queue
@@ -2153,6 +2217,7 @@ export interface Resource {
 export interface RunningJob {
   readonly job: Job;
   readonly start: number;
+  readonly loan?: Loan | undefined;
 }
 
 ### build/policy.chunk.d.ts#SchedulerState
@@ -2166,6 +2231,7 @@ export interface SchedulerState {
   readonly seed: number;
   readonly ticks: number;
   readonly reservation?: ReservationRule | undefined;
+  readonly lendable?: Readonly<Record<string, number>> | undefined;
 }
 
 ### build/policy.chunk.d.ts#emptyState
