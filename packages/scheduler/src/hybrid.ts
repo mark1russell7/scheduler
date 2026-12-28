@@ -279,7 +279,7 @@ function portfolioOf(parts: readonly Pick[], rule: PortfolioPick): Pick {
     const votes = new Map<string, number>();
     for (const choice of proposals) votes.set(choice.job, (votes.get(choice.job) ?? 0) + 1);
     const lent = new Set(view.loans ?? []);
-    const jobs = new Map([...view.ready, ...(view.blocked ?? []).filter((job) => lent.has(job.id))].map((job) => [job.id, job]));
+    const jobs = new Map((lent.size === 0 ? view.ready : [...view.ready, ...(view.blocked ?? []).filter((job) => lent.has(job.id))]).map((job) => [job.id, job]));
     let best: { readonly choice: PolicyChoice; readonly rank: number } | undefined;
     for (const choice of proposals) {
       const rank = proposalRank(rule, jobs.get(choice.job), votes.get(choice.job) ?? 0);

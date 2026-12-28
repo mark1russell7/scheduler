@@ -4,7 +4,7 @@
 import { deriveSeed } from "@mark1russell7/rigor-generators";
 import { lendableAfterStart, takeLoansBack, type LoanEnd } from "./loan.ts";
 import type { Job, RunningJob, SchedulerState } from "./model.ts";
-import { borrowersOf, capacityOf, freeOf, groupStartFacts, rootOf, roomOf, startReader, type Amounts, type StartFacts, type StartReader } from "./room.ts";
+import { capacityOf, extrasOf, freeOf, groupStartFacts, NO_EXTRAS, rootOf, roomOf, startReader, type Amounts, type Extras, type Room, type StartFacts, type StartReader } from "./room.ts";
 import { POLICIES } from "./policies.ts";
 import { resolvePolicy, type PickLevel, type PolicyChoice, type PolicyRegistry, type PolicySpec, type PolicyView, type ResolvedPolicy } from "./policy.ts";
 
@@ -87,6 +87,9 @@ export interface TickRules {
 /** The rules of each tick of the package. */
 export const TICK_RULES: TickRules = { safeOrder: true };
 
+/** The set of a gate with no job inside a loan. */
+const NO_IDS: ReadonlySet<string> = new Set();
+
 /** The options of one tick inside the package, for example a tick of the forward run. */
 export interface TickOptions {
   /** The most picks of the tick. The default is no limit. */
@@ -124,6 +127,8 @@ export interface PickStep {
 
 /** The result of the start gate at one time. */
 export interface StartGate {
+  /** The room of the running jobs. */
+  readonly room: Room;
   /** The jobs that can start at this time, in the order of the state. */
   readonly ready: readonly Job[];
   /** The jobs whose dependencies are complete and whose parent runs, but that cannot start at this time, in the order of the state. */
@@ -210,16 +215,18 @@ function neededJobs(waiting: readonly Job[], running: ReadonlySet<string>, group
  * - A job with a `loanMs` that is short of room can start with a loan. Its draw must fit in the free amounts with the room to lend.
  *   Each other rule stays: its claim is not above the capacity, a safe order remains and no reservation holds it. A job of a group gets no loan.
  * - A nested job does not start inside a job with a loan, because the tick can stop that job.
+ *
+ * The `extras` are the running jobs with a loan or a reserve, as `extrasOf` gives them. A tick reads them one time.
  */
-export function startGate(state: SchedulerState, open: readonly Job[], running: readonly RunningJob[], now: number, rules: TickRules = TICK_RULES, reader: StartReader = startReader()): StartGate {
-  const borrowers = borrowersOf(running);
-  const room = roomOf(capacityOf(state.resources), running.map((run) => run.job), borrowers);
+export function startGate(state: SchedulerState, open: readonly Job[], running: readonly RunningJob[], now: number, rules: TickRules = TICK_RULES, reader: StartReader = startReader(), extras: Extras = extrasOf(running)): StartGate {
+  const { borrowers } = extras;
+  const room = roomOf(capacityOf(state.resources), running.map((run) => run.job), extras);
   const read = reader(room);
   const runningIds = new Set(running.map((run) => run.job.id));
   const groups = waitingGroups(state.waiting, runningIds, rules);
   const parentRuns = (job: Job): boolean => job.parent === undefined || runningIds.has(job.parent);
   const lendable = state.lendable;
-  const inLoan = new Set(borrowers.size === 0 ? [] : open.flatMap((job) => (job.parent !== undefined && borrowers.has(job.parent) ? [job.id] : [])));
+  const inLoan = borrowers.size === 0 ? NO_IDS : new Set(open.flatMap((job) => (job.parent !== undefined && borrowers.has(job.parent) ? [job.id] : [])));
   const canStart = (facts: StartFacts): boolean => facts.short.length === 0 && (facts.safe || !rules.safeOrder);
   const grouped = (job: Job): boolean => typeof job.group === "string" && (groups.get(job.group)?.length ?? 0) > 1;
   // The candidates of each group, as one start. A group that cannot start yet has no entry, and its jobs are no candidates.
@@ -244,19 +251,21 @@ export function startGate(state: SchedulerState, open: readonly Job[], running: 
     const none = !can.includes(true);
     if (none || !can.includes(false)) {
       const facts = factsOf(() => open.map((job) => ({ job, ...read(job) })));
-      return { ready: none ? [] : open, blocked: none ? open : [], reservation: null, get facts() { return facts(); }, held: new Set(), needed, loans: [], inLoan };
+      return { room, ready: none ? [] : open, blocked: none ? open : [], reservation: null, get facts() { return facts(); }, held: new Set(), needed, loans: [], inLoan };
     }
   }
-  const candidates: Candidate[] = [];
+  const listed: Candidate[] = [];
   for (const job of open) {
     if (grouped(job)) {
       const item = units.get(job.group as string)?.find((each) => each.job.id === job.id);
-      if (item !== undefined) candidates.push(item);
+      if (item !== undefined) listed.push(item);
     } else if (parentRuns(job)) {
       const { top, facts } = read(job);
-      candidates.push({ job, top, facts, can: canStart(facts) && !inLoan.has(job.id) });
+      listed.push({ job, top, facts, can: canStart(facts) });
     }
   }
+  // A job whose parent runs on a loan cannot start. The long loop above does not ask this for each job.
+  const candidates = inLoan.size === 0 ? listed : listed.map((item) => (inLoan.has(item.job.id) ? { ...item, can: false } : item));
   const rule = state.reservation;
   let reserved: Candidate | null = null;
   if (rule !== undefined) {
@@ -269,9 +278,12 @@ export function startGate(state: SchedulerState, open: readonly Job[], running: 
   if (reserved !== null) {
     const { job: first, facts: { claim: hold, reserve: more } } = reserved;
     const own = grouped(first) ? first.group : undefined;
+    // The free amounts for the first job, with its reserve. The long loop of the candidates reads them.
+    const left: Record<string, number> = {};
+    for (const key of Object.keys(hold)) left[key] = freeOf(room, key) + (more?.[key] ?? 0);
     for (const { job, top, facts } of candidates) {
       if (job.id === first.id || (own !== undefined && job.group === own) || !top || needed.has(job.id)) continue;
-      const takes = Object.entries(facts.claim).some(([key, amount]) => amount > 0 && (hold[key] ?? 0) > 0 && freeOf(room, key) + (more?.[key] ?? 0) - amount < (hold[key] ?? 0));
+      const takes = Object.entries(facts.claim).some(([key, amount]) => amount > 0 && (hold[key] ?? 0) > 0 && (left[key] ?? 0) - amount < (hold[key] ?? 0));
       if (takes) held.add(job.id);
     }
   }
@@ -284,7 +296,7 @@ export function startGate(state: SchedulerState, open: readonly Job[], running: 
   const canBorrow = ({ job, facts: { short, over, safe }, can }: Candidate): boolean =>
     !can && job.loanMs !== undefined && job.group === undefined && !inLoan.has(job.id) && !held.has(job.id) && over.length === 0 && (safe || !rules.safeOrder) && short.every(({ resource, amount, free }) => amount <= free + (lendable?.[resource] ?? 0));
   const loans = lends ? candidates.filter(canBorrow).map((item) => item.job) : [];
-  return { ready, blocked, reservation: reserved?.job ?? null, get facts() { return facts(); }, held, needed, loans, inLoan };
+  return { room, ready, blocked, reservation: reserved?.job ?? null, get facts() { return facts(); }, held, needed, loans, inLoan };
 }
 
 /**
@@ -324,13 +336,14 @@ export function tickWith(before: SchedulerState, policy: ResolvedPolicy, now: nu
   const reader = startReader();
   let open = (state === before ? options.open : undefined) ?? openJobs(state, now, options.outside);
   let running: readonly RunningJob[] = state.running;
+  // The rules of the loans and the reserves read this value. It changes only when a job with a loan or a reserve starts.
+  let extras = extrasOf(running);
   const seed = deriveSeed(state.seed, `tick ${state.ticks}`);
   const picks: JobPick[] = [];
   for (let choices = options.choices ?? Number.POSITIVE_INFINITY; choices > 0 && picks.length < limit; choices -= 1) {
-    const gate = startGate(state, open, running, now, rules, reader);
-    const { ready, blocked, needed, loans } = gate;
+    const gate = startGate(state, open, running, now, rules, reader, extras);
+    const { room, ready, blocked, needed, loans } = gate;
     if (ready.length === 0 && loans.length === 0) break;
-    const room = roomOf(capacityOf(state.resources), running.map((run) => run.job));
     const view: PolicyView = {
       now,
       tree: state.tree,
@@ -358,9 +371,10 @@ export function tickWith(before: SchedulerState, policy: ResolvedPolicy, now: nu
     const members = group === undefined ? [job] : [job, ...ready.filter((item) => item.group === group && item.id !== job.id).map((item) => originalOf(item.id) ?? item)];
     if (picks.length + members.length > limit) break;
     options.observe?.({ tick: state.ticks, now, waiting: state.waiting, gate, choice: loan === undefined ? choice : { ...choice, loan }, members, rules });
-    const started = members.map((member): RunningJob => ({ job: member, start: now, ...(loan === undefined ? {} : { loan: { amounts: loan, until: now + (member.loanMs ?? 0) } }) }));
+    const started = members.map((member): RunningJob => (loan === undefined ? { job: member, start: now } : { job: member, start: now, loan: { amounts: loan, until: now + (member.loanMs ?? 0) } }));
     if (state.lendable !== undefined) state = { ...state, lendable: lendableAfterStart(state.lendable, running, started) };
     running = [...running, ...started];
+    if (extrasOf(started) !== NO_EXTRAS) extras = extrasOf(running);
     for (const member of members) picks.push({ tick: state.ticks, at: now, job: member.id, queue: member.queue, levels: choice.levels ?? [], ...(loan === undefined ? {} : { loan }) });
     if (picks.length >= limit) break;
     const ids = new Set(members.map((member) => member.id));

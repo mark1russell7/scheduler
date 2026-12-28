@@ -5,7 +5,7 @@
  * A loan makes the free amounts of the engine smaller than 0. So no other job starts in the room until the room is there again.
  */
 import type { EndedJob, Job, RunningJob, SchedulerState } from "./model.ts";
-import { borrowersOf, capacityOf, freeOf, keepsOrder, reserveOf, roomOf, type Amounts } from "./room.ts";
+import { capacityOf, extrasOf, freeOf, keepsOrder, reserveOf, roomOf, type Amounts } from "./room.ts";
 
 /**
  * The way that a loan ended.
@@ -105,14 +105,14 @@ export function takeLoansBack(state: SchedulerState, now: number, afterPicks: nu
     const { job, loan } = run;
     if (loan === undefined) continue;
     const jobs = running.map((each) => each.job);
-    const borrowers = borrowersOf(running);
-    const room = roomOf(capacity, jobs, borrowers);
+    const extras = extrasOf(running);
+    const room = roomOf(capacity, jobs, extras);
     const reserve = reserveOf(room, job);
     /** This function tells if a borrowed resource is below 0, with more room of each resource. */
     const isShort = (more: Amounts): boolean => Object.keys(loan.amounts).some((key) => freeOf(room, key) + (reserve?.[key] ?? 0) + (more[key] ?? 0) < 0);
     const early = isShort(state.lendable ?? {});
     if (!early && now < loan.until) continue;
-    const others = new Set([...borrowers].filter((id) => id !== job.id));
+    const others = { ...extras, borrowers: new Set([...extras.borrowers].filter((id) => id !== job.id)) };
     const end = early ? "early" : isShort({}) || !keepsOrder(room, roomOf(capacity, jobs, others)) ? "expired" : "returned";
     ends.push({ tick: state.ticks, at: now, job: job.id, queue: job.queue, end, afterPicks });
     if (end === "returned") running = running.map((each) => (each === run ? { job, start: run.start } : each));

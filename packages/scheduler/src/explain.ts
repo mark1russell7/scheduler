@@ -8,7 +8,7 @@ import type { SchedulerState } from "./model.ts";
 import { POLICIES } from "./policies.ts";
 import { resolvePolicy, type PolicyRegistry, type PolicySpec, type ResolvedPolicy } from "./policy.ts";
 import { applyEvent } from "./replay.ts";
-import { borrowersOf, capacityOf, roomOf, safeOrder } from "./room.ts";
+import { capacityOf, extrasOf, roomOf, safeOrder } from "./room.ts";
 import { openJobs, startGate, tickWith } from "./tick.ts";
 
 /**
@@ -140,7 +140,7 @@ export function explain(before: SchedulerState, now: number, options: ExplainOpt
   if (typeof now !== "number" || !Number.isFinite(now)) throw new RangeError("The time of a query is a finite number.");
   const { state } = takeLoansBack(before, now);
   const running = new Map(state.running.map((run) => [run.job.id, run.job]));
-  const room = roomOf(capacityOf(state.resources), [...running.values()], borrowersOf(state.running));
+  const room = roomOf(capacityOf(state.resources), [...running.values()], extrasOf(state.running));
   const done = new Set(state.ended.filter((record) => record.done && record.end <= now).map((record) => record.id));
   const gate = startGate(state, openJobs(state, now), state.running, now);
   const starts =

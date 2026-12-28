@@ -37,6 +37,14 @@ export interface Lasting {
   readonly trees: readonly TreeRoom[];
 }
 
+/** The running jobs that have more room than the capacity gives them. A room with no such job needs no rule for them. */
+export interface Extras {
+  /** The ids of the running jobs with a loan. */
+  readonly borrowers: ReadonlySet<string>;
+  /** With `false`, no running job has a `reserve`. */
+  readonly reserves: boolean;
+}
+
 /** The room of the running jobs at one time. */
 export interface Room {
   /** The capacity of each resource. */
@@ -47,8 +55,8 @@ export interface Room {
   readonly trees: readonly TreeRoom[];
   /** The sum of the holds of the trees, for each resource. */
   readonly used: Amounts;
-  /** The ids of the running jobs with a loan. */
-  readonly borrowers: ReadonlySet<string>;
+  /** The running jobs with a loan or a reserve. */
+  readonly extras: Extras;
   /** The running jobs of the safe order: each job that does not end with no more room. Most rooms have each running job here. */
   readonly lasting: Lasting;
   /** The top jobs of the trees of `lasting` that a safe order reaches. */
@@ -120,6 +128,11 @@ function same(left: Amounts, right: Amounts): boolean {
   return true;
 }
 
+/** This function gives the good amounts of the reserve of a job, or `undefined` for a job with no reserve. */
+function ownReserve(job: Job): Amounts | undefined {
+  return job.reserve === undefined ? undefined : amountsOf(job.reserve);
+}
+
 /** This function gives the trees of a list of running jobs. A job whose parent does not run is the top job of its tree. */
 function treesOf(running: readonly Job[]): TreeRoom[] {
   const ids = new Set(running.map((job) => job.id));
@@ -145,7 +158,10 @@ function treesOf(running: readonly Job[]): TreeRoom[] {
     return { holds, claim: larger(larger(larger(needs, amountsOf(job.claim)), below.claim), holds) };
   };
   const trees: TreeRoom[] = [];
-  for (const root of roots) trees.push({ root: root.id, ...walk(root), ...(root.reserve === undefined ? {} : { reserve: amountsOf(root.reserve) }) });
+  for (const root of roots) {
+    const { holds, claim } = walk(root);
+    trees.push({ root: root.id, holds, claim, reserve: ownReserve(root) });
+  }
   // The jobs of a loop of parents have no top job. Each such job is the top job of its own tree.
   for (const job of running) if (!reached.has(job.id)) trees.push({ root: job.id, ...walk(job) });
   return trees;
@@ -162,15 +178,22 @@ function treesOf(running: readonly Job[]): TreeRoom[] {
  */
 export function safeOrder(trees: readonly TreeRoom[], capacity: Amounts): { readonly order: readonly string[]; readonly rest: readonly string[] } {
   const work: Record<string, number> = { ...capacity };
-  for (const tree of trees) for (const [key, value] of Object.entries(tree.holds)) work[key] = (work[key] ?? 0) - value;
-  const reserved = new Set(trees.flatMap((tree) => Object.entries(tree.reserve ?? {}).flatMap(([key, amount]) => (amount > 0 ? [key] : []))));
+  // The resources of the reserves. Most lists of trees have no reserve, and then there is no set.
+  let reserved: Set<string> | undefined;
+  for (const { holds, reserve } of trees) {
+    for (const [key, value] of Object.entries(holds)) work[key] = (work[key] ?? 0) - value;
+    if (reserve !== undefined) for (const key of Object.keys(reserve)) (reserved ??= new Set()).add(key);
+  }
   const order: string[] = [];
   let pending = [...trees];
   for (let moved = true; moved && pending.length > 0; ) {
     moved = false;
     const next: TreeRoom[] = [];
     for (const tree of pending) {
-      const fits = Object.entries(tree.claim).every(([key, claim]) => (claim - (tree.holds[key] ?? 0) <= 0 && !reserved.has(key)) || claim - (tree.holds[key] ?? 0) <= (work[key] ?? 0) + (tree.reserve?.[key] ?? 0));
+      const fits = Object.entries(tree.claim).every(([key, claim]) => {
+        const more = claim - (tree.holds[key] ?? 0);
+        return (more <= 0 && reserved?.has(key) !== true) || more <= (work[key] ?? 0) + (tree.reserve?.[key] ?? 0);
+      });
       if (!fits) {
         next.push(tree);
         continue;
@@ -197,11 +220,12 @@ function needsNoMore(job: Job): boolean {
   return Object.entries(amountsOf(job.claim)).every(([key, claim]) => claim <= (needs[key] ?? 0));
 }
 
-/** The list of the borrowers of a room with no loan. */
-const NO_LOANS: ReadonlySet<string> = new Set();
+/** The extras of a list of running jobs with no loan and no reserve. */
+export const NO_EXTRAS: Extras = { borrowers: new Set(), reserves: false };
 
 /** This function gives the running jobs of the safe order. It gives the same list when each job is in the order. */
-function lastingJobs(running: readonly Job[], borrowers: ReadonlySet<string>): readonly Job[] {
+function lastingJobs(running: readonly Job[], { borrowers, reserves }: Extras): readonly Job[] {
+  if (borrowers.size === 0 && !reserves) return running;
   const out = new Set(running.flatMap((job) => (borrowers.has(job.id) || (job.reserve !== undefined && needsNoMore(job)) ? [job.id] : [])));
   if (out.size === 0) return running;
   // The jobs inside such a job end before it, so they are not in the order.
@@ -217,20 +241,27 @@ function lastingJobs(running: readonly Job[], borrowers: ReadonlySet<string>): r
  *
  * @param capacity - The capacity of each resource.
  * @param running - The running jobs.
- * @param borrowers - The ids of the jobs with a loan. Only the safe order reads them. The default is no loan.
+ * @param extras - The jobs of the list with a loan or a reserve, as `extrasOf` gives them. Only the safe order reads them.
+ *   The default reads the reserves of the list, with no loan. A tick reads the extras one time, and gives them to each of its rooms.
  */
-export function roomOf(capacity: Amounts, running: readonly Job[], borrowers: ReadonlySet<string> = NO_LOANS): Room {
+export function roomOf(capacity: Amounts, running: readonly Job[], extras: Extras = running.some(hasReserve) ? { ...NO_EXTRAS, reserves: true } : NO_EXTRAS): Room {
   const trees = treesOf(running);
   const used: Record<string, number> = {};
   for (const tree of trees) addTo(used, tree.holds);
-  const jobs = lastingJobs(running, borrowers);
+  const jobs = lastingJobs(running, extras);
   const lasting = { running: jobs, trees: jobs === running ? trees : treesOf(jobs) };
-  return { capacity, running, trees, used, borrowers, lasting, finishable: new Set(safeOrder(lasting.trees, capacity).order) };
+  return { capacity, running, trees, used, extras, lasting, finishable: new Set(safeOrder(lasting.trees, capacity).order) };
 }
 
-/** This function gives the ids of the running jobs with a loan. */
-export function borrowersOf(running: readonly RunningJob[]): ReadonlySet<string> {
-  return running.some((run) => run.loan !== undefined) ? new Set(running.flatMap((run) => (run.loan === undefined ? [] : [run.job.id]))) : NO_LOANS;
+/** This function tells if a job has a reserve. */
+function hasReserve(job: Job): boolean {
+  return job.reserve !== undefined;
+}
+
+/** This function gives the running jobs with a loan or a reserve. A list with no such job gives `NO_EXTRAS`. */
+export function extrasOf(running: readonly RunningJob[]): Extras {
+  if (running.every((run) => run.loan === undefined && !hasReserve(run.job))) return NO_EXTRAS;
+  return { borrowers: new Set(running.flatMap((run) => (run.loan === undefined ? [] : [run.job.id]))), reserves: running.some((run) => hasReserve(run.job)) };
 }
 
 /**
@@ -255,24 +286,34 @@ export function freeOf(room: Room, resource: string): number {
  */
 export function reserveOf(room: Pick<Room, "running">, job: Job): Amounts | undefined {
   // Most jobs have no parent. Such a job does not read the running jobs.
-  if (typeof job.parent !== "string") return job.reserve === undefined ? undefined : amountsOf(job.reserve);
+  if (typeof job.parent !== "string") return ownReserve(job);
   const root = rootOf(room, job);
   const own = job.reserve !== undefined && (root === job.id || needsNoMore(job)) ? amountsOf(job.reserve) : undefined;
   const top = root === job.id ? undefined : room.running.find((each) => each.id === root)?.reserve;
   return top === undefined ? own : larger(own ?? {}, amountsOf(top));
 }
 
-/** This function gives the resources that do not have the amounts of a start, and the resources that are smaller than its claim. */
-function limitsOf(room: Room, draw: Amounts, claims: Amounts, reserve: Amounts | undefined): Pick<StartFacts, "short" | "over"> {
-  const short = Object.entries(draw).flatMap(([resource, amount]) => {
+/** The list of a start with no short resource, and of a start whose claim is above no capacity. Most starts have these lists. */
+const NONE: readonly never[] = [];
+
+/** This function gives the resources that do not have the amounts of a start. */
+function shortOf(room: Room, draw: Amounts, reserve: Amounts | undefined): readonly Short[] {
+  let out: Short[] | undefined;
+  for (const [resource, amount] of Object.entries(draw)) {
     const free = freeOf(room, resource) + (reserve?.[resource] ?? 0);
-    return amount <= free ? [] : [{ resource, amount, free }];
-  });
-  const over = Object.entries(claims).flatMap(([resource, claim]) => {
+    if (!(amount <= free)) (out ??= []).push({ resource, amount, free });
+  }
+  return out ?? NONE;
+}
+
+/** This function gives the resources that are smaller than the claim of a start. */
+function overOf(room: Room, claims: Amounts, reserve: Amounts | undefined): readonly Over[] {
+  let out: Over[] | undefined;
+  for (const [resource, claim] of Object.entries(claims)) {
     const capacity = (room.capacity[resource] ?? 0) + (reserve?.[resource] ?? 0);
-    return claim <= capacity ? [] : [{ resource, claim, capacity }];
-  });
-  return { short, over };
+    if (!(claim <= capacity)) (out ??= []).push({ resource, claim, capacity });
+  }
+  return out ?? NONE;
 }
 
 /** This function gives the id of the top job of a job that starts at this time: the first ancestor whose parent does not run. */
@@ -300,7 +341,7 @@ export function startFacts(room: Room, job: Job): StartFacts {
   const needs = amountsOf(job.needs);
   const tree =
     before === undefined
-      ? { root, holds: needs, claim: larger(larger(needs, amountsOf(job.claim)), needs), ...(job.reserve === undefined ? {} : { reserve: amountsOf(job.reserve) }) }
+      ? { root, holds: needs, claim: larger(larger(needs, amountsOf(job.claim)), needs), reserve: ownReserve(job) }
       : (treesOf([...room.running, job]).find((each) => each.root === root) ?? before);
   const draw: Record<string, number> = {};
   for (const [key, value] of Object.entries(tree.holds)) {
@@ -308,7 +349,7 @@ export function startFacts(room: Room, job: Job): StartFacts {
     if (more > 0) draw[key] = more;
   }
   const reserve = reserveOf(room, job);
-  return { root, draw, claim: tree.claim, ...limitsOf(room, draw, tree.claim, reserve), safe: safeStart(room, job, before, tree), ...(reserve === undefined ? {} : { reserve }) };
+  return { root, draw, claim: tree.claim, short: shortOf(room, draw, reserve), over: overOf(room, tree.claim, reserve), safe: safeStart(room, job, before, tree), reserve };
 }
 
 /** The facts of the start of one job, as `startReader` gives them. */
@@ -381,7 +422,7 @@ function smallest(reserves: readonly (Amounts | undefined)[]): Amounts | undefin
  *   This result is the same as the result of the starts of the jobs one after another.
  */
 export function groupStartFacts(room: Room, jobs: readonly Job[]): StartFacts {
-  const after = roomOf(room.capacity, [...room.running, ...jobs], room.borrowers);
+  const after = roomOf(room.capacity, [...room.running, ...jobs], jobs.some(hasReserve) ? { ...room.extras, reserves: true } : room.extras);
   const roots = new Set(jobs.map((job) => rootOf(after, job)));
   const claim: Record<string, number> = {};
   for (const tree of after.trees) if (roots.has(tree.root)) addTo(claim, tree.claim);
@@ -392,7 +433,7 @@ export function groupStartFacts(room: Room, jobs: readonly Job[]): StartFacts {
   }
   const reserve = smallest(jobs.map((job) => reserveOf(room, job)));
   const first = jobs[0];
-  return { root: first === undefined ? "" : rootOf(room, first), draw, claim, ...limitsOf(room, draw, claim, reserve), safe: keepsOrder(room, after), ...(reserve === undefined ? {} : { reserve }) };
+  return { root: first === undefined ? "" : rootOf(room, first), draw, claim, short: shortOf(room, draw, reserve), over: overOf(room, claim, reserve), safe: keepsOrder(room, after), reserve };
 }
 
 /** This function tells if the start of a job is safe. The trees are the tree of the job before the start and after it, with each running job. */

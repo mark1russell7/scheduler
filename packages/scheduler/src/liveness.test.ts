@@ -9,7 +9,7 @@ import { emptyState, stateProblems, type Job, type QueueTree, type SchedulerStat
 import { POLICIES } from "./policies.ts";
 import { policyRegistry, resolvePolicy, type PolicyDefinition, type ResolvedPolicy } from "./policy.ts";
 import { applyEvent } from "./replay.ts";
-import { borrowersOf, capacityOf, roomOf, safeOrder, startFacts } from "./room.ts";
+import { capacityOf, extrasOf, roomOf, safeOrder, startFacts } from "./room.ts";
 import { tickWith, type TickRules } from "./tick.ts";
 
 // The gate of WS-156: with nested jobs and true claims, each job starts and ends within a finite count of ticks.
@@ -240,7 +240,7 @@ function run(load: Load, policy: ResolvedPolicy, rules: TickRules = { safeOrder:
     state = result.state;
     // Each start keeps a safe order (R15). A subset of trees with a safe order has one too, so one check after the tick covers each start.
     // A job with a loan and a job that needs no more room than its reserve gives are not in the order, because each of them ends.
-    const room = roomOf(capacityOf(state.resources), state.running.map((each) => each.job), borrowersOf(state.running));
+    const room = roomOf(capacityOf(state.resources), state.running.map((each) => each.job), extrasOf(state.running));
     const unsafe = safeOrder(room.lasting.trees, room.capacity).rest;
     // The jobs hold at most the capacity, the largest reserve of a running job, and the room to lend of a resource with a loan.
     for (const { id, capacity } of state.resources) {

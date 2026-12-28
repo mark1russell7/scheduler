@@ -162,13 +162,13 @@ function walk(view: PolicyView, params: PolicyParams): Walk {
    * The rest of its room is with jobs that the queue cannot order. A later job stays in the size of that rest, together with the jobs that passed.
    * A later job takes its own reserve first, and that room is not room of the first job.
    */
-  const passesOpenHold = (head: Job, claim: Amounts, open: Amounts, reserve: Amounts): boolean => {
+  const passesOpenHold = (head: Job, claim: Amounts, open: Amounts, reserve: Amounts | undefined): boolean => {
     const back = givesBack(running.map((run) => run.job));
     const passed = running.filter((run) => run.start > head.since);
     return Object.entries(claim).every(([key, all]) => {
       const need = keeps[key];
       if (need === undefined) return true;
-      const own = reserve[key] ?? 0;
+      const own = reserve?.[key] ?? 0;
       const amount = Math.max(0, all - own);
       const left = (open[key] ?? 0) - own;
       const held = passed.reduce((sum, run) => sum + (back.get(run.job.id)?.[key] ?? 0), 0);
@@ -178,16 +178,17 @@ function walk(view: PolicyView, params: PolicyParams): Walk {
   };
 
   /** This function tells if a job after the first job can start, with the time of its loan when it borrows. The nested jobs come before the first job, so no hold stops them. It takes the room of such a job from the extra room. */
-  const passes = (unit: readonly Job[], { claim, reserve = {} }: StartFacts, open: Amounts, loanMs?: number): boolean => {
+  const passes = (unit: readonly Job[], { claim, reserve }: StartFacts, open: Amounts, loanMs?: number): boolean => {
     if (hold === undefined) return true;
     const rests = unit.map((job) => restOf(job, 0, loanMs));
     const unknown = rests.includes(undefined);
     if (unknown && !urgent(hold.head) && waited(hold.head) <= unknownWaitMs) return true;
     if (!unknown && now + Math.max(...rests.map((value) => value ?? 0)) <= (hold.time ?? now + backfillMs)) return true;
     if (hold.time === undefined) return passesOpenHold(hold.head, claim, open, reserve);
-    const takes = Object.entries(claim).map(([key, amount]) => [key, Math.max(0, amount - (reserve[key] ?? 0))] as const);
-    if (!fitsIn(Object.fromEntries(takes), rest)) return false;
-    for (const [key, amount] of takes) rest[key] = (rest[key] ?? 0) - amount;
+    // A job takes its own reserve first, and the rest of its claim comes from the extra room.
+    const takes = reserve === undefined ? claim : Object.fromEntries(Object.entries(claim).map(([key, amount]) => [key, Math.max(0, amount - (reserve[key] ?? 0))]));
+    if (!fitsIn(takes, rest)) return false;
+    for (const [key, amount] of Object.entries(takes)) rest[key] = (rest[key] ?? 0) - amount;
     return true;
   };
 
@@ -205,7 +206,7 @@ function walk(view: PolicyView, params: PolicyParams): Walk {
     if (!inner) first = false;
     const open: Record<string, number> = { ...free };
     if (!inner) for (const [key, amount] of Object.entries(kept)) open[key] = (open[key] ?? 0) - amount;
-    addTo(open, facts.reserve ?? {});
+    if (facts.reserve !== undefined) addTo(open, facts.reserve);
     const fits = fitsIn(facts.draw, open);
     const starts = (fits || startedIds.has(job.id)) && passes(unit, facts, open);
     if (startedIds.has(job.id)) {
