@@ -53,6 +53,6 @@ describe("the replay of the recorded logs of a lease broker", () => {
       ["unknownWaitMs", 86_400_000],
       ["urgentMaxPriority", -1000],
     ];
-    for (const [name, value] of changes) expect(different({ kind: "lease-queue", params: { [name]: value } }), name).toBeGreaterThan(0);
+    for (const [name, value] of changes) expect(LEASE_LOGS.some((log) => differs(log, { kind: "lease-queue", params: { [name]: value } })), name).toBe(true);
   });
 });

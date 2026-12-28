@@ -71,9 +71,25 @@ describe("the replays of the speed bench", () => {
       const picks = work();
       expect(picks.length, name).toBeGreaterThan(50);
       expect(work(), name).toEqual(picks);
-      expect(replayWork(name, engine)(), name).toEqual(picks);
     }
     expect(() => replayWork("other", engine)).toThrow(RangeError);
+  });
+
+  it("gives each new work of a name the same load", () => {
+    // This engine keeps its inputs and runs nothing, so the test costs no replay.
+    const inputsOf = (name: string): unknown[] => {
+      const inputs: unknown[] = [];
+      const keep = (...input: unknown[]): never => {
+        inputs.push(input);
+        return { picks: [], runs: [] } as never;
+      };
+      replayWork(name, { replay: keep, multiqueueReplay: keep, simulate: keep })();
+      return inputs;
+    };
+    for (const name of REPLAYS) {
+      expect(inputsOf(name).length, name).toBeGreaterThan(0);
+      expect(inputsOf(name), name).toEqual(inputsOf(name));
+    }
   });
 
   it("has a seed for each load, and the events do not come from a pick", () => {

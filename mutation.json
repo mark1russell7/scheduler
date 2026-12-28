@@ -20,33 +20,32 @@
         }
       },
       "gate": 86,
-      "parts": {
-        "tick": [
-          "src/tick.ts",
-          "src/loan.ts",
-          "src/room.ts"
-        ],
-        "rest": [
-          "src/hybrid.ts",
-          "src/last-tier.ts",
-          "src/level-policy.ts",
-          "src/model.ts",
-          "src/pace.ts",
-          "src/placement.ts",
-          "src/plan-value.ts",
-          "src/policies.ts",
-          "src/policy.ts",
-          "src/pool.ts",
-          "src/prune.ts",
-          "src/rank.ts",
-          "src/replay.ts",
-          "src/scenario-policy.ts",
-          "src/scenario-run.ts",
-          "src/scenario-score.ts",
-          "src/size.ts"
-        ]
+      "cuts": {
+        "engine": {
+          "files": [
+            "src/*.ts"
+          ],
+          "count": 3
+        }
       },
-      "gateOver": "package"
+      "gateOver": "package",
+      "staticLimits": {
+        "src/hybrid.ts": 22,
+        "src/last-tier.ts": 2,
+        "src/level-policy.ts": 8,
+        "src/model.ts": 6,
+        "src/pace.ts": 19,
+        "src/plan-value.ts": 1,
+        "src/policies.ts": 1,
+        "src/policy.ts": 8,
+        "src/pool.ts": 5,
+        "src/room.ts": 3,
+        "src/scenario-policy.ts": 33,
+        "src/scenario-run.ts": 1,
+        "src/scenario-score.ts": 35,
+        "src/tick.ts": 2,
+        "*": 0
+      }
     },
     "plan": {
       "dir": "packages/scheduler",
@@ -82,7 +81,17 @@
           "related": false
         }
       },
-      "gate": 85
+      "gate": 85,
+      "staticLimits": {
+        "src/backfill/policy.ts": 5,
+        "src/lease-queue/policy.ts": 36,
+        "src/multiqueue/policy.ts": 40,
+        "src/share/policy.ts": 22,
+        "src/single-queue/policy.ts": 40,
+        "src/state-order/policy.ts": 13,
+        "src/worth/index.ts": 2,
+        "*": 0
+      }
     },
     "simulate": {
       "dir": "packages/scheduler",
@@ -149,5 +158,7 @@
       ],
       "gate": 69
     }
-  }
+  },
+  "costs": "mutation-costs.json",
+  "planPerClock": 6.9
 }

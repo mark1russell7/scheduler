@@ -46,6 +46,12 @@ function step(before: SchedulerState, now: number = T, policy: PolicySpec = LEND
   return result;
 }
 
+/**
+ * This function gives the state in which the short job has its loan. Each test calls it for itself.
+ * A constant here runs the tick while the file loads, and then each mutant of the tick starts all tests.
+ */
+const lending = (): SchedulerState => step(LENT).state;
+
 const ids = (jobs: readonly { readonly id: string }[]): string[] => jobs.map((each) => each.id);
 
 describe("the start of a loan", () => {
@@ -110,17 +116,16 @@ describe("the start of a loan", () => {
 });
 
 describe("the end of a loan", () => {
-  const LENDING = step(LENT).state;
   const END = T + 2 * MINUTE;
 
   it("does not end before its time while the owner does not use the room", () => {
-    const { state: after, loanEnds } = step(LENDING, END - 1);
+    const { state: after, loanEnds } = step(lending(), END - 1);
     expect(loanEnds).toBeUndefined();
-    expect(after.running).toEqual(LENDING.running);
+    expect(after.running).toEqual(lending().running);
   });
 
   it("returns when the job fits in its own room, and the job runs on", () => {
-    const free = applyEvent(LENDING, { type: "end", at: END, job: "owner" });
+    const free = applyEvent(lending(), { type: "end", at: END, job: "owner" });
     const { state: after, loanEnds } = step(free, END);
     expect(loanEnds).toEqual([{ tick: 1, at: END, job: "short", queue: "q", end: "returned", afterPicks: 0 }]);
     expect(after.running).toEqual([{ job: SHORT, start: T }]);
@@ -128,7 +133,7 @@ describe("the end of a loan", () => {
   });
 
   it("expires when the job does not fit, and the job waits again with no second loan", () => {
-    const { state: after, picks, loanEnds } = step(LENDING, END);
+    const { state: after, picks, loanEnds } = step(lending(), END);
     expect(loanEnds).toEqual([{ tick: 1, at: END, job: "short", queue: "q", end: "expired", afterPicks: 0 }]);
     // The room to lend is there, and the job gets no loan again.
     expect(after.lendable).toEqual({ memory: 6 });
@@ -153,8 +158,8 @@ describe("the end of a loan", () => {
 
   it("ends early when the owner uses the room", () => {
     const at = T + MINUTE;
-    const less = applyEvent(LENDING, { type: "lendable", at, amounts: { memory: 1 } });
-    expect(step(applyEvent(LENDING, { type: "lendable", at, amounts: { memory: 2 } }), at).loanEnds).toBeUndefined();
+    const less = applyEvent(lending(), { type: "lendable", at, amounts: { memory: 1 } });
+    expect(step(applyEvent(lending(), { type: "lendable", at, amounts: { memory: 2 } }), at).loanEnds).toBeUndefined();
     const { state: after, loanEnds } = step(less, at);
     expect(loanEnds?.map((end) => [end.job, end.end, end.at])).toEqual([["short", "early", at]]);
     expect(ids(after.waiting)).toEqual(["short"]);
@@ -162,7 +167,7 @@ describe("the end of a loan", () => {
 
   it("ends early in the tick that starts a job inside the owner, after the pick", () => {
     const inner = job("inner", 7, { parent: "owner", since: T + MINUTE });
-    const { picks, state: after, loanEnds } = step({ ...LENDING, waiting: [inner] }, T + MINUTE);
+    const { picks, state: after, loanEnds } = step({ ...lending(), waiting: [inner] }, T + MINUTE);
     expect(picks.map((pick) => pick.job)).toEqual(["inner"]);
     expect(after.lendable).toEqual({ memory: 0 });
     expect(loanEnds?.map((end) => [end.job, end.end, end.afterPicks])).toEqual([["short", "early", 1]]);
@@ -170,15 +175,15 @@ describe("the end of a loan", () => {
 
   it("frees its room for the queue of the same tick", () => {
     const small = job("small", 2, { since: T + MINUTE });
-    const { picks, loanEnds } = step({ ...LENDING, waiting: [small] }, END);
+    const { picks, loanEnds } = step({ ...lending(), waiting: [small] }, END);
     expect(loanEnds).toHaveLength(1);
     expect(picks.map((pick) => pick.job)).toEqual(["small"]);
-    expect(step({ ...LENDING, waiting: [small] }, END - 1).picks).toEqual([]);
+    expect(step({ ...lending(), waiting: [small] }, END - 1).picks).toEqual([]);
   });
 
   it("lowers the room to lend by the room of a job that ends", () => {
     const other = run("other", 1);
-    const before = { ...LENDING, running: [...LENDING.running, other] };
+    const before = { ...lending(), running: [...lending().running, other] };
     expect(applyEvent(before, { type: "end", at: T, job: "other" }).lendable).toEqual({ memory: 5 });
     expect(applyEvent(before, { type: "requeue", at: T, job: "owner" }).lendable).toEqual({ memory: 0 });
     // A borrower is not in the measure.
@@ -198,8 +203,6 @@ describe("the end of a loan", () => {
 });
 
 describe("the queries of a state with loans", () => {
-  const LENDING = step(LENT).state;
-
   it("replays the loans from the events, with their ends in the result", () => {
     const events: SchedulerEvent[] = [
       { type: "submit", at: T, job: OWNER.job },
@@ -218,7 +221,7 @@ describe("the queries of a state with loans", () => {
   });
 
   it("explains that a job inside a borrower waits for the end of the loan, and gives no stuck job", () => {
-    const before = { ...LENDING, waiting: [job("inner", 1, { parent: "short" })] };
+    const before = { ...lending(), waiting: [job("inner", 1, { parent: "short" })] };
     const answer = explain(before, T);
     expect(answer.waits.map((each) => [each.job, each.reasons])).toEqual([["inner", expect.arrayContaining([{ kind: "loan", job: "short" }])]]);
     expect(answer.stuck).toEqual([]);
@@ -232,7 +235,7 @@ describe("the queries of a state with loans", () => {
     const [first] = recordTick({ ...LENT, waiting: [SHORT, { ...SHORT, id: "second" }] }, LENDS, T).records;
     expect(first?.rule.choices).toBe(2);
     const inner = job("inner", 1, { parent: "short", since: T - MINUTE });
-    const next = { ...LENDING, resources: [{ id: "memory", capacity: 13 }], waiting: [inner, job("other", 1)] };
+    const next = { ...lending(), resources: [{ id: "memory", capacity: 13 }], waiting: [inner, job("other", 1)] };
     const [other] = recordTick(next, LENDS, T).records;
     expect(other?.job).toBe("other");
     expect(other?.passed).toEqual([{ job: "inner", queue: "q", since: T - MINUTE, reasons: [{ kind: "loan", job: "short" }] }]);

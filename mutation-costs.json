@@ -1,0 +1,413 @@
+{
+  "core": {
+    "src/hybrid.ts": {
+      "run": "52351277130",
+      "segments": {
+        "import": 1596318,
+        "placeOf": 38617,
+        "argPath": 33760,
+        "formProblems": 25825,
+        "@5": 25740,
+        "leaf": 32253,
+        "keys": 160454,
+        "@8": 19213,
+        "specProblems": 156237,
+        "@10": 89341,
+        "@11": 6404,
+        "sentence": 7717,
+        "termProblems": 57921,
+        "Pick": 61765,
+        "termText": 82248,
+        "args": 80595,
+        "@17": 5919,
+        "viewMeasure": 39940,
+        "@19": 0,
+        "sequenceOf": 175433,
+        "proposalRank": 38452,
+        "@22": 0,
+        "portfolioOf": 114116,
+        "dispatchOf": 6897,
+        "compile": 37961,
+        "parts": 151112,
+        "@27": 23349,
+        "termHistory": 37960,
+        "resolveTerm": 82552,
+        "hybridPolicy": 17255,
+        "@31": 0
+      }
+    },
+    "src/last-tier.ts": {
+      "run": "52351277130",
+      "segments": {
+        "withLastTier": 359776,
+        "@2": 0
+      }
+    },
+    "src/level-policy.ts": {
+      "run": "52351277130",
+      "segments": {
+        "import": 576528,
+        "LevelBox": 0,
+        "LevelTree": 0,
+        "LevelAsk": 0,
+        "LevelStep": 0,
+        "LevelReorg": 0,
+        "policyAt": 701,
+        "levelPolicyConfig": 1723,
+        "levelPoliciesOf": 96,
+        "sumOf": 1323,
+        "leastOf": 2292,
+        "isAmount": 2316,
+        "boxProblems": 10924,
+        "floors": 4635,
+        "linkProblems": 9860,
+        "@16": 3615,
+        "@17": 0,
+        "levelProblems": 4629,
+        "@19": 1323,
+        "applyLevelStep": 5526,
+        "levelReorg": 37282,
+        "@22": 650,
+        "@23": 0
+      }
+    },
+    "src/loan.ts": {
+      "run": "52351277130",
+      "segments": {
+        "import": 0,
+        "LoansBack": 0,
+        "usedOf": 15724,
+        "lessOf": 47173,
+        "lendableAfterEnd": 123165,
+        "lendableAfterStart": 132768,
+        "takeLoansBack": 863369,
+        "back": 75986,
+        "@9": 0
+      }
+    },
+    "src/model.ts": {
+      "run": "52351277130",
+      "segments": {
+        "import": 0,
+        "@2": 0,
+        "QueueTree": 0,
+        "Job": 0,
+        "Loan": 0,
+        "RunningJob": 0,
+        "EndedJob": 0,
+        "SchedulerState": 0,
+        "ReservationRule": 0,
+        "emptyState": 432396,
+        "queuePaths": 627924,
+        "isAmount": 493238,
+        "amountProblems": 261294,
+        "loanProblems": 256036,
+        "@15": 0,
+        "treeProblems": 1148060,
+        "@17": 0,
+        "JobContext": 0,
+        "queueIds": 457466,
+        "jobContext": 657899,
+        "jobProblems": 1094245,
+        "@22": 378431,
+        "@23": 768797,
+        "@24": 1678613,
+        "@25": 0,
+        "stateProblems": 1323083,
+        "context": 292767,
+        "complete": 195895,
+        "@29": 323223,
+        "deps": 423249,
+        "@31": 317079,
+        "@32": 278476,
+        "@33": 273670,
+        "@34": 540788,
+        "joinProblems": 648624,
+        "groupProblems": 429168,
+        "@37": 0,
+        "nestingProblems": 806433,
+        "looped": 406507,
+        "groups": 2364067,
+        "@41": 0,
+        "@42": 0
+      }
+    },
+    "src/pace.ts": {
+      "run": "52351277130",
+      "segments": {
+        "import": 0,
+        "PACE_PARAMS": 1369254,
+        "PaceInput": 0,
+        "PaceBasis": 0,
+        "ruleOf": 727,
+        "paceProblems": 544,
+        "const": 5207,
+        "@8": 0,
+        "measured": 969,
+        "@10": 600,
+        "inLimits": 192,
+        "pacePlan": 3127,
+        "paceEvent": 24,
+        "@14": 0
+      }
+    },
+    "src/placement.ts": {
+      "run": "52351277130",
+      "segments": {
+        "PlacementAmounts": 0,
+        "PlacementMachine": 0,
+        "PlacementInput": 0,
+        "PlacementFit": 0,
+        "PlacementCause": 0,
+        "isAmount": 943,
+        "checkAmounts": 675,
+        "@8": 0,
+        "checkInput": 2429,
+        "@10": 405,
+        "covers": 1067,
+        "optionOf": 3562,
+        "placeJob": 5148,
+        "@14": 3380,
+        "@15": 0
+      }
+    },
+    "src/plan-value.ts": {
+      "run": "52351277130",
+      "segments": {
+        "DAY_MS": 0,
+        "PlanValueInput": 0,
+        "PlanValue": 0,
+        "tenth": 75585,
+        "sum": 194,
+        "dailyChange": 434,
+        "planValue": 172,
+        "@8": 0
+      }
+    },
+    "src/policies.ts": {
+      "run": "52351277130",
+      "segments": {
+        "import": 72066
+      }
+    },
+    "src/policy.ts": {
+      "run": "52351277130",
+      "segments": {
+        "import": 0,
+        "PickLevel": 0,
+        "PolicyView": 0,
+        "PolicyChoice": 0,
+        "PolicyDefinition": 0,
+        "PolicyRegistry": 0,
+        "POLICY_SPACE": 504463,
+        "@8": 0,
+        "examine": 544402,
+        "values": 669362,
+        "@11": 318732,
+        "policyProblems": 18126,
+        "resolvePolicy": 253895,
+        "historyOf": 36188,
+        "NO_HISTORY": 126441,
+        "policyConfig": 39735,
+        "policyOf": 80083,
+        "numberParam": 228536,
+        "@19": 0
+      }
+    },
+    "src/pool.ts": {
+      "run": "52351277130",
+      "segments": {
+        "import": 72066,
+        "PoolAccountInput": 0,
+        "PoolAccountState": 0,
+        "PoolOptions": 0,
+        "PoolForecast": 0,
+        "MAX_WINDOWS": 146977,
+        "poolAccount": 4021,
+        "weeks": 88,
+        "Tank": 0,
+        "drain": 3326,
+        "@11": 0,
+        "poolOf": 6551,
+        "PoolReadingsOptions": 0,
+        "resetKey": 64,
+        "accountsFromReadings": 117,
+        "newest": 40,
+        "paceOf": 0,
+        "PoolSummary": 0,
+        "poolSummary": 30,
+        "billions": 144412,
+        "@21": 249,
+        "@22": 0
+      }
+    },
+    "src/prune.ts": {
+      "run": "52351277130",
+      "segments": {
+        "import": 0,
+        "Pruned": 0,
+        "policyHistoryMs": 1451,
+        "pruneEnded": 27181,
+        "@5": 0
+      }
+    },
+    "src/rank.ts": {
+      "run": "52351277130",
+      "segments": {
+        "Rank": 666096,
+        "ranksBefore": 358172,
+        "@3": 0,
+        "lowestNumber": 592807,
+        "@5": 139813,
+        "lowest": 76934,
+        "@7": 38490,
+        "ranked": 182255,
+        "@9": 0
+      }
+    },
+    "src/replay.ts": {
+      "run": "52351277130",
+      "segments": {
+        "import": 0,
+        "stoppedProblems": 331366,
+        "applyEvent": 5622742,
+        "@4": 0,
+        "replay": 267273,
+        "pickDifference": 30367,
+        "@7": 0,
+        "@8": 0
+      }
+    },
+    "src/room.ts": {
+      "run": "52351277130",
+      "segments": {
+        "Amounts": 0,
+        "Lasting": 0,
+        "Extras": 0,
+        "Room": 0,
+        "Short": 0,
+        "Over": 0,
+        "StartFacts": 0,
+        "amountsOf": 1352806,
+        "@9": 0,
+        "larger": 450935,
+        "addTo": 193213,
+        "same": 684527,
+        "ownReserve": 257677,
+        "treesOf": 950730,
+        "reached": 693082,
+        "@16": 193377,
+        "safeOrder": 523389,
+        "order": 2322854,
+        "@19": 129809,
+        "capacityOf": 129554,
+        "needsNoMore": 37111,
+        "NO_EXTRAS": 761938,
+        "@23": 20749,
+        "roomOf": 497724,
+        "hasReserve": 259608,
+        "extrasOf": 752099,
+        "keepsOrder": 130428,
+        "freeOf": 259561,
+        "reserveOf": 662698,
+        "NONE": 1023633,
+        "@31": 64890,
+        "overOf": 912153,
+        "@33": 64890,
+        "rootOf": 601839,
+        "@35": 0,
+        "startFacts": 1221438,
+        "reserve": 64881,
+        "StartRead": 0,
+        "StartReader": 2689992,
+        "smallest": 54147,
+        "groupStartFacts": 103602,
+        "reserve#2": 35205,
+        "safeStart": 770314,
+        "safeAfter": 850612,
+        "@45": 0
+      }
+    },
+    "src/scenario-policy.ts": {
+      "run": "52351277130",
+      "segments": {
+        "import": 2378178,
+        "ParsedScenarioPolicy": 0,
+        "isScenarioPolicyId": 312,
+        "scenarioPolicyConfig": 446,
+        "ruleText": 249,
+        "parseScenarioPolicy": 1531,
+        "breaks": 463,
+        "scenarioPolicyOf": 124,
+        "@9": 0
+      }
+    },
+    "src/scenario-run.ts": {
+      "run": "52351277130",
+      "segments": {
+        "HOUR_MS": 72066,
+        "hours": 23,
+        "equalShares": 3918,
+        "scenarioRun": 6621,
+        "@5": 0,
+        "@6": 0
+      }
+    },
+    "src/scenario-score.ts": {
+      "run": "52351277130",
+      "segments": {
+        "ScenarioScoreFacts": 0,
+        "ScenarioScoreFact": 0,
+        "SCENARIO_SCORES": 2522310,
+        "fact": 725,
+        "scenarioScore": 508,
+        "@6": 0,
+        "@7": 0
+      }
+    },
+    "src/size.ts": {
+      "run": "52351277130",
+      "segments": {
+        "import": 127138,
+        "@2": 0,
+        "sizeProblem": 601054,
+        "@4": 0,
+        "sizeQuantile": 168702,
+        "sizeRemaining": 278997,
+        "@7": 0
+      }
+    },
+    "src/tick.ts": {
+      "run": "52351277130",
+      "segments": {
+        "import": 0,
+        "TickResult": 0,
+        "doneTimes": 389023,
+        "openJobs": 1259793,
+        "@5": 0,
+        "readyJobs": 3429,
+        "TickRules": 0,
+        "TICK_RULES": 144132,
+        "PickStep": 0,
+        "StartGate": 0,
+        "Candidate": 0,
+        "waitingGroups": 720610,
+        "neededJobs": 1390768,
+        "@14": 0,
+        "startGate": 1923273,
+        "needed": 2361300,
+        "listed": 372776,
+        "candidates": 755301,
+        "held": 972149,
+        "alone": 794602,
+        "factsOf": 171923,
+        "loanOf": 120310,
+        "@23": 24061,
+        "tickWith": 6925485,
+        "started": 947410,
+        "tick": 8163,
+        "@27": 0
+      }
+    }
+  }
+}

@@ -7,6 +7,7 @@ import {
   DISPATCH_MEASURES,
   POLICIES,
   POLICY_COMBINATORS,
+  POLICY_SPACE,
   POLICY_STAGE,
   emptyState,
   hybridPolicy,
@@ -33,7 +34,10 @@ import {
 } from "./index.ts";
 import { tickWith } from "./tick.ts";
 
-const leaf = (kind: string, params?: PolicySpec["params"]): PolicyTerm => policyTerm(params === undefined ? { kind } : { kind, params });
+/** This function gives the term of one policy, as data. The constants of this file are made while the file loads, so it does not call `policyTerm`. */
+const leaf = (kind: string, params?: PolicySpec["params"]): PolicyTerm => ({
+  config: { space: POLICY_SPACE, stages: { [POLICY_STAGE]: params === undefined ? { option: kind } : { option: kind, params } } },
+});
 const FIFO = leaf("fifo");
 const SJF = leaf("shortest-job");
 const EDF = leaf("earliest-deadline");
@@ -67,8 +71,11 @@ function viewsOf(state: SchedulerState): PolicyView[] {
   return seen;
 }
 
-/** The views of the picks of the seeded set. The later picks of a tick see running jobs and blocked jobs. */
-const views = states.flatMap(viewsOf);
+/**
+ * This function gives the views of the picks of the seeded set. The later picks of a tick see running jobs and blocked jobs.
+ * Each test calls it for itself. A constant here runs the tick while the file loads, and then each mutant of the tick starts all tests.
+ */
+const viewsOfSet = (): PolicyView[] => states.flatMap(viewsOf);
 
 /** This function gives the choice of a resolved policy on a view. */
 const choose = (policy: ResolvedPolicy, view: PolicyView): PolicyChoice | null => policy.definition.next(view, policy.params);
@@ -121,6 +128,11 @@ describe("the terms of the hybrid policies (R5)", () => {
     const stored = JSON.parse(JSON.stringify({ state, policy, events, term, picks: first.picks })) as { state: SchedulerState; policy: PolicySpec; events: SchedulerEvent[]; term: PolicyTerm; picks: typeof first.picks };
     const again = policyRegistry([...POLICIES.values(), hybridPolicy("share-then-lottery", stored.term)]);
     expect(pickDifference(stored.picks, replay(stored.state, stored.policy, stored.events, again).picks)).toBeNull();
+  });
+
+  it("is the config of one policy as data", () => {
+    expect(policyTerm({ kind: "fifo" })).toEqual(FIFO);
+    expect(policyTerm({ kind: "multiqueue", params: { agingMs: 0 } })).toEqual(leaf("multiqueue", { agingMs: 0 }));
   });
 
   it("gives a short text of a term", () => {
@@ -193,6 +205,7 @@ describe("the problems of bad terms (R5)", () => {
 
 describe("the meaning of each combinator in a pick (R5)", () => {
   it("has views of the seeded set with running jobs and blocked jobs", () => {
+    const views = viewsOfSet();
     expect(views.length).toBeGreaterThan(300);
     expect(views.filter((view) => view.running.length > 0 && (view.blocked ?? []).length > 0).length).toBeGreaterThan(30);
     for (const state of states) expect(stateProblems(state)).toEqual([]);
@@ -203,7 +216,7 @@ describe("the meaning of each combinator in a pick (R5)", () => {
     const second = resolvePolicy({ kind: "shortest-job" }, POLICIES);
     const hybrid = resolveTerm(fallback(leaf("backfill"), SJF));
     let refused = 0;
-    for (const view of views) {
+    for (const view of viewsOfSet()) {
       const head = choose(first, view);
       if (head === null) refused += 1;
       expect(jobOf(choose(hybrid, view))).toBe(jobOf(head ?? choose(second, view)));
@@ -216,7 +229,7 @@ describe("the meaning of each combinator in a pick (R5)", () => {
     const inner = resolvePolicy({ kind: "earliest-deadline" }, POLICIES);
     const hybrid = resolveTerm(sequence(leaf("fair-share"), EDF));
     let narrowed = 0;
-    for (const view of views) {
+    for (const view of viewsOfSet()) {
       const queue = view.ready.find((job) => job.id === choose(outer, view)?.job)?.queue;
       const ready = view.ready.filter((job) => job.queue === queue || (view.needed ?? []).includes(job.id));
       if (ready.length < view.ready.length) narrowed += 1;
@@ -227,7 +240,7 @@ describe("the meaning of each combinator in a pick (R5)", () => {
   });
 
   it("keeps the levels of the first pick of a sequence only for a job of its queue", () => {
-    const base = views.find((view) => view.ready.length > 0);
+    const base = viewsOfSet().find((view) => view.ready.length > 0);
     const model = base?.ready[0];
     if (base === undefined || model === undefined) throw new Error("The seeded set has no view with a ready job.");
     const a1: Job = { ...model, id: "a1", queue: "a", deps: [], parent: undefined };
@@ -250,7 +263,7 @@ describe("the meaning of each combinator in a pick (R5)", () => {
     const parts = [EDF, SJF].map((term) => resolveTerm(term));
     // The canonical order sorts the arguments by their JSON text, so earliest-deadline comes before shortest-job.
     const hybrid = resolveTerm(portfolio("oldest", SJF, EDF));
-    for (const view of views) {
+    for (const view of viewsOfSet()) {
       const proposals = parts.map((part) => jobOf(choose(part, view))).filter((job): job is string => job !== null);
       const since = (id: string): number => view.ready.find((job) => job.id === id)?.since ?? Number.POSITIVE_INFINITY;
       const oldest = proposals.reduce<string | null>((best, job) => (best === null || since(job) < since(best) ? job : best), null);
@@ -263,7 +276,7 @@ describe("the meaning of each combinator in a pick (R5)", () => {
     const parts = terms.map((term) => resolveTerm(term));
     const hybrid = resolveTerm(portfolio("vote", ...terms));
     let majority = 0;
-    for (const view of views) {
+    for (const view of viewsOfSet()) {
       const proposals = parts.map((part) => jobOf(choose(part, view)));
       const counts = new Map<string | null, number>();
       for (const job of proposals) counts.set(job, (counts.get(job) ?? 0) + 1);
@@ -280,6 +293,7 @@ describe("the meaning of each combinator in a pick (R5)", () => {
   });
 
   it("gives the pick of the argument that the measure chooses in a dispatch", () => {
+    const views = viewsOfSet();
     const parts = [FIFO, SJF, EDF].map((term) => resolveTerm(term));
     for (const measure of DISPATCH_MEASURES) {
       const limits = { ready: [1, 3], blocked: [0, 1], running: [0, 1], "oldest-wait": [3_600_000, 86_400_000], utilization: [0.25, 0.5] }[measure];
@@ -325,7 +339,7 @@ describe("the meaning of each combinator in a pick (R5)", () => {
 
   it("keeps each pick of a hybrid in the jobs that can start, so the tick takes each pick", () => {
     fc.assert(
-      fc.property(termArb(3), fc.constantFrom(...views), (term, view) => {
+      fc.property(termArb(3), fc.constantFrom(...viewsOfSet()), (term, view) => {
         const choice = choose(resolveTerm(term), view);
         if (choice !== null) expect(view.ready.map((job) => job.id)).toContain(choice.job);
       }),
@@ -360,7 +374,7 @@ describe("the distinctness of the hybrid policies (R5)", () => {
     return { id: termText(term), stage: POLICY_STAGE, outputs: Object.fromEntries(states.map((each, index) => [`s${index}`, picksOf(each, policy)])) };
   };
 
-  it.each(CURATED.map((term) => [termText(term), term] as const))("gives other picks than each of its parts on at least one state of the seeded set, for %s", (_, term) => {
+  it.each(CURATED)("gives other picks than each of its parts on at least one state of the seeded set, for %j", (term) => {
     const parts = partsOf(term);
     expect(parts.length).toBeGreaterThan(1);
     const [row] = distinctness(parts.map(hashesOf), [hashesOf(term)], { inputs });
@@ -388,10 +402,9 @@ describe("the distinctness of the hybrid policies (R5)", () => {
 
 describe("a hybrid in a registry (R5)", () => {
   const term = sequence(leaf("fair-share"), EDF);
-  const definition: PolicyDefinition = hybridPolicy("deadline-in-share", term);
 
   it("gives the picks of its term under its own kind", () => {
-    const registry = policyRegistry([...POLICIES.values(), definition]);
+    const registry = policyRegistry([...POLICIES.values(), hybridPolicy("deadline-in-share", term)]);
     for (const state of states.slice(0, 80)) {
       expect(tick(state, { kind: "deadline-in-share" }, SET_TIME, registry).picks.map((pick) => pick.job).join(" ")).toBe(picksOf(state, resolveTerm(term)));
     }
