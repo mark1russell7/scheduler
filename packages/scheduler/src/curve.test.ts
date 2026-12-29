@@ -1,5 +1,5 @@
 import { random, seedOf } from "@mark1russell7/rigor-generators";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { slope, sumByDay } from "./curve.ts";
 import { dailyChange, planValue } from "./plan-value.ts";
@@ -29,8 +29,8 @@ describe("the slope of a series", () => {
     for (const window of [0, -1, 1.5, Number.NaN, Infinity]) expect(() => slope([1, 2], window)).toThrow(new RangeError("The window of a slope needs a whole number of 1 or more."));
   });
 
-  it("has the series as its sum: the slopes with a window of 1 add up to the series again", () => {
-    fc.assert(
+  it("has the series as its sum: the slopes with a window of 1 add up to the series again", async () => {
+    await fc.assert(
       fc.property(seriesArb, (series) => {
         let sum = series[0] ?? 0;
         expect(slope(series).map((change) => (sum += change))).toEqual(series);
@@ -39,8 +39,8 @@ describe("the slope of a series", () => {
     );
   });
 
-  it("is the mean of the slopes of the single steps of its window", () => {
-    fc.assert(
+  it("is the mean of the slopes of the single steps of its window", async () => {
+    await fc.assert(
       fc.property(seriesArb, windowArb, (series, window) => {
         const steps = slope(series);
         near(slope(series, window), series.map((_, at) => {
@@ -52,8 +52,8 @@ describe("the slope of a series", () => {
     );
   });
 
-  it("is linear, and a straight line has its own rate at each entry after the first", () => {
-    fc.assert(
+  it("is linear, and a straight line has its own rate at each entry after the first", async () => {
+    await fc.assert(
       fc.property(fc.array(fc.tuple(fc.integer({ min: -500, max: 500 }), fc.integer({ min: -500, max: 500 })), { maxLength: 30 }), windowArb, fc.integer({ min: -9, max: 9 }), (pairs, window, rate) => {
         const a = slope(pairs.map(([left]) => left), window);
         const b = slope(pairs.map(([, right]) => right), window);
