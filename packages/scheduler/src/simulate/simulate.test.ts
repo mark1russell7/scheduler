@@ -1,6 +1,6 @@
 import { seedOf } from "@mark1russell7/rigor-generators";
 import { equivariant, relationProperty } from "@mark1russell7/rigor-testkit/metamorphic";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { PolicySpec } from "../policy.ts";
 import {
@@ -269,8 +269,8 @@ const inputArb: fc.Arbitrary<SimulationInput> = fc
   }));
 
 describe("the laws of the simulator", () => {
-  it("keeps p10 <= p50 <= p90 in each band", () => {
-    fc.assert(
+  it("keeps p10 <= p50 <= p90 in each band", async () => {
+    await fc.assert(
       fc.property(inputArb, (given) => {
         const result = simulate(given);
         for (const band of [...result.curve.value, ...result.curve.velocity, ...result.curve.acceleration]) {
@@ -284,8 +284,8 @@ describe("the laws of the simulator", () => {
     );
   });
 
-  it("gives the same output for the same seed", () => {
-    fc.assert(
+  it("gives the same output for the same seed", async () => {
+    await fc.assert(
       fc.property(inputArb, (given) => {
         expect(simulate({ ...given, keepRuns: true })).toEqual(simulate({ ...given, keepRuns: true }));
       }),
@@ -293,8 +293,8 @@ describe("the laws of the simulator", () => {
     );
   });
 
-  it("gives the worth 0 to a job with no value, no dependent job and no speedup edge", () => {
-    fc.assert(
+  it("gives the worth 0 to a job with no value, no dependent job and no speedup edge", async () => {
+    await fc.assert(
       fc.property(inputArb, (given) => {
         const lone: SimulationJob = { id: "lone", size: "M", value: 0, queue: "q1" };
         const result = simulate({ ...given, jobs: [...given.jobs, lone], worthOf: ["lone"] });
@@ -304,10 +304,10 @@ describe("the laws of the simulator", () => {
     );
   });
 
-  it("with one worker and fifo, never makes a group finish later with a speedup factor above 1", () => {
+  it("with one worker and fifo, never makes a group finish later with a speedup factor above 1", async () => {
     const factors = fc.double({ min: 1, max: 5, noNaN: true });
     const targets = fc.constantFrom<Speedup["target"]>({ kind: "workers" }, { kind: "queue", queue: "q1" }, { kind: "group", group: "g0" });
-    fc.assert(
+    await fc.assert(
       fc.property(inputArb, factors, targets, fc.nat({ max: 6 }), (given, factor, target, source) => {
         const jobs = [...given.jobs, { id: "z", size: 1, group: "g0", queue: "q1" }];
         const base: SimulationInput = { ...given, jobs, workers: 1, policy: FIFO, review: undefined, arrivals: [], speedups: [] };
@@ -327,7 +327,7 @@ describe("the laws of the simulator", () => {
     );
   });
 
-  it("scales the curve and the volume with the values", () => {
+  it("scales the curve and the volume with the values", async () => {
     const scale = equivariant<SimulationInput, { readonly p50: readonly number[]; readonly volume: number }, number>("a scale of each value", {
       param: fc.constantFrom(2, 4, 0.5),
       change: (given, by) => ({ ...given, jobs: given.jobs.map((job) => ({ ...job, value: (job.value ?? 0) * by })), arrivals: (given.arrivals ?? []).map((stream) => ({ ...stream, value: (stream.value ?? 0) * by })) }),
@@ -337,6 +337,6 @@ describe("the laws of the simulator", () => {
       const result = simulate(given);
       return { p50: result.curve.value.map((band) => band.p50), volume: result.volume.estimate };
     };
-    fc.assert(relationProperty(run, scale, inputArb), { numRuns: 40, seed: seedOf("simulate value scale") });
+    await fc.assert(relationProperty(run, scale, inputArb), { numRuns: 40, seed: seedOf("simulate value scale") });
   });
 });

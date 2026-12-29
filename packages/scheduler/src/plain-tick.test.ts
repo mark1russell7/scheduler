@@ -4,7 +4,7 @@
  */
 import { readFileSync } from "node:fs";
 import { seedOf } from "@mark1russell7/rigor-generators";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { PLAIN_CASES, PLAIN_NOW, PLAIN_SEED, plainCase, plainRecord, plainState, type PlainGolden } from "../test/plain-inputs.ts";
 import { stateProblems, type Job, type RunningJob, type SchedulerState } from "./model.ts";
@@ -46,8 +46,8 @@ describe("the picks of a plain tick", () => {
     expect(plainRecord((state) => tick(state, { kind }, PLAIN_NOW))).toEqual(GOLDEN.policies[kind]);
   });
 
-  it.each([...POLICIES.keys()])("are the picks of the same queue with empty reserves and no room to lend: %s", (kind) => {
-    fc.assert(
+  it.each([...POLICIES.keys()])("are the picks of the same queue with empty reserves and no room to lend: %s", async (kind) => {
+    await fc.assert(
       fc.property(stateArb, (state) => {
         const extras = withEmptyExtras(state);
         expect(stateProblems(extras)).toEqual([]);
@@ -59,8 +59,8 @@ describe("the picks of a plain tick", () => {
 });
 
 describe("the work of a plain tick", () => {
-  it("has the same room when the rules of the reserves read the running jobs", () => {
-    fc.assert(
+  it("has the same room when the rules of the reserves read the running jobs", async () => {
+    await fc.assert(
       fc.property(stateArb, ({ resources, running }) => {
         const jobs = running.map((run) => run.job);
         const plain = roomOf(capacityOf(resources), jobs);

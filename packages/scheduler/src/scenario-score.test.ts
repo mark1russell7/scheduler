@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { SCENARIO_POLICIES } from "./scenario-policy.ts";
 import { scenarioRun } from "./scenario-run.ts";
@@ -25,10 +25,10 @@ describe("the scores of a scenario", () => {
     });
   });
 
-  it("gives the number that the text of the formula tells, for each input", () => {
+  it("gives the number that the text of the formula tells, for each input", async () => {
     const above = fc.double({ min: 0.01, max: 1e6, noNaN: true });
     const facts = fc.record({ value: above, worth: above, priorityWeight: above, dependents: fc.nat(1000), workTime: above, sizeWeight: above, tokens: above });
-    fc.assert(
+    await fc.assert(
       fc.property(facts, fc.constantFrom(...SCENARIO_SCORE_IDS), (given, id) => {
         const { formula, over, under } = SCENARIO_SCORES[id];
         const names = Object.keys(given) as (keyof typeof given)[];

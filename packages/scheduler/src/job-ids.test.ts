@@ -4,7 +4,7 @@
  */
 import { seedOf } from "@mark1russell7/rigor-generators";
 import { equivariant, relationProperty } from "@mark1russell7/rigor-testkit/metamorphic";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { forwardCase, HOUR } from "../test/forward-inputs.ts";
 import { forwardProblems, forwardRun, type ForwardInput, type ForwardRun } from "./forward.ts";
@@ -54,14 +54,14 @@ interface Output {
 }
 
 describe("job ids that are keys of Object.prototype", () => {
-  it("give the same run and the same plan as other ids", () => {
+  it("give the same run and the same plan as other ids", async () => {
     const renamed = equivariant<ForwardInput, Output, ReadonlyMap<string, string>>("a new name for each job", {
       param: newNames,
       change: rename,
       map: rename,
     });
     const output = (input: ForwardInput): Output => ({ problems: forwardProblems(input), run: forwardRun(input), plan: planPicks(input) });
-    fc.assert(relationProperty(output, renamed, inputs), { numRuns: 200, seed: seedOf("job ids of Object.prototype") });
+    await fc.assert(relationProperty(output, renamed, inputs), { numRuns: 200, seed: seedOf("job ids of Object.prototype") });
   });
 
   it.each(OWN_KEYS)("check the duration of the running job %s with no planned end", (id) => {

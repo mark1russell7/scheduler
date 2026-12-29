@@ -1,5 +1,5 @@
 import { checkConfig, checkSpace, configId, enumerateSpace, spaceSize } from "@mark1russell7/strategy-space";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { emptyState, stateProblems, type Job, type SchedulerState } from "./model.ts";
 import { POLICIES } from "./policies.ts";
@@ -132,7 +132,7 @@ describe("the policies as a strategy space", () => {
     expect(configId(space, policyConfig({ kind: "multiqueue", params: { agingMs: 0 } }))).not.toBe(short);
   });
 
-  it("agrees with the check of the space on each policy", () => {
+  it("agrees with the check of the space on each policy", async () => {
     const space = policySpace(POLICIES);
     const value = fc.oneof(fc.double({ min: -10, max: 400 * DAY }), fc.integer({ min: -2, max: 120 }), fc.boolean(), fc.constant("text"));
     const estimate = fc.oneof(value, fc.constantFrom("median", "quantile", "mean"));
@@ -141,7 +141,7 @@ describe("the policies as a strategy space", () => {
       { requiredKeys: [] },
     );
     const policyArb = fc.record({ kind: fc.constantFrom(...KINDS, "multiqueue", "multiqueue", "other"), params: fc.option(params, { nil: undefined }) });
-    fc.assert(
+    await fc.assert(
       fc.property(policyArb, (policy) => {
         const mine = policyProblems(policy, POLICIES);
         expect(mine.length === 0).toBe(checkConfig(space, policyConfig(policy)).length === 0);

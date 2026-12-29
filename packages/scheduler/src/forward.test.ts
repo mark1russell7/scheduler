@@ -1,6 +1,6 @@
 import { deriveSeed, random, seedOf } from "@mark1russell7/rigor-generators";
 import { equivariant, relationProperty } from "@mark1russell7/rigor-testkit/metamorphic";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { forwardCase, HOUR } from "../test/forward-inputs.ts";
 import { forwardProblems, forwardRun, type ForwardInput, type ForwardRun } from "./forward.ts";
@@ -168,8 +168,8 @@ function depEnd(input: ForwardInput, run: ForwardRun, dep: string): number {
 const inputs = fc.nat({ max: 100_000 }).map((index) => forwardCase(index));
 
 describe("the laws of the forward run", () => {
-  it("keeps each law on seeded inputs", () => {
-    fc.assert(
+  it("keeps each law on seeded inputs", async () => {
+    await fc.assert(
       fc.property(inputs, (input) => {
         const run = forwardRun(input);
         const unit = input.unitMs ?? 1;
@@ -195,7 +195,7 @@ describe("the laws of the forward run", () => {
     );
   });
 
-  it("moves each pick by the same time when each time of the input moves", () => {
+  it("moves each pick by the same time when each time of the input moves", async () => {
     const shiftInput = (input: ForwardInput, by: number): ForwardInput => {
       const moveJob = (each: Job): Job => ({ ...each, since: each.since + by });
       const move = (record: Readonly<Record<string, number>> | undefined): Record<string, number> => Object.fromEntries(Object.entries(record ?? {}).map(([id, at]) => [id, at + by]));
@@ -223,6 +223,6 @@ describe("the laws of the forward run", () => {
       const { picks, unplanned } = forwardRun(input);
       return { picks, unplanned };
     };
-    fc.assert(relationProperty(run, shift, inputs), { numRuns: 100, seed: seedOf("WS-167 time shift") });
+    await fc.assert(relationProperty(run, shift, inputs), { numRuns: 100, seed: seedOf("WS-167 time shift") });
   });
 });

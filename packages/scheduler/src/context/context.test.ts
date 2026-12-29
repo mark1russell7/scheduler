@@ -3,7 +3,7 @@
  * 1,388 tokens a call and a cycle from 105k to 217k tokens, and a fresh worker with a growth of 2,125 tokens a call.
  */
 import { seedOf } from "@mark1russell7/rigor-generators";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
   affinityOrder,
@@ -114,8 +114,8 @@ describe("the episode model", () => {
     expect(() => episodeCost(1, { context: 1, cached: 1 }, live, PRICE, "other" as "cycle")).toThrow(RangeError);
   });
 
-  it("does not lower the cost of a fresh worker for a larger start or more calls, before the first compaction", () => {
-    fc.assert(
+  it("does not lower the cost of a fresh worker for a larger start or more calls, before the first compaction", async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 0, max: 60 }),
         fc.integer({ min: 1_000, max: 80_000 }),
@@ -184,8 +184,8 @@ describe("the closed form of a fresh worker", () => {
     expect(freshClosedForm({ ...fresh, terms: { ...terms, growth: 0 } }, live, PRICE).validUpTo).toBe(Number.POSITIVE_INFINITY);
   });
 
-  it("gives roots at which the closed form is 0 with no loss of digits, also for a small read weight", () => {
-    fc.assert(
+  it("gives roots at which the closed form is 0 with no loss of digits, also for a small read weight", async () => {
+    await fc.assert(
       fc.property(
         fc.double({ min: 1e-9, max: 1, noNaN: true }),
         fc.double({ min: 0.5, max: 4, noNaN: true }),
@@ -324,8 +324,8 @@ describe("the context plan of one job", () => {
     expect(() => contextPlanByUnit(rest, {})).toThrow(RangeError);
   });
 
-  it("takes the policy with the lowest cost for each input", () => {
-    fc.assert(
+  it("takes the policy with the lowest cost for each input", async () => {
+    await fc.assert(
       fc.property(
         fc.double({ min: 0, max: 400, noNaN: true }),
         fc.integer({ min: 0, max: 120 }),
@@ -371,8 +371,8 @@ describe("the affinity term", () => {
     expect(() => forkThreshold(PRICE, 10, 0.5, 0)).toThrow(RangeError);
   });
 
-  it("agrees with the sign of the gain for a continue and for a parent", () => {
-    fc.assert(
+  it("agrees with the sign of the gain for a continue and for a parent", async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 1, max: 400 }),
         fc.double({ min: 0, max: 1, noNaN: true }),
@@ -415,8 +415,8 @@ describe("the affinity term", () => {
     expect(() => affinityOrder(candidates, session, { weights: PRICE, spread: 1, window: 0 })).toThrow(RangeError);
   });
 
-  it("gives a permutation that keeps each candidate after the first run in its place", () => {
-    fc.assert(
+  it("gives a permutation that keeps each candidate after the first run in its place", async () => {
+    await fc.assert(
       fc.property(
         fc.array(fc.record({ band: fc.integer({ min: 0, max: 2 }), calls: fc.integer({ min: 0, max: 200 }), files: fc.subarray(["a", "b", "c", "d", "e"]) }), { maxLength: 8 }),
         fc.subarray(["a", "b", "c", "d", "e"]),

@@ -1,5 +1,5 @@
 import { random, seedOf } from "@mark1russell7/rigor-generators";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { accountsFromReadings, DAY_MS, paceOf, POOL_WEEK_MS, poolAccount, poolOf, poolSummary, poolText, resetKey, type PoolAccountInput } from "./pool.ts";
 
@@ -238,9 +238,9 @@ const inputsOf = (accounts: readonly Whole[]): PoolAccountInput[] => accounts.ma
 const hourOf = (inputs: readonly PoolAccountInput[], horizon: number): number => ((poolOf(inputs, { now: NOW, budget: 100, pace: 24, horizonMs: horizon * HOUR }).emptyAt ?? Infinity) - NOW) / HOUR;
 
 describe("the properties of the forecast", () => {
-  it("gives the empty time of a drain hour by hour, and no other order of the accounts lasts longer", () => {
+  it("gives the empty time of a drain hour by hour, and no other order of the accounts lasts longer", async () => {
     let empty = 0;
-    fc.assert(
+    await fc.assert(
       fc.property(wholeArb, fc.integer({ min: 1, max: 3 * WEEK_HOURS }), fc.nat(), (accounts, horizon, seed) => {
         const at = hourOf(inputsOf(accounts), horizon);
         const nearest = drainByHour(accounts, horizon, (open) => open.reduce<(typeof open)[number] | undefined>((best, tank) => (best === undefined || tank.reset < best.reset ? tank : best), undefined));
@@ -256,8 +256,8 @@ describe("the properties of the forecast", () => {
     expect(empty).toBeGreaterThan(100);
   });
 
-  it("does not depend on the order of the accounts, and one more token does not make it shorter", () => {
-    fc.assert(
+  it("does not depend on the order of the accounts, and one more token does not make it shorter", async () => {
+    await fc.assert(
       fc.property(wholeArb, (accounts) => {
         const inputs = inputsOf(accounts);
         const options = { now: NOW, budget: 100, pace: 24 };
@@ -269,8 +269,8 @@ describe("the properties of the forecast", () => {
     );
   });
 
-  it("gives a key inside the window, and one key for all resets of an account", () => {
-    fc.assert(
+  it("gives a key inside the window, and one key for all resets of an account", async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: 0, max: 4e12 }), fc.integer({ min: -50, max: 50 }), (at, weeks) => {
         const key = resetKey(at);
         expect(key).toBeGreaterThanOrEqual(0);

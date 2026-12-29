@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { deepFreeze, initialArb, intentsArb, scenarioOf } from "../test/support.ts";
 import { emptyState, stateProblems, type Job, type SchedulerState } from "./model.ts";
@@ -231,8 +231,8 @@ describe("the laws of the replay", () => {
   ];
   const policyArb = fc.constantFrom(...policies);
 
-  it("keeps a good state good after each event", () => {
-    fc.assert(
+  it("keeps a good state good after each event", async () => {
+    await fc.assert(
       fc.property(initialArb, policyArb, intentsArb, (initial, policy, intents) => {
         expect(stateProblems(initial)).toEqual([]);
         for (const step of scenarioOf(initial, policy, intents).steps) expect(stateProblems(step.state)).toEqual([]);
@@ -241,8 +241,8 @@ describe("the laws of the replay", () => {
     );
   });
 
-  it("gives a recorded pick history again, pick for pick, from the stored text of its inputs", () => {
-    fc.assert(
+  it("gives a recorded pick history again, pick for pick, from the stored text of its inputs", async () => {
+    await fc.assert(
       fc.property(initialArb, policyArb, intentsArb, (initial, policy, intents) => {
         // The scenario is the record: it made each tick and each fact one at a time.
         const recorded = scenarioOf(initial, policy, intents);
@@ -257,8 +257,8 @@ describe("the laws of the replay", () => {
     );
   });
 
-  it("gives the same result for two lists in sequence as for the two lists as one list", () => {
-    fc.assert(
+  it("gives the same result for two lists in sequence as for the two lists as one list", async () => {
+    await fc.assert(
       fc.property(initialArb, policyArb, intentsArb, fc.nat({ max: 40 }), (initial, policy, intents, cut) => {
         const { events } = scenarioOf(initial, policy, intents);
         const whole = replay(initial, policy, events);
@@ -271,8 +271,8 @@ describe("the laws of the replay", () => {
     );
   });
 
-  it("gives one pick for each run: a job starts again only after a return to its queue", () => {
-    fc.assert(
+  it("gives one pick for each run: a job starts again only after a return to its queue", async () => {
+    await fc.assert(
       fc.property(initialArb, policyArb, intentsArb, (initial, policy, intents) => {
         const { picks, state } = scenarioOf(initial, policy, intents);
         const starts = new Map<string, number>();

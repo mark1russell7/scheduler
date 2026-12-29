@@ -2,7 +2,7 @@
  * The worth of each item through the impact graph. The properties run over random graphs with item edges, group edges and cycles.
  */
 import { seedOf, seedsFrom } from "@mark1russell7/rigor-generators";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { savedPart, worthEdgesIn, worthOf, worthPaths, worthProblems, type WorthItem } from "./index.ts";
 
@@ -97,8 +97,8 @@ describe("the worth of an item", () => {
   });
 
   for (const seed of SEEDS) {
-    it(`gives the value times the horizon for an item with no edge (seed ${seed})`, () => {
-      fc.assert(
+    it(`gives the value times the horizon for an item with no edge (seed ${seed})`, async () => {
+      await fc.assert(
         fc.property(graphArb, fc.integer({ min: 1, max: 90 }), (items, days) => {
           worthOf(items, days).items.forEach((item, i) => {
             const source = items[i] as WorthItem;
@@ -109,8 +109,8 @@ describe("the worth of an item", () => {
       );
     });
 
-    it(`never lowers a worth when an edge comes in (seed ${seed})`, () => {
-      fc.assert(
+    it(`never lowers a worth when an edge comes in (seed ${seed})`, async () => {
+      await fc.assert(
         fc.property(graphArb, fc.nat(), edgeArb, (items, at, edge) => {
           const index = at % items.length;
           const before = worthOf(items);
@@ -121,8 +121,8 @@ describe("the worth of an item", () => {
       );
     });
 
-    it(`converges for each graph, and a gain is the sum of its edges or the limit (seed ${seed})`, () => {
-      fc.assert(
+    it(`converges for each graph, and a gain is the sum of its edges or the limit (seed ${seed})`, async () => {
+      await fc.assert(
         fc.property(graphArb, (items) => {
           const result = worthOf(items);
           const limit = total(result.items.map((item) => item.direct));
@@ -137,8 +137,8 @@ describe("the worth of an item", () => {
       );
     });
 
-    it(`gives the same worth for each order of the items (seed ${seed})`, () => {
-      fc.assert(
+    it(`gives the same worth for each order of the items (seed ${seed})`, async () => {
+      await fc.assert(
         fc.property(graphArb.chain((items) => fc.tuple(fc.constant(items), fc.shuffledSubarray(items, { minLength: items.length }))), ([items, other]) => {
           const worths = new Map(worthOf(other).items.map((item) => [item.ref, item.worth]));
           for (const item of worthOf(items).items) expect(near(worths.get(item.ref) ?? Number.NaN, item.worth)).toBe(true);
@@ -147,9 +147,9 @@ describe("the worth of an item", () => {
       );
     });
 
-    it(`gives a gain that is the sum of the paths, in a graph with no cycle and no group (seed ${seed})`, () => {
+    it(`gives a gain that is the sum of the paths, in a graph with no cycle and no group (seed ${seed})`, async () => {
       let examined = 0;
-      fc.assert(
+      await fc.assert(
         fc.property(chainArb, (items) => {
           const result = worthOf(items);
           // A gain at the limit is less than its paths.
@@ -165,8 +165,8 @@ describe("the worth of an item", () => {
       expect(examined).toBeGreaterThan(100);
     });
 
-    it(`gives edges that come in with the value that they give to their items (seed ${seed})`, () => {
-      fc.assert(
+    it(`gives edges that come in with the value that they give to their items (seed ${seed})`, async () => {
+      await fc.assert(
         fc.property(graphArb, (items) => {
           const result = worthOf(items);
           const given = new Map<string, number>();
@@ -177,8 +177,8 @@ describe("the worth of an item", () => {
       );
     });
 
-    it(`finds no problem in a good graph (seed ${seed})`, () => {
-      fc.assert(
+    it(`finds no problem in a good graph (seed ${seed})`, async () => {
+      await fc.assert(
         fc.property(graphArb, (items) => {
           expect(worthProblems(items)).toEqual([]);
         }),

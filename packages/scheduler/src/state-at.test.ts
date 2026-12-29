@@ -1,5 +1,5 @@
 import { seedOf } from "@mark1russell7/rigor-generators";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { forwardCase, HOUR } from "../test/forward-inputs.ts";
 import { deepFreeze } from "../test/support.ts";
@@ -83,8 +83,8 @@ describe("the laws of stateAt on seeded plans", () => {
   // Each case is a seeded forward input, and the times start one plan length before the start and end a day after the horizon.
   const caseArb = fc.record({ index: fc.integer({ min: 0, max: 119 }), parts: fc.array(fc.double({ min: 0, max: 1, noNaN: true }), { minLength: 2, maxLength: 12 }) });
 
-  it("has each job in exactly one place at each time, and the places of a job go in their order", () => {
-    fc.assert(
+  it("has each job in exactly one place at each time, and the places of a job go in their order", async () => {
+    await fc.assert(
       fc.property(caseArb, ({ index, parts }) => {
         const input = forwardCase(index);
         const plan = deepFreeze(planPicks(input));
@@ -119,8 +119,8 @@ describe("the laws of stateAt on seeded plans", () => {
     );
   });
 
-  it("has one job at most on each lane, and it starts no job before its dependencies are done", () => {
-    fc.assert(
+  it("has one job at most on each lane, and it starts no job before its dependencies are done", async () => {
+    await fc.assert(
       fc.property(caseArb, ({ index, parts }) => {
         const input = forwardCase(index);
         const plan = planPicks(input);

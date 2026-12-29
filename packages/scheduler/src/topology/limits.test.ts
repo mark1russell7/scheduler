@@ -1,5 +1,5 @@
 import { seedOf } from "@mark1russell7/rigor-generators";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { ciSpend, ciWorkers, memoryWorkers, mergeUps, pairCost, pairMergeUpsPerHour, poolWorkers, prCiDollars, startsWorkers, workerLimits, type CiBudget } from "./index.ts";
 
@@ -14,8 +14,8 @@ describe("the limits of the workers", () => {
     expect(() => ciWorkers({ ...budget(6, 0.2), workers: 1 })).toThrow(RangeError);
   });
 
-  it("gives a CI spend at N_ci equal to the target of a day", () => {
-    fc.assert(
+  it("gives a CI spend at N_ci equal to the target of a day", async () => {
+    await fc.assert(
       fc.property(
         fc.double({ min: 0.1, max: 20, noNaN: true }),
         fc.double({ min: 0, max: 5, noNaN: true }),

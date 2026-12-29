@@ -1,6 +1,6 @@
 import { seedOf } from "@mark1russell7/rigor-generators";
 import { distinctness, type OutputHashes } from "@mark1russell7/strategy-space";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { setArb } from "../../test/policy-sets.ts";
 import { emptyState, stateProblems, type EndedJob, type Job, type QueueTree, type SchedulerState } from "../model.ts";
@@ -116,8 +116,9 @@ describe("the single-queue policies (R5)", () => {
   });
 });
 
+const states = await fc.sample(setArb, { numRuns: 300, seed: seedOf("single-queue distinctness") });
+
 describe("the distinctness of the registered policies (R5)", () => {
-  const states = fc.sample(setArb, { numRuns: 300, seed: seedOf("single-queue distinctness") });
   const inputs = states.map((_, index) => `s${index}`);
   /** This function gives the picks of one tick of each state of the set under a policy, as one text for each state. */
   const hashesOf = (kind: string): OutputHashes => ({

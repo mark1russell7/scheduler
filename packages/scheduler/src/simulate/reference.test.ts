@@ -3,7 +3,7 @@
  * the time 0 and calls the general tick. The answers of the shared function have the same bytes as a simulation of each changed input.
  */
 import { canonicalJson, random } from "@mark1russell7/rigor-generators";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import * as reference from "../../test/reference-run.ts";
 import { resultHash, simulationGolden } from "../../test/simulation-golden.ts";
@@ -52,9 +52,9 @@ describe("a run of the simulator", () => {
     expect(new Set(inputs.map((input) => input.policy.kind)).size).toBe(new Set(INPUT_POLICIES.map((policy) => policy.kind)).size);
   });
 
-  it.each(INPUT_POLICIES)("has the bytes of the reference run, also for the worth and for other speedup edges, with the policy %j", (spec) => {
+  it.each(INPUT_POLICIES)("has the bytes of the reference run, also for the worth and for other speedup edges, with the policy %j", async (spec) => {
     const policy = resolvePolicy(spec, POLICIES);
-    fc.assert(
+    await fc.assert(
       fc.property(seedArb, (seed) => {
         const input = simulationInput(seed, spec);
         const plan = runPlan(input);
@@ -120,8 +120,8 @@ describe("a policy of a host", () => {
 });
 
 describe("simulateSpeedups", () => {
-  it("gives the bytes of a simulation of each changed input", () => {
-    fc.assert(
+  it("gives the bytes of a simulation of each changed input", async () => {
+    await fc.assert(
       fc.property(seedArb, (seed) => {
         const input = { ...simulationInput(seed), keepRuns: true };
         const variants = variantsOf(input);
