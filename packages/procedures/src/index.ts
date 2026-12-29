@@ -67,6 +67,8 @@ export {
   sizeFitOutputSchema,
 } from "./simulate.ts";
 export type { SimulateCompareInput, SimulateCompareResult, SimulateReplayInput, SimulateSpeedupsInput, SizeFitInput } from "./simulate.ts";
+export { schedulerSlope, slopeInputSchema, slopeOutputSchema } from "./slope.ts";
+export type { SlopeInput, SlopeOutput } from "./slope.ts";
 export { schedulerWorth, worthInputSchema, worthOutputSchema } from "./worth.ts";
 export type { WorthCallInput, WorthCallResult, WorthDetail } from "./worth.ts";
 export { OTHER_POLICY, POLICY_ATTRIBUTE, PROCEDURE_ATTRIBUTE, SCHEDULER_METRICS, SCHEDULER_SCOPE, policyId } from "./telemetry.ts";

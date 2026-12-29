@@ -31,6 +31,7 @@ The package is not on npm at this time: `"private": true` in its `package.json` 
 | `scheduler.pool` | `accounts`, `now`, `budget`, `pace`, and an optional `horizonMs`, `weekMs` and `slackMs` | The capacity that is left in the weekly windows of the accounts, and the time at which it is empty: the value of `poolOf`. |
 | `scheduler.poolAccounts` | `readings`, `now`, and an optional `lastUse`, `keepMs` and `weekMs` | `accounts`: the value of `accountsFromReadings`. It is an input of `scheduler.pool`. |
 | `scheduler.planValue` | `shipped`: the end and the value of each job, `start`, `days` | The value curve of a plan, its velocity and its acceleration: the value of `planValue`. |
+| `scheduler.slope` | `series`, and the optional `window` | `slope`: the change for each step over the window, the value of the function `slope`. The slope of a value curve is its velocity. |
 | `scheduler.levelCheck` | `policies` and `boxes` | The problems of a tree of boxes: the value of `levelProblems`. An empty list is a good tree. |
 | `scheduler.levelReorg` | `tree` and `ask` | The steps that let one share of a box grow: the value of `levelReorg`. |
 | `scheduler.scenarioRun` | `policy`: the policy that `scheduler.scenarioPolicy` gives, `tree`: the tree of the queues | The policy of the engine and the tree of queues for `scheduler.forward`: the value of `scenarioRun`. |
@@ -102,7 +103,7 @@ Those of `scheduler.levelCheck` and `scheduler.levelReorg` have the counts of th
 
 The span and the log record of `scheduler.pace` have the count of the readings, the count of the units, the use and the lead. Those of `scheduler.scenarioRun` have the count of the top queues and of the params, and no policy id. Those of `scheduler.scenarioScores` have the count of the jobs and the count of the scores of 0.
 
-The span and the log record of `scheduler.pool` have the counts of the accounts and of the unknown accounts. They also have the capacity and the tokens that are left. `scheduler.pool.empty` is 1 when the pool is empty inside the horizon. Those of `scheduler.poolAccounts` have the counts of the readings and the accounts. Those of `scheduler.planValue` have the count of the jobs, the days and the total value. No signal of a good call holds the id of an account.
+The span and the log record of `scheduler.pool` have the counts of the accounts and of the unknown accounts. They also have the capacity and the tokens that are left. `scheduler.pool.empty` is 1 when the pool is empty inside the horizon. Those of `scheduler.poolAccounts` have the counts of the readings and the accounts. Those of `scheduler.planValue` have the count of the jobs, the days and the total value. Those of `scheduler.slope` have the count of the entries and the window. No signal of a good call holds the id of an account.
 
 The span and the log record of `scheduler.multiqueue` have the policy id `multiqueue`. They have the count of the queues, of the first queues, of the candidates and of the picks. The counts `scheduler.picks.urgent`, `scheduler.picks.overdue` and `scheduler.picks.share` tell the rule that gave the picks. No signal of a good call holds the id of a queue or a candidate.
 

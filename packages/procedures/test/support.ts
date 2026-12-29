@@ -19,6 +19,7 @@ import {
   replay,
   scenarioRun,
   scenarioScore,
+  slope,
   stateAt,
   tick,
   type ForwardInput,
@@ -39,7 +40,7 @@ import { contextChoice, simulateTopologies, type ContextTerms, type TopologyInpu
 import { compareSimulations, fitSizeLaws, replaySimulation, simulate, simulateSpeedups, type SimulationInput } from "@mark1russell7/scheduler/simulate";
 import { compareLoads, runLoad, type LoadInput } from "@mark1russell7/scheduler/load";
 import { worthEdgesIn, worthOf, worthPaths, type WorthItem } from "@mark1russell7/scheduler/worth";
-import type { AffinityInput, CompareInput, ContextChoiceInput, ExplainInput, LoadCompareInput, MultiqueueCallInput, ParentsInput, PoolAccountsInput, PoolInput, ReplayInput, ScenarioPolicyInput, ScenarioRunInput, ScenarioScoresInput, SimulateCompareInput, SimulateSpeedupsInput, SizeFitInput, StateInput, TableInput, TickInput, WorthCallInput } from "../src/index.ts";
+import type { AffinityInput, CompareInput, ContextChoiceInput, ExplainInput, LoadCompareInput, MultiqueueCallInput, ParentsInput, PoolAccountsInput, PoolInput, ReplayInput, ScenarioPolicyInput, ScenarioRunInput, ScenarioScoresInput, SimulateCompareInput, SimulateSpeedupsInput, SizeFitInput, SlopeInput, StateInput, TableInput, TickInput, WorthCallInput } from "../src/index.ts";
 
 /** A text of the input. The signals of a good call do not hold it. */
 export const PRIVATE_TEXT = "synthetic-private-text";
@@ -161,7 +162,7 @@ const contextChoiceInput: ContextChoiceInput = { calls: 40, context: { ...contex
  * The policy ids are the value of the attribute `scheduler.policy` of a good call, or `undefined` for a call with no policy.
  */
 export interface Case {
-  readonly name: "tick" | "replay" | "explain" | "forward" | "picks" | "plan" | "compare" | "state" | "place" | "table" | "scenarioPolicy" | "contextPlan" | "affinity" | "parents" | "topology" | "contextChoice" | "pace" | "pool" | "poolAccounts" | "planValue" | "load" | "loadCompare" | "scenarioRun" | "scenarioScores" | "levelCheck" | "levelReorg" | "multiqueue" | "multiqueueReplay" | "worth" | "simulate" | "simulateCompare" | "simulateSpeedups" | "simulateReplay" | "sizeFit" | "prune";
+  readonly name: "tick" | "replay" | "explain" | "forward" | "picks" | "plan" | "compare" | "state" | "place" | "table" | "scenarioPolicy" | "contextPlan" | "affinity" | "parents" | "topology" | "contextChoice" | "pace" | "pool" | "poolAccounts" | "planValue" | "slope" | "load" | "loadCompare" | "scenarioRun" | "scenarioScores" | "levelCheck" | "levelReorg" | "multiqueue" | "multiqueueReplay" | "worth" | "simulate" | "simulateCompare" | "simulateSpeedups" | "simulateReplay" | "sizeFit" | "prune";
   readonly policyIds?: string | readonly string[];
   readonly input: object;
   readonly expected: () => unknown;
@@ -203,6 +204,7 @@ const poolAccountsInput: PoolAccountsInput = {
   now: DAY_MS,
   lastUse: DAY_MS,
 };
+const slopeInput: SlopeInput = { series: [1, 3, 3, 9], window: 2 };
 const planValueInput: PlanValueInput = { shipped: [{ at: 0, value: 1 }, Object.assign({ at: DAY_MS, value: 2.5 }, { job: PRIVATE_TEXT })], start: 0, days: 3 };
 
 /** A host with two shares. The private text is the id of a share. */
@@ -463,6 +465,13 @@ export const CASES: readonly Case[] = [
     expected: () => planValue(planValueInput),
     refused: { ...planValueInput, days: -1 },
     counts: { "scheduler.jobs": 2, "scheduler.value.days": 3, "scheduler.value.total": 3.5 },
+  },
+  {
+    name: "slope",
+    input: slopeInput,
+    expected: () => ({ slope: slope(slopeInput.series, slopeInput.window) }),
+    refused: { ...slopeInput, window: 0 },
+    counts: { "scheduler.slope.entries": 4, "scheduler.slope.window": 2 },
   },
   {
     name: "levelCheck",

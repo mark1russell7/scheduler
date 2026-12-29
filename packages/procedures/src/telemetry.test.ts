@@ -75,7 +75,8 @@ describe("the telemetry of a call", () => {
     expect(records[0]?.spanContext).toMatchObject({ traceId: span?.spanContext().traceId, spanId: span?.spanContext().spanId });
   });
 
-  it.each(CASES)("writes no text of the input of a good call: scheduler.$name", async ({ name, input }) => {
+  // The input of `scheduler.slope` has numbers only, so it has no text to keep out.
+  it.each(CASES.filter(({ name }) => name !== "slope"))("writes no text of the input of a good call: scheduler.$name", async ({ name, input }) => {
     expect(JSON.stringify(input)).toContain(PRIVATE_TEXT);
     await call(name, input);
     for (const { name: spanName, attributes, events, status } of await capture.spans()) {
