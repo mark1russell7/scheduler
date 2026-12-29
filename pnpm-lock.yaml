@@ -199,8 +199,8 @@ importers:
         specifier: ^0.4.0
         version: 0.4.3(@swc/core@1.16.32)(dependency-cruiser@18.9.1)
       '@mark1russell7/code-shape':
-        specifier: ^0.0.4
-        version: 0.0.4
+        specifier: ^0.0.5
+        version: 0.0.5
       '@mark1russell7/conventions':
         specifier: ^0.70.0
         version: 0.70.1
@@ -1042,6 +1042,10 @@ packages:
 
   '@mark1russell7/code-shape@0.0.4':
     resolution: {integrity: sha512-z/YDqwiJeAsVWqDOlhBEPninUC7k1veZsQwA0YNGIJ0JW4oywzL9fHAsmUzbCmEc8Ym8/AwJYH/MlhBTQaL/Iw==}
+    engines: {node: '>=22'}
+
+  '@mark1russell7/code-shape@0.0.5':
+    resolution: {integrity: sha512-f8J2nxx3089kDoDhfM/pbm+f/XV/sHnKerEENqZkLURGT1Ji16NhbPgr76wcMTZzDJcqrbcTmmqEDOe64J6JBg==}
     engines: {node: '>=22'}
 
   '@mark1russell7/coeval@0.38.3':
@@ -3671,6 +3675,8 @@ snapshots:
   '@mark1russell7/code-shape@0.0.2': {}
 
   '@mark1russell7/code-shape@0.0.4': {}
+
+  '@mark1russell7/code-shape@0.0.5': {}
 
   '@mark1russell7/coeval@0.38.3(zod@4.6.7)':
     dependencies:
