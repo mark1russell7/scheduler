@@ -1,7 +1,7 @@
 /**
  * The tests of the index of the open jobs, and the gate of the work of one run. The gate counts reads, so it needs no clock.
  */
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { emptyState, type Job } from "../model.ts";
 import { POLICIES } from "../policies.ts";
@@ -63,9 +63,9 @@ describe("the index of the open jobs", () => {
     expect([index.waiting, ids(index, 4)]).toEqual([4, ["a", "b", "e"]]);
   });
 
-  it("gives the same open jobs as a read of each dependency of the queue, after each step", () => {
+  it("gives the same open jobs as a read of each dependency of the queue, after each step", async () => {
     const depsArb = fc.array(fc.uniqueArray(fc.nat(11), { maxLength: 3 }), { minLength: 40, maxLength: 40 });
-    fc.assert(
+    await fc.assert(
       fc.property(depsArb, fc.array(stepArb, { minLength: 1, maxLength: 30 }), (deps, steps) => {
         const index = new OpenIndex();
         const shipped = new Map<string, number>();

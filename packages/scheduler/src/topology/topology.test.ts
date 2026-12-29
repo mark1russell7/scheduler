@@ -7,7 +7,7 @@
  * - Monotonic relations, the rule of the context choice, and the episode model of a long session.
  */
 import { canonicalHash, seedOf } from "@mark1russell7/rigor-generators";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { episodeCost as contextEpisodeCost } from "../context/index.ts";
 import { CALLS, CONTEXT, METER, NO_VARIANCE, PRICE_1H, PRICE_5M, UNITS } from "../../test/topology-fixture.ts";
@@ -47,8 +47,8 @@ const WORKER_START = { context: CONTEXT.worker.start, cached: CONTEXT.worker.cac
 /** This function sums the calls of an episode one by one, with no closed form. */
 const byCalls = (calls: number, start: { context: number; cached: number }, growth: GrowthTerms, weights: TokenWeights): number => sum(episodeCalls(calls, start, growth, CONTEXT.cap, weights));
 
-it("gives the same total as the episode cost of the entry /context, for each start, growth, head and cap", () => {
-  fc.assert(
+it("gives the same total as the episode cost of the entry /context, for each start, growth, head and cap", async () => {
+  await fc.assert(
     fc.property(
       fc.double({ min: 0, max: 400, noNaN: true }),
       fc.record({ context: fc.integer({ min: 0, max: 250_000 }), cached: fc.double({ min: 0, max: 1, noNaN: true }) }),
@@ -114,9 +114,9 @@ describe("the episode model of a long live session", () => {
     expect(episodeCost(2_000, { context: CONTEXT.cap.post, cached: 1 }, CONTEXT.live, CONTEXT.cap, PRICE_5M).beforeCap).toBe(81);
   });
 
-  it("equals the sum of its calls one by one, also with a head, and its parts add up to the total", () => {
+  it("equals the sum of its calls one by one, also with a head, and its parts add up to the total", async () => {
     const growthArb = fc.record({ growth: fc.integer({ min: 200, max: 6_000 }), output: fc.integer({ min: 0, max: 2_000 }) });
-    fc.assert(
+    await fc.assert(
       fc.property(
         fc.integer({ min: 0, max: 400 }),
         fc.integer({ min: 0, max: 230_000 }),
@@ -168,8 +168,8 @@ describe("the closed forms on the fixture with no variance", () => {
     }
   });
 
-  it("gives roots at which Δ(n) is 0, for each set of weights", () => {
-    fc.assert(
+  it("gives roots at which Δ(n) is 0, for each set of weights", async () => {
+    await fc.assert(
       fc.property(fc.double({ min: 1e-9, max: 1, noNaN: true }), fc.double({ min: 1, max: 3, noNaN: true }), fc.double({ min: 0, max: 10, noNaN: true }), (read, write, output) => {
         const form = freshClosedForm(CONTEXT, { read, write, output });
         const scale = Math.abs(form.startExcess) + Math.abs(form.secondCall) + form.curvature;
@@ -257,8 +257,8 @@ describe("the pair law", () => {
     expect(countPairMergeUps(1, law, load, 100)).toBe(0);
   });
 
-  it("gives more merge-ups for a larger b1, and more for more sessions", () => {
-    fc.assert(
+  it("gives more merge-ups for a larger b1, and more for more sessions", async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: 1, max: 8 }), fc.double({ min: 0, max: 2, noNaN: true }), fc.double({ min: 0, max: 2, noNaN: true }), (sessions, b1, more) => {
         const low = countPairMergeUps(sessions, { ...law, perSharing: b1 }, load, 24);
         const high = countPairMergeUps(sessions, { ...law, perSharing: b1 + more }, load, 24);
@@ -316,8 +316,8 @@ describe("the determinism of a run", () => {
 describe("the monotonic relations", () => {
   const weightsArb = fc.constantFrom(PRICE_5M, PRICE_1H, METER);
 
-  it("gives a T4 cost that a larger start context does not lower, before the first compaction of the worker", () => {
-    fc.assert(
+  it("gives a T4 cost that a larger start context does not lower, before the first compaction of the worker", async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: 0, max: 150_000 }), fc.integer({ min: 0, max: 50_000 }), fc.integer({ min: 1, max: 300 }), weightsArb, (start, more, calls, weights) => {
         const at = (context: number): number => freshCost(calls, { ...CONTEXT, worker: { ...CONTEXT.worker, start: context } }, weights).total;
         const before = Math.ceil((CONTEXT.cap.cap - (start + more)) / CONTEXT.worker.growth);
@@ -328,8 +328,8 @@ describe("the monotonic relations", () => {
     );
   });
 
-  it("gives a T4 cost that a larger cold-call ratio does not lower, at each length", () => {
-    fc.assert(
+  it("gives a T4 cost that a larger cold-call ratio does not lower, at each length", async () => {
+    await fc.assert(
       fc.property(fc.double({ min: 0.2, max: 3, noNaN: true }), fc.double({ min: 0, max: 2, noNaN: true }), fc.integer({ min: 0, max: 600 }), weightsArb, (kappa, more, calls, weights) => {
         const at = (ratio: number): number => freshCost(calls, { ...CONTEXT, coldCalls: { fresh: ratio } }, weights).total;
         expect(at(kappa + more)).toBeGreaterThanOrEqual(at(kappa) - 1e-6);
@@ -338,8 +338,8 @@ describe("the monotonic relations", () => {
     );
   });
 
-  it("gives a coordination cost of the simulator that a larger b1 does not lower", () => {
-    fc.assert(
+  it("gives a coordination cost of the simulator that a larger b1 does not lower", async () => {
+    await fc.assert(
       fc.property(fc.double({ min: 0, max: 2, noNaN: true }), fc.double({ min: 0, max: 2, noNaN: true }), (b1, more) => {
         const at = (perSharing: number): readonly TopologyRow[] => {
           const coordination = NO_VARIANCE.coordination;
@@ -362,8 +362,8 @@ describe("the rule of the context choice for one item", () => {
   /** The context policy of each preset of the check. */
   const presetOf = { continue: "T3", clear: "T7", fresh: "T4", fork: "T8" } as const;
 
-  it("agrees with the cheapest preset of the simulator for one item", () => {
-    fc.assert(
+  it("agrees with the cheapest preset of the simulator for one item", async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 1, max: 400 }),
         fc.constantFrom(PRICE_5M, PRICE_1H, METER),

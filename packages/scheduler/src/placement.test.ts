@@ -1,5 +1,5 @@
 import { seedOf } from "@mark1russell7/rigor-generators";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { deepFreeze } from "../test/support.ts";
 import { placeJob, type PlacementInput, type PlacementMachine } from "./placement.ts";
@@ -63,7 +63,7 @@ describe("placeJob", () => {
     expect(() => place([machine("a", { copyMs: Number.NaN })])).toThrow("a copy time");
   });
 
-  it("holds its rules on random pools", () => {
+  it("holds its rules on random pools", async () => {
     const amounts = fc.record({ memory: fc.integer({ min: 0, max: 8 }), cpu: fc.integer({ min: 0, max: 4 }) });
     const zone = fc.constantFrom(undefined, "inner", "outer");
     const machines = fc.uniqueArray(
@@ -71,7 +71,7 @@ describe("placeJob", () => {
       { minLength: 1, maxLength: 5, selector: ({ id }) => id },
     );
     const seen = new Set<string>();
-    fc.assert(
+    await fc.assert(
       fc.property(machines, amounts, zone, (pool, needs, jobZone) => {
         const job = { home: pool[0]?.id ?? "", needs, zone: jobZone };
         const input = deepFreeze({ job, machines: pool });

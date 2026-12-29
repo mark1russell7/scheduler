@@ -1,5 +1,5 @@
 import { seedOf } from "@mark1russell7/rigor-generators";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { forwardRun } from "../forward.ts";
 import { emptyState, stateProblems, type Job, type QueueTree, type Resource, type RunningJob, type SchedulerState } from "../model.ts";
@@ -213,10 +213,10 @@ const stateArb: fc.Arbitrary<SchedulerState> = fc
   });
 
 describe("the reservation of the backfill policy", () => {
-  it("never moves the shadow time of the head later with a pick after the head", () => {
+  it("never moves the shadow time of the head later with a pick after the head", async () => {
     const params = resolvePolicy(BACKFILL, POLICIES).params;
     let checked = 0;
-    fc.assert(
+    await fc.assert(
       fc.property(stateArb, (before) => {
         expect(stateProblems(before)).toEqual([]);
         const steps = decisions(before, { unitMs: HOUR });
@@ -239,8 +239,8 @@ describe("the reservation of the backfill policy", () => {
     expect(checked).toBeGreaterThan(20);
   });
 
-  it("gives the picks of first in first out when each job needs one slot, because no job is blocked while a slot is free", () => {
-    fc.assert(
+  it("gives the picks of first in first out when each job needs one slot, because no job is blocked while a slot is free", async () => {
+    await fc.assert(
       fc.property(stateArb, (generated) => {
         const before = { ...generated, waiting: generated.waiting.map((each) => ({ ...each, needs: { slot: 1 } })) };
         expect(tick(before, BACKFILL, T).picks).toEqual(tick(before, { kind: "fifo" }, T).picks);
@@ -259,11 +259,11 @@ const groupedArb: fc.Arbitrary<SchedulerState> = fc.tuple(stateArb, fc.integer({
 }));
 
 describe("the reservations of the conservative backfill policy", () => {
-  it("does not move the reservation of a waiting job later with a pick", () => {
+  it("does not move the reservation of a waiting job later with a pick", async () => {
     const params = resolvePolicy(CONSERVATIVE, POLICIES).params;
     let checked = 0;
     let passed = 0;
-    fc.assert(
+    await fc.assert(
       fc.property(groupedArb, (before) => {
         expect(stateProblems(before)).toEqual([]);
         const steps = decisions(before, { unitMs: HOUR }, CONSERVATIVE_BACKFILL_POLICY);
@@ -291,8 +291,8 @@ describe("the reservations of the conservative backfill policy", () => {
     expect(passed).toBeGreaterThan(40);
   });
 
-  it("gives other picks than the EASY backfill policy in some seeded states", () => {
-    const states = fc.sample(stateArb, { numRuns: 1000, seed: seedOf("conservative and easy") });
+  it("gives other picks than the EASY backfill policy in some seeded states", async () => {
+    const states = await fc.sample(stateArb, { numRuns: 1000, seed: seedOf("conservative and easy") });
     const differ = states.filter((before) => {
       const picks = (policy: PolicySpec): string[] => tick(before, policy, T).picks.map((pick) => pick.job);
       return JSON.stringify(picks(BACKFILL)) !== JSON.stringify(picks(CONSERVATIVE));

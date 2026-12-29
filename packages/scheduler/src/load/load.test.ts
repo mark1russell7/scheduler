@@ -2,7 +2,7 @@
  * The seeded load of a shared machine. The properties run over random loads, and small loads with fixed numbers hold each number of the score.
  */
 import { seedOf, seedsFrom } from "@mark1russell7/rigor-generators";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { POLICIES } from "../policies.ts";
 import type { PolicyDefinition } from "../policy.ts";
@@ -75,8 +75,8 @@ describe("the jobs of a load", () => {
     expect(loadJobs({ ...load, seed: 8 })).not.toEqual(loadJobs(load));
   });
 
-  it("keeps the first jobs with a longer horizon, and the jobs of a stream with one more stream", () => {
-    fc.assert(
+  it("keeps the first jobs with a longer horizon, and the jobs of a stream with one more stream", async () => {
+    await fc.assert(
       fc.property(fc.nat(), fc.integer({ min: 1, max: 60 }), (seed, minutes) => {
         const long = loadJobs({ ...load, seed });
         const horizonMs = minutes * MINUTE;
@@ -123,8 +123,8 @@ describe("the jobs of a load", () => {
 });
 
 describe("a run of a load", () => {
-  it("holds the leases inside each capacity, and starts each job after its arrival, for each policy", () => {
-    fc.assert(
+  it("holds the leases inside each capacity, and starts each job after its arrival, for each policy", async () => {
+    await fc.assert(
       fc.property(fc.nat(), fc.constantFrom(...POLICY_LIST), (seed, { policy, reservation }) => {
         const input = { ...load, seed, policy, reservation: reservation ?? undefined, horizonMs: HOUR };
         const run = runLoad(input);

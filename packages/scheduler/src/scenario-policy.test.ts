@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { seedOf } from "@mark1russell7/rigor-generators";
 import { checkConfig, checkSpace, configId, enumerateSpace, paramProblem, spaceSize } from "@mark1russell7/strategy-space";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { POLICY_STAGE } from "./policy.ts";
 import {
@@ -70,10 +70,10 @@ describe("the policies of a scenario as a strategy space", () => {
     });
   });
 
-  it("finds a problem in a block exactly when the config check of the space finds a break", () => {
+  it("finds a problem in a block exactly when the config check of the space finds a break", async () => {
     const names = ["agingHours", "windowHours", "values", "speed"];
     const value = fc.oneof(fc.double({ min: -10, max: 10_000, noNaN: false }), fc.constantFrom("priors", "measured", "guess"), fc.constant(null), fc.boolean());
-    fc.assert(
+    await fc.assert(
       fc.property(fc.constantFrom(...SCENARIO_POLICIES), fc.dictionary(fc.constantFrom(...names), value, { maxKeys: 3 }), (id, params) => {
         const parsed = parseScenarioPolicy({ id, params });
         const breaks = checkConfig(SCENARIO_POLICY_SPACE, scenarioPolicyConfig({ id, params }));

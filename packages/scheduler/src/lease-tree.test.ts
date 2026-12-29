@@ -1,5 +1,5 @@
 import { seedOf } from "@mark1russell7/rigor-generators";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { blocksItself, deadlockStep, drawnOf, drawOf, footOf, heldNodes, isStuck, unusedOf, type TreeFacts, type Waiter, type WaitNode } from "./lease-tree.ts";
 
@@ -56,11 +56,11 @@ describe("the room of a lease tree", () => {
     expect(unusedOf("a", factsOf(loop))).toBe(0);
   });
 
-  it("counts each tree one time: the unused holds of a tree are the room of its root less the uses and the lent rooms", () => {
+  it("counts each tree one time: the unused holds of a tree are the room of its root less the uses and the lent rooms", async () => {
     const forest = fc
       .array(fc.record({ parent: fc.nat(), root: fc.boolean(), hold: fc.integer({ min: 0, max: 4000 }), used: fc.integer({ min: 0, max: 6000 }), lent: fc.integer({ min: 0, max: 1000 }) }), { minLength: 1, maxLength: 20 })
       .map((rows) => rows.map((row, i): Node => ({ id: `n${i}`, parent: i === 0 || row.root ? null : `n${row.parent % i}`, hold: row.hold, used: row.used, lent: row.lent })));
-    fc.assert(
+    await fc.assert(
       fc.property(forest, (nodes) => {
         const facts = factsOf(nodes);
         const unused = nodes.reduce((sum, node) => sum + unusedOf(node.id, facts), 0);
@@ -95,9 +95,9 @@ describe("the draw of an inner lease", () => {
     expect(fits).toMatchObject({ room: 950, fits: true, free: 400, lent: [{ id: "a", amount: 150 }, { id: "b", amount: 50 }] });
   });
 
-  it("gives parts that sum to the need when it fits, and to the room when it does not", () => {
+  it("gives parts that sum to the need when it fits, and to the room when it does not", async () => {
     const sources = fc.array(fc.integer({ min: -500, max: 3000 }), { maxLength: 4 }).map((amounts) => amounts.map((unused, i) => ({ id: `s${i}`, unused })));
-    fc.assert(
+    await fc.assert(
       fc.property(fc.integer({ min: 0, max: 8000 }), sources, fc.integer({ min: -3000, max: 3000 }), sources, (need, chain, free, lenders) => {
         const draw = drawOf(need, chain, free, lenders);
         const parts = [...draw.chain, ...draw.lent];

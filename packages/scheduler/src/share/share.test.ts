@@ -1,5 +1,5 @@
 import { seedOf } from "@mark1russell7/rigor-generators";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { forwardRun } from "../forward.ts";
 import { emptyState, stateProblems, type EndedJob, type Job, type QueueTree, type Resource, type RunningJob, type SchedulerState } from "../model.ts";
@@ -76,9 +76,9 @@ describe("the decayed usage of the fair-share policy", () => {
     expect(decayedUsage(Number.NaN, T, T, HOUR)).toBe(0);
   });
 
-  it("adds the usage of two parts of a run, and halves the usage of a run each half-life", () => {
+  it("adds the usage of two parts of a run, and halves the usage of a run each half-life", async () => {
     const timeArb = fc.integer({ min: 0, max: 30 * DAY });
-    fc.assert(
+    await fc.assert(
       fc.property(timeArb, timeArb, timeArb, fc.integer({ min: 1, max: 10 * DAY }), fc.integer({ min: 0, max: 10 * DAY }), (a, b, c, halfLife, later) => {
         const [start, middle, end] = [a, b, c].sort((x, y) => x - y) as [number, number, number];
         const now = T;

@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { explain } from "./explain.ts";
 import { emptyState, stateProblems, type Job, type QueueTree, type Resource, type SchedulerState } from "./model.ts";
@@ -68,11 +68,11 @@ describe("the checks of nested jobs and claims", () => {
     expect(applyEvent(old, { type: "submit", at: T, job: job("c", 1, { parent: "p", deps: ["free"] }) }).waiting).toHaveLength(5);
   });
 
-  it("accepts a nested submit exactly when the state with the job has no problem", () => {
+  it("accepts a nested submit exactly when the state with the job has no problem", async () => {
     const pick = fc.nat({ max: 9 });
     const itemArb = fc.record({ parent: fc.option(pick, { nil: undefined }), deps: fc.array(pick, { maxLength: 2 }), group: fc.option(fc.nat({ max: 1 }), { nil: undefined, freq: 3 }), runs: fc.boolean() });
     let refused = 0;
-    fc.assert(
+    await fc.assert(
       fc.property(fc.array(itemArb, { minLength: 2, maxLength: 10, size: "max" }), (items) => {
         let now = state(8);
         items.forEach((item, index) => {

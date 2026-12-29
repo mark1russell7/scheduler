@@ -2,7 +2,7 @@
  * The tests of the rank, from its meaning: a rank is a list of numbers, the lower rank comes first, then the older `since`, and then
  * the lower id. The model of the properties is the smallest job by a plain search over all pairs, so it shares no code with the rank.
  */
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { Job } from "./model.ts";
 import { lowest, lowestNumber, ranked, type Rank } from "./rank.ts";
@@ -66,8 +66,8 @@ describe("the ready job with the lowest rank", () => {
     expect(lowest([job("b", 1), job("a", 2)], () => [Infinity])).toEqual({ job: "b" });
   });
 
-  it("has no lower job in the list (property)", () => {
-    fc.assert(
+  it("has no lower job in the list (property)", async () => {
+    await fc.assert(
       fc.property(jobsArb, (items) => {
         const key = (item: { readonly job: Job; readonly rank: Rank }): readonly (number | string)[] => [...item.rank, item.job.since, item.job.id];
         const smallest = items.find((item) => items.every((other) => other === item || lower(key(item), key(other))));
@@ -103,8 +103,8 @@ describe("the ready job with the lowest number", () => {
     for (const order of ["abc", "bac", "cba"]) expect(lowestNumber([...order].map((id) => job(id, 4)), () => 1), order).toEqual({ job: "a" });
   });
 
-  it("is the job of the rank with one number (property)", () => {
-    fc.assert(
+  it("is the job of the rank with one number (property)", async () => {
+    await fc.assert(
       fc.property(jobsArb, (items) => {
         const ranks = new Map(items.map((item) => [item.job.id, item.rank[0]]));
         const jobs = items.map((item) => item.job);
@@ -125,8 +125,8 @@ describe("the jobs in the order of their ranks", () => {
     expect(ranked([], () => [])).toEqual([]);
   });
 
-  it("starts with the lowest job, and the rest has the same rule (property)", () => {
-    fc.assert(
+  it("starts with the lowest job, and the rest has the same rule (property)", async () => {
+    await fc.assert(
       fc.property(jobsArb, (items) => {
         const ranks = new Map(items.map((item) => [item.job.id, item.rank]));
         const rank = ({ id }: Job): Rank => ranks.get(id) ?? [];

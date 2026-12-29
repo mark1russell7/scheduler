@@ -1,6 +1,6 @@
 import { seedOf } from "@mark1russell7/rigor-generators";
 import { dispatchIndex, distinctness, type OutputHashes } from "@mark1russell7/strategy-space";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { SET_TIME, setArb, termArb } from "../test/policy-sets.ts";
 import {
@@ -46,7 +46,7 @@ const sequence = (first: PolicyTerm, second: PolicyTerm): PolicyTerm => ({ combi
 const portfolio = (pick: string, ...args: PolicyTerm[]): PolicyTerm => ({ combinator: "portfolio", args, spec: { pick } });
 const dispatch = (measure: string, limits: number[], ...args: PolicyTerm[]): PolicyTerm => ({ combinator: "dispatch", args, spec: { measure, limits } });
 
-const states = fc.sample(setArb, { numRuns: 300, seed: seedOf("hybrid distinctness") });
+const states = await fc.sample(setArb, { numRuns: 300, seed: seedOf("hybrid distinctness") });
 const inputs = states.map((_, index) => `s${index}`);
 
 /** This function gives the picks of one tick of a state under a resolved policy, as one text. */
@@ -95,8 +95,8 @@ describe("the terms of the hybrid policies (R5)", () => {
     for (const state of states.slice(0, 60)) expect(picksOf(state, resolveTerm(term))).toBe(tick(state, spec, SET_TIME).picks.map((pick) => pick.job).join(" "));
   });
 
-  it("gives the same picks after a round trip of a term through a JSON text", () => {
-    fc.assert(
+  it("gives the same picks after a round trip of a term through a JSON text", async () => {
+    await fc.assert(
       fc.property(termArb(3), fc.constantFrom(...states), (term, state) => {
         const back = JSON.parse(JSON.stringify(term)) as unknown;
         expect(back).toEqual(term);
@@ -174,8 +174,8 @@ describe("the problems of bad terms (R5)", () => {
     expect(() => resolveTerm(term as PolicyTerm)).toThrow(problem);
   });
 
-  it("finds no problem in a generated term", () => {
-    fc.assert(
+  it("finds no problem in a generated term", async () => {
+    await fc.assert(
       fc.property(termArb(4), (term) => {
         expect(termProblems(term)).toEqual([]);
       }),
@@ -183,10 +183,10 @@ describe("the problems of bad terms (R5)", () => {
     );
   });
 
-  it("throws only a RangeError, and only for a value with problems", () => {
+  it("throws only a RangeError, and only for a value with problems", async () => {
     // A value of any shape gives problems or a policy. The checks do not throw a TypeError on a strange value.
     const broken = termArb(2).chain((term) => fc.constantFrom<unknown>(term, { ...term, args: 1 }, { combinator: "fallback", args: [term, null] }, { combinator: "sequence", args: [term, { config: { stages: [] } }] }));
-    fc.assert(
+    await fc.assert(
       fc.property(fc.oneof(fc.anything(), broken), (value) => {
         const problems = termProblems(value);
         let error: unknown;
@@ -327,8 +327,8 @@ describe("the meaning of each combinator in a pick (R5)", () => {
     expect(viewMeasure({ ...view, ready: [], blocked: undefined }, "blocked")).toBe(0);
   });
 
-  it("gives the same picks for each order of the arguments of a portfolio", () => {
-    fc.assert(
+  it("gives the same picks for each order of the arguments of a portfolio", async () => {
+    await fc.assert(
       fc.property(fc.shuffledSubarray([FIFO, SJF, EDF, leaf("strict-priority"), leaf("shortest-remaining")], { minLength: 3, maxLength: 5 }), fc.constantFrom("vote", "oldest", "priority", "deadline"), fc.constantFrom(...states), (args, pick, state) => {
         const reversed = [...args].reverse();
         expect(picksOf(state, resolveTerm(portfolio(pick, ...reversed)))).toBe(picksOf(state, resolveTerm(portfolio(pick, ...args))));
@@ -337,8 +337,8 @@ describe("the meaning of each combinator in a pick (R5)", () => {
     );
   });
 
-  it("keeps each pick of a hybrid in the jobs that can start, so the tick takes each pick", () => {
-    fc.assert(
+  it("keeps each pick of a hybrid in the jobs that can start, so the tick takes each pick", async () => {
+    await fc.assert(
       fc.property(termArb(3), fc.constantFrom(...viewsOfSet()), (term, view) => {
         const choice = choose(resolveTerm(term), view);
         if (choice !== null) expect(view.ready.map((job) => job.id)).toContain(choice.job);
