@@ -52,6 +52,7 @@ import {
   pruneInputSchema,
   pruneOutputSchema,
 } from "../src/index.ts";
+import { slopeInputSchema, slopeOutputSchema } from "../src/slope.ts";
 import {
   compareInputSchema,
   compareOutputSchema,
@@ -427,6 +428,8 @@ export const SCHEMA_DOCUMENTS: readonly SchemaDocuments[] = [
   full("the input of poolAccounts", poolAccountsInputSchema, { readings: [{ at: 1, percent: 2, resetsAt: 9 }], now: 5, lastUse: 4, keepMs: 100, weekMs: 60_000 }),
   full("the output of poolAccounts", poolAccountsOutputSchema, { accounts: poolAccounts }),
   full("the input of planValue", planValueInputSchema, { shipped: [{ at: 1, value: 2 }], start: 0, days: 2 }),
+  full("the input of slope", slopeInputSchema, { series: [0, 2, 2], window: 2 }),
+  full("the output of slope", slopeOutputSchema, { slope: [0, 2, 1] }),
   full("the output of planValue", planValueOutputSchema, { value: [0, 2, 2], velocity: [2, 0], acceleration: [-2] }),
   full("the input of levelCheck", levelTreeSchema, levelTree),
   full("the output of levelCheck", levelCheckOutputSchema, { problems: ["a problem"] }),

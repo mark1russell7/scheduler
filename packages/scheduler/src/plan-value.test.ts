@@ -3,7 +3,8 @@ import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { forwardCase } from "../test/forward-inputs.ts";
 import { forwardRun } from "./forward.ts";
-import { dailyChange, planValue, valueCurve, type ShippedValue } from "./plan-value.ts";
+import type { ShippedValue } from "./curve.ts";
+import { dailyChange, planValue, valueCurve } from "./plan-value.ts";
 
 const DAY = 86_400_000;
 const START = Date.parse("2099-01-05T12:00:00Z");

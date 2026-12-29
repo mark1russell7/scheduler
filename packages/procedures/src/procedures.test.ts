@@ -211,6 +211,7 @@ describe("the procedures of the scheduler", () => {
       "scheduler.pool",
       "scheduler.poolAccounts",
       "scheduler.planValue",
+      "scheduler.slope",
       "scheduler.levelCheck",
       "scheduler.levelReorg",
       "scheduler.scenarioRun",

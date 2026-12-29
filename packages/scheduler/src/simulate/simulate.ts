@@ -5,6 +5,7 @@
  */
 import { canonicalHash, deriveSeed, seedOf } from "@mark1russell7/rigor-generators";
 import { bootstrap, mean, quantileSorted, sorted } from "@mark1russell7/rigor-statistics";
+import { slope, sumByDay, type ShippedValue } from "../curve.ts";
 import { POLICIES } from "../policies.ts";
 import { resolvePolicy, type PolicyRegistry, type PolicySpec, type ResolvedPolicy } from "../policy.ts";
 import { sizeQuantile } from "../size.ts";
@@ -152,15 +153,11 @@ function daysOf(outcome: RunOutcome, times: readonly (number | undefined)[]): Re
 
 /** This function gives the value curve of one run on the grid of whole days. */
 function runCurve(outcome: RunOutcome, days: number): number[] {
-  const steps = new Array<number>(days + 1).fill(0);
-  outcome.jobs.forEach((job, place) => {
-    const ship = outcome.ships[place];
-    if (ship === undefined) return;
-    const day = Math.ceil(ship / SIMULATION_DAY_MS);
-    if (day <= days) steps[day] = (steps[day] ?? 0) + job.value;
+  const shipped = outcome.jobs.flatMap((job, place): ShippedValue[] => {
+    const at = outcome.ships[place];
+    return at === undefined ? [] : [{ at, value: job.value }];
   });
-  let total = 0;
-  return steps.map((step) => (total += step));
+  return sumByDay(shipped, 0, days);
 }
 
 /**
@@ -176,14 +173,6 @@ function runVolume(outcome: RunOutcome, worthDays: number, inert?: number): numb
     if (day < worthDays) area += (place === inert ? 0 : job.value) * (worthDays - day);
   });
   return area;
-}
-
-/** This function gives the windowed difference of a series: `(s(t) - s(t - k)) / k`, with `k` the window or `t`. */
-function slope(series: readonly number[], window: number): number[] {
-  return series.map((value, day) => {
-    const k = Math.min(day, window);
-    return k === 0 ? 0 : (value - (series[day - k] ?? 0)) / k;
-  });
 }
 
 /** This function gives the band of each day of a list of series of one length. */

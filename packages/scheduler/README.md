@@ -575,6 +575,15 @@ planValue({ shipped, start: 0, days: 3 });
 // { value: [0, 2, 2, 7], velocity: [2, 0, 5], acceleration: [-2, 5] }
 ```
 
+The two rates are one function: `slope(series, window)` gives the change of a series for each step over a window. The velocity is the slope of the curve, and the acceleration is the slope of the velocity. `planValue` uses a window of one day. The entry `/simulate` uses the same function with the window of its input:
+
+```ts
+import { slope } from "@mark1russell7/scheduler";
+
+slope([0, 2, 2, 7]); // [0, 2, 0, 5]
+slope([0, 2, 2, 7], 2); // [0, 2, 1, 2.5]
+```
+
 The end of each pick of `forwardRun` is the time of its job. One plan has one time for each job, so the curve has no band. The entry `/simulate` gives the curve with bands, from many seeded runs.
 
 ## A policy for each level

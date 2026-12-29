@@ -3,22 +3,16 @@
  *
  * - `V(t)` is the sum of the values of the jobs that end by the time `t`.
  * - The velocity of a day is the change of `V` on that day. The acceleration of a day is the change of the velocity.
+ *   Both are the `slope` of a series with a window of one day (`curve.ts`).
  * - A plan has one time for each job, for example the end of each pick of `forwardRun`. So its curve has no band.
  *   The entry `/simulate` gives the curve with bands, from many seeded runs.
  *
  * The module is pure. The values and the times come from the caller.
  */
-
-const DAY_MS = 86_400_000;
+import { slope, sumByDay, type ShippedValue } from "./curve.ts";
 
 /** The largest count of days of a curve: 100 years. */
 const MAX_DAYS = 36_500;
-
-/** One job that ends in a plan: its end in milliseconds and its value. */
-export interface ShippedValue {
-  readonly at: number;
-  readonly value: number;
-}
 
 /** The input of `planValue`. */
 export interface PlanValueInput {
@@ -54,20 +48,16 @@ const tenth = (value: number): number => Number(value.toFixed(1)) + 0;
 export function valueCurve(shipped: readonly ShippedValue[], start: number, days: number): number[] {
   if (!Number.isFinite(start)) throw new RangeError("The start of a value curve needs a finite number.");
   if (!(Number.isInteger(days) && days >= 0 && days <= MAX_DAYS)) throw new RangeError(`The days of a value curve need a whole number from 0 to ${MAX_DAYS}.`);
-  // The value that each day adds. A job that ends after the last day adds nothing.
-  const added = new Array<number>(days + 1).fill(0);
-  for (const { at, value } of shipped) {
-    if (!(Number.isFinite(at) && Number.isFinite(value))) throw new RangeError("Each job of a value curve needs a finite end and a finite value.");
-    const day = Math.max(0, Math.ceil((at - start) / DAY_MS));
-    if (day <= days) added[day] = (added[day] ?? 0) + value;
-  }
-  let sum = 0;
-  return added.map((value) => tenth((sum += value)));
+  if (!shipped.every(({ at, value }) => Number.isFinite(at) && Number.isFinite(value))) throw new RangeError("Each job of a value curve needs a finite end and a finite value.");
+  return sumByDay(shipped, start, days).map(tenth);
 }
 
-/** This function gives the change of each day of a curve, rounded to a tenth. The first entry is day 1, so the list has one entry less. */
+/**
+ * This function gives the change of each day of a curve, rounded to a tenth: the `slope` with a window of one day.
+ * The first entry is day 1, so the list has one entry less.
+ */
 export function dailyChange(curve: readonly number[]): number[] {
-  return curve.slice(1).map((value, day) => tenth(value - (curve[day] ?? 0)));
+  return slope(curve).slice(1).map(tenth);
 }
 
 /**
