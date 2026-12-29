@@ -219,6 +219,7 @@ shareTargets: .#shareTargets
 sizeProblem: .#sizeProblem
 sizeQuantile: .#sizeQuantile
 sizeRemaining: .#sizeRemaining
+slope: .#slope
 stateAt: .#stateAt
 stateProblems: .#stateProblems
 termProblems: .#termProblems
@@ -1695,6 +1696,9 @@ export declare function sizeQuantile(size: JobSize, p: number, seed?: number): n
 
 ### .#sizeRemaining
 export declare function sizeRemaining(size: JobSize, done: number, p: number, seed?: number): number;
+
+### .#slope
+export declare function slope(series: readonly number[], window?: number): number[];
 
 ### .#stateAt
 export declare function stateAt(plan: TimedPlan, at: number): PlanState;
