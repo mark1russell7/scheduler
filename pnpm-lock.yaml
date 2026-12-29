@@ -281,8 +281,8 @@ importers:
         specifier: ^0.2.13
         version: 0.2.13
       '@mark1russell7/rigor-testkit':
-        specifier: ^0.3.12
-        version: 0.3.12(@opentelemetry/api@1.10.0)(@opentelemetry/context-async-hooks@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/core@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@5.0.1)(vitest@5.1.2)
+        specifier: ^0.3.14
+        version: 0.3.14(@opentelemetry/api@1.10.0)(@opentelemetry/context-async-hooks@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/core@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@5.0.1)(vitest@5.1.2)
       '@opentelemetry/context-async-hooks':
         specifier: ^3.1.1
         version: 3.2.0(@opentelemetry/api@1.10.0)
@@ -348,8 +348,8 @@ importers:
         specifier: ^0.3.36
         version: 0.3.38(esbuild@0.28.2)
       '@mark1russell7/rigor-testkit':
-        specifier: ^0.3.12
-        version: 0.3.12(@opentelemetry/api@1.10.0)(@opentelemetry/context-async-hooks@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/core@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@5.0.1)(vitest@5.1.2)
+        specifier: ^0.3.14
+        version: 0.3.14(@opentelemetry/api@1.10.0)(@opentelemetry/context-async-hooks@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/core@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@5.0.1)(vitest@5.1.2)
       '@types/node':
         specifier: ^26.6.5
         version: 26.6.12
@@ -1247,8 +1247,8 @@ packages:
     resolution: {integrity: sha512-r4GUeWjrgCrLCpJatzMXXdRjYutxbXUn0FeW6zWQIVcNvjLNxZzqFImnIor7IjyHCN/GFUdb5U1q0/CxTc4qRA==}
     engines: {node: '>=22'}
 
-  '@mark1russell7/rigor-testkit@0.3.12':
-    resolution: {integrity: sha512-SkVjIl5KMerChkIRscyA1jxLhcTeAeHdjMXDnViCkfPco769O8+rvCYNV4CuqL87cyqha1Ygei3qhX4d4aQ/Gw==}
+  '@mark1russell7/rigor-testkit@0.3.14':
+    resolution: {integrity: sha512-uYNpruxhZKYmYizYol0W4va3jE5fQ1rpzZs0aCKGtSzqHxuYRdEBUOvC9eXnFIo+RGuBYGTzeWEqjJnb0XXHUA==}
     engines: {node: '>=22'}
     hasBin: true
     peerDependencies:
@@ -3855,7 +3855,7 @@ snapshots:
       '@mark1russell7/optional': 1.10.1
       '@mark1russell7/rigor-generators': 0.2.13
 
-  '@mark1russell7/rigor-testkit@0.3.12(@opentelemetry/api@1.10.0)(@opentelemetry/context-async-hooks@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/core@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@5.0.1)(vitest@5.1.2)':
+  '@mark1russell7/rigor-testkit@0.3.14(@opentelemetry/api@1.10.0)(@opentelemetry/context-async-hooks@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/core@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@5.0.1)(vitest@5.1.2)':
     dependencies:
       '@mark1russell7/files': 0.0.16
       '@mark1russell7/optional': 1.10.1
