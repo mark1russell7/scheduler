@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { Job } from "./model.ts";
 import { rootOf, roomOf, startFacts, startReader, type Room } from "./room.ts";
@@ -58,8 +58,8 @@ describe("the reader of the starts of one tick", () => {
   const jobsOf = (prefix: string, shapes: readonly { needs: Record<string, number>; claim: Record<string, number> | undefined; parent: number | undefined }[]): Job[] =>
     shapes.map(({ needs, claim, parent }, k) => job(`${prefix}${k}`, { needs, ...(claim === undefined ? {} : { claim }), ...(parent === undefined ? {} : { parent: `run${parent}` }) }));
 
-  it("gives the facts of `startFacts` for each job, in each room of a tick", () => {
-    fc.assert(
+  it("gives the facts of `startFacts` for each job, in each room of a tick", async () => {
+    await fc.assert(
       fc.property(fc.array(shape, { maxLength: 5 }), fc.array(shape, { minLength: 1, maxLength: 12 }), (runs, waits) => {
         const running = jobsOf("run", runs);
         const waiting = [...jobsOf("wait", waits), ...running];

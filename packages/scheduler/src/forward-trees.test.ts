@@ -1,6 +1,6 @@
 /** The tests of the forward run with groups of jobs and with nested jobs. */
 import { random, seedOf } from "@mark1russell7/rigor-generators";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { forwardCase, HOUR } from "../test/forward-inputs.ts";
 import { forwardProblems, forwardRun, type ForwardInput, type ForwardRun } from "./forward.ts";
@@ -161,9 +161,9 @@ function treeCase(index: number): ForwardInput {
 }
 
 describe("the laws of a forward run with groups and nested jobs", () => {
-  it("keeps each law on seeded inputs", () => {
+  it("keeps each law on seeded inputs", async () => {
     const seen = { groups: 0, nested: 0, moved: 0 };
-    fc.assert(
+    await fc.assert(
       fc.property(fc.nat({ max: 100_000 }).map(treeCase), (each) => {
         const run = forwardRun(each);
         const waiting = new Map(each.state.waiting.map((item) => [item.id, item]));

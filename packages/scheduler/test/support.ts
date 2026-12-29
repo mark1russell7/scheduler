@@ -2,7 +2,7 @@
  * The shared parts of the tests: the state of the engine for an input of the flat policy, scenarios of events from
  * intents, and their arbitraries. The data are synthetic.
  */
-import fc from "fast-check";
+import * as fc from "fast-check";
 import {
   POLICIES,
   applyEvent,

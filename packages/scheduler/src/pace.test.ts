@@ -1,6 +1,6 @@
 import { random, seedOf } from "@mark1russell7/rigor-generators";
 import { paramProblem } from "@mark1russell7/strategy-space";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { emptyState, type Job } from "./model.ts";
 import { PACE_PARAMS, paceEvent, pacePlan, paceProblems, type PaceInput, type PaceReading } from "./pace.ts";
@@ -104,8 +104,8 @@ describe("the problems of an input", () => {
 });
 
 describe("the laws of the pace rule", () => {
-  it("does not give a larger count when the last reading is higher", () => {
-    fc.assert(
+  it("does not give a larger count when the last reading is higher", async () => {
+    await fc.assert(
       fc.property(fc.double({ min: 0, max: 100, noNaN: true }), fc.double({ min: 0, max: 100, noNaN: true }), fc.integer({ min: 0, max: 8 }), fc.integer({ min: 1, max: 6 }), fc.boolean(), (a, b, units, days, measure) => {
         const count = (used: number): number =>
           plan({ now: at(days), units, readings: [...(measure ? [{ at: at(0), used: 0, units: 0 }] : []), { at: at(days), used, units }] }).count;

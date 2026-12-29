@@ -1,0 +1,25 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript"],
+  "options": {
+    "typeAware": true
+  },
+  "categories": {
+    "correctness": "off"
+  },
+  "rules": {
+    "typescript/no-floating-promises": [
+      "error",
+      { "allowForKnownSafeCalls": [{ "from": "package", "package": "node:test", "name": ["test"] }] }
+    ],
+    "typescript/no-misused-promises": "error"
+  },
+  "overrides": [
+    {
+      "files": ["packages/**/*.test.ts", "packages/*/test/**/*.ts"],
+      "rules": {
+        "typescript/no-floating-promises": ["error", { "ignoreVoid": false }]
+      }
+    }
+  ]
+}

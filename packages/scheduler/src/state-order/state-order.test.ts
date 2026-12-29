@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { emptyState, jobProblems, jobContext, stateProblems, type Job, type SchedulerState } from "../model.ts";
 import { tick } from "../tick.ts";
@@ -44,8 +44,8 @@ describe("the state-order policies", () => {
   });
 
   const job = fc.record({ priority: fc.integer({ min: 0, max: 3 }), since: fc.integer({ min: T - 9, max: T }), score: fc.option(fc.integer({ min: -2, max: 2 }), { nil: undefined }), deadline: fc.option(fc.integer({ min: T, max: T + 3 }), { nil: undefined }) });
-  it("gives the stable sort of the jobs by the rank of the policy", () => {
-    fc.assert(fc.property(fc.array(job, { minLength: 1, maxLength: 12 }), fc.constantFrom(...STATE_ORDER_POLICIES.map((policy) => policy.kind)), (jobs, kind) => {
+  it("gives the stable sort of the jobs by the rank of the policy", async () => {
+    await fc.assert(fc.property(fc.array(job, { minLength: 1, maxLength: 12 }), fc.constantFrom(...STATE_ORDER_POLICIES.map((policy) => policy.kind)), (jobs, kind) => {
     const infinite = Number.POSITIVE_INFINITY;
     const rank = (each: (typeof jobs)[number]): number[] => (kind === "priority-order" ? [each.priority] : kind === "score-order" ? [each.score === undefined ? infinite : -each.score] : [each.deadline ?? infinite, each.priority]);
     const compare = (a: number[], b: number[]): number => a.map((value, index) => (value === b[index] ? 0 : value < (b[index] ?? 0) ? -1 : 1)).find((value) => value !== 0) ?? 0;

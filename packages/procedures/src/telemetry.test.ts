@@ -28,6 +28,10 @@ const enginePoints = async () => {
   const names = Object.values(SCHEDULER_METRICS);
   return (await capture.metricPoints()).filter((point) => names.includes(point.name)).sort((a, b) => a.name.localeCompare(b.name));
 };
+/** The count of one call: a sum with the value 1. */
+const ONE_CALL = { type: "sum", value: 1 };
+/** The duration of one call: a histogram with one value. */
+const ONE_DURATION = { type: "histogram", value: expect.objectContaining({ count: 1 }) as unknown };
 
 beforeAll(() => {
   context.setGlobalContextManager(new AsyncLocalStorageContextManager().enable());
@@ -61,8 +65,8 @@ describe("the telemetry of a call", () => {
     await call(name, input);
     const attributes = { "scheduler.procedure": `scheduler.${name}`, ...pointPolicyOf(policyIds) };
     expect(await enginePoints()).toEqual([
-      { name: "scheduler.call.duration", attributes },
-      { name: "scheduler.calls", attributes },
+      { name: "scheduler.call.duration", attributes, ...ONE_DURATION },
+      { name: "scheduler.calls", attributes, ...ONE_CALL },
     ]);
   });
 
@@ -96,8 +100,8 @@ describe("the telemetry of a call", () => {
     const policyIdOfRefused = refusedPolicy?.kind === undefined ? policyIds : policyId({ kind: refusedPolicy.kind });
     const attributes = { "scheduler.procedure": `scheduler.${name}`, ...pointPolicyOf(policyIdOfRefused), "error.type": "VALIDATION_ERROR" };
     expect(await enginePoints()).toEqual([
-      { name: "scheduler.call.duration", attributes },
-      { name: "scheduler.calls", attributes },
+      { name: "scheduler.call.duration", attributes, ...ONE_DURATION },
+      { name: "scheduler.calls", attributes, ...ONE_CALL },
     ]);
     const records = await engineRecords();
     expect(records.map((record) => [record.severityText, record.body])).toEqual([["ERROR", `scheduler.${name} failed`]]);

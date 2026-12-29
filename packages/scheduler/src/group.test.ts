@@ -1,5 +1,5 @@
 import { seedOf } from "@mark1russell7/rigor-generators";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { explain } from "./explain.ts";
 import { forwardRun } from "./forward.ts";
@@ -233,10 +233,10 @@ const groupStateArb: fc.Arbitrary<SchedulerState> = fc
   });
 
 describe("the all or nothing start of a group (R5)", () => {
-  it("starts no strict part of a group in any tick, under each policy of the package", () => {
+  it("starts no strict part of a group in any tick, under each policy of the package", async () => {
     let whole = 0;
     let none = 0;
-    fc.assert(
+    await fc.assert(
       fc.property(groupStateArb, fc.constantFrom(...POLICIES.keys()), (before, kind) => {
         expect(stateProblems(before)).toEqual([]);
         const ids = new Set(tick(before, { kind }, T).picks.map((pick) => pick.job));

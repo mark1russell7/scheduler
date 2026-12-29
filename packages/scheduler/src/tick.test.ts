@@ -1,5 +1,5 @@
 import { random, seedOf } from "@mark1russell7/rigor-generators";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { deepFreeze, initialArb, intentsArb, scenarioOf } from "../test/support.ts";
 import { MULTIQUEUE_POLICY } from "./multiqueue/policy.ts";
@@ -312,8 +312,8 @@ describe("the laws of the tick", () => {
   ];
   const policyArb = fc.constantFrom(...policies);
 
-  it("never starts a job that takes a resource above its capacity", () => {
-    fc.assert(
+  it("never starts a job that takes a resource above its capacity", async () => {
+    await fc.assert(
       fc.property(initialArb, policyArb, intentsArb, (initial, policy, intents) => {
         for (const step of scenarioOf(initial, policy, intents, TEST_POLICIES).steps) {
           if (step.event.type !== "tick") continue;
@@ -328,8 +328,8 @@ describe("the laws of the tick", () => {
     );
   });
 
-  it("is a function of its inputs: the same state, policy and time give the same result, and the inputs do not change", () => {
-    fc.assert(
+  it("is a function of its inputs: the same state, policy and time give the same result, and the inputs do not change", async () => {
+    await fc.assert(
       fc.property(initialArb, policyArb, intentsArb, (initial, policy, intents) => {
         for (const step of scenarioOf(initial, policy, intents, TEST_POLICIES).steps) {
           if (step.event.type !== "tick") continue;
@@ -345,8 +345,8 @@ describe("the laws of the tick", () => {
     );
   });
 
-  it("moves each pick from the jobs that wait to the jobs that run, and changes no other job", () => {
-    fc.assert(
+  it("moves each pick from the jobs that wait to the jobs that run, and changes no other job", async () => {
+    await fc.assert(
       fc.property(initialArb, policyArb, intentsArb, (initial, policy, intents) => {
         for (const step of scenarioOf(initial, policy, intents, TEST_POLICIES).steps) {
           if (step.event.type !== "tick") continue;
@@ -369,7 +369,7 @@ describe("the laws of the tick", () => {
     );
   });
 
-  it("with an urgent tier, does not pick a job of a worse priority while an urgent job can start", () => {
+  it("with an urgent tier, does not pick a job of a worse priority while an urgent job can start", async () => {
     const paramsArb = fc
       .record({
         agingMs: fc.constantFrom(0, 2 * HOUR, 24 * HOUR),
@@ -379,7 +379,7 @@ describe("the laws of the tick", () => {
       .map(({ agingMs, overdue, urgentMaxPriority }) => ({ agingMs, ...(overdue === null ? {} : { overdue: true, ...overdue }), urgent: true, urgentMaxPriority }));
     // The count of the picks where an urgent job and a job of a worse priority can start, so that the test is not empty.
     let contested = 0;
-    fc.assert(
+    await fc.assert(
       fc.property(initialArb, paramsArb, intentsArb, (initial, params, intents) => {
         const max = params.urgentMaxPriority;
         // The multiqueue policy of the package, with a check of each of its picks.
@@ -403,8 +403,8 @@ describe("the laws of the tick", () => {
     expect(contested).toBeGreaterThan(50);
   });
 
-  it("keeps no slot idle: after a tick of the multiqueue policy, no job that can start still waits", () => {
-    fc.assert(
+  it("keeps no slot idle: after a tick of the multiqueue policy, no job that can start still waits", async () => {
+    await fc.assert(
       fc.property(initialArb, fc.constantFrom(...policies.slice(0, 4)), intentsArb, (initial, policy, intents) => {
         for (const step of scenarioOf(initial, policy, intents).steps) {
           if (step.event.type !== "tick") continue;

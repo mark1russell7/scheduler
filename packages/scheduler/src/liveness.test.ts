@@ -1,5 +1,5 @@
 import { seedOf } from "@mark1russell7/rigor-generators";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { termArb } from "../test/policy-sets.ts";
 import { explain } from "./explain.ts";
@@ -320,8 +320,8 @@ describe("the liveness of the tick (WS-156)", () => {
     expect([...answer.unsafe].sort()).toEqual(["t0", "t1"]);
   });
 
-  it("starts and ends each job of each load with nesting and true claims, for each policy", () => {
-    fc.assert(
+  it("starts and ends each job of each load with nesting and true claims, for each policy", async () => {
+    await fc.assert(
       fc.property(loadArb, fc.constantFrom(multiqueue(), FIRST, LAST), (load, policy) => {
         const result = run(load, policy);
         expect(result.problems).toEqual([]);
@@ -331,8 +331,8 @@ describe("the liveness of the tick (WS-156)", () => {
     );
   });
 
-  it("finds no stuck job in the explain query after each tick of a load with true claims", () => {
-    fc.assert(
+  it("finds no stuck job in the explain query after each tick of a load with true claims", async () => {
+    await fc.assert(
       fc.property(loadArb, (load) => {
         const result = run(load, FIRST, undefined, { explain: true });
         expect(result.problems).toEqual([]);
@@ -342,20 +342,20 @@ describe("the liveness of the tick (WS-156)", () => {
     );
   });
 
-  it("fails without the safe-order rule: the gate finds a load that deadlocks", () => {
-    const outcome = fc.check(
+  it("fails without the safe-order rule: the gate finds a load that deadlocks", async () => {
+    const outcome = fc.assert(
       fc.property(loadArb, (load) => run(load, FIRST, { safeOrder: false }).ended === countAll(load)),
       { numRuns: 300, seed: seedOf("WS-156 liveness"), endOnFailure: true },
     );
-    expect(outcome.failed).toBe(true);
+    await expect(outcome).rejects.toThrow(/^Property failed after \d+ tests/);
   });
 });
 
 describe("the safe order and the liveness of each registered policy (R5, R15)", () => {
   // Each policy of the registry of the package gets its own seeded loads. A new policy gets this gate with no new test.
-  it.each([...POLICIES.keys()])("keeps a safe order at each start and ends each job of each load, under the policy %s", (kind) => {
+  it.each([...POLICIES.keys()])("keeps a safe order at each start and ends each job of each load, under the policy %s", async (kind) => {
     const policy = resolvePolicy({ kind }, POLICIES);
-    fc.assert(
+    await fc.assert(
       fc.property(loadArb, (load) => {
         const result = run(load, policy, undefined, { mixed: true });
         expect(result.problems).toEqual([]);
@@ -373,8 +373,8 @@ describe("the safe order and the liveness of each registered policy (R5, R15)", 
 
 describe("the safe order and the liveness of the hybrid policies (R5, R15)", () => {
   // The terms come from a seeded sample over the policies of the registry and a sample of their params, to the depth 2.
-  it("keeps a safe order at each start and ends each job of each load, under each generated hybrid", () => {
-    fc.assert(
+  it("keeps a safe order at each start and ends each job of each load, under each generated hybrid", async () => {
+    await fc.assert(
       fc.property(loadArb, termArb(2), (load, term) => {
         const result = run(load, resolveTerm(term), undefined, { mixed: true });
         expect(result.problems).toEqual([]);
@@ -384,7 +384,7 @@ describe("the safe order and the liveness of the hybrid policies (R5, R15)", () 
     );
   });
 
-  it("ends each job under a backfill inside a sequence, because the view of the second part keeps the jobs that a running tree waits for", () => {
+  it("ends each job under a backfill inside a sequence, because the view of the second part keeps the jobs that a running tree waits for", async () => {
     // The tree t3 of the queue b starts at the tick 0, and its nested job t3.0 waits. The head t1 of the queue a needs the room of t3.
     // At the tick 1, the first-in-first-out policy chooses the long job t2 of the queue a, and the backfill policy holds t2 for the head.
     // Without the nested job t3.0 in the view of the backfill policy, no job starts again.
@@ -403,7 +403,7 @@ describe("the safe order and the liveness of the hybrid policies (R5, R15)", () 
     const result = run(load, resolveTerm(term), undefined, { explain: true });
     expect(result.problems).toEqual([]);
     expect(result.ended).toBe(result.total);
-    fc.assert(
+    await fc.assert(
       fc.property(loadArb, (each) => {
         const seeded = run(each, resolveTerm(term), undefined, { mixed: true });
         expect(seeded.problems).toEqual([]);
@@ -413,7 +413,7 @@ describe("the safe order and the liveness of the hybrid policies (R5, R15)", () 
     );
   });
 
-  it("fails for a hybrid that starves a queue: the gate finds a load that does not end", () => {
+  it("fails for a hybrid that starves a queue: the gate finds a load that does not end", async () => {
     // The part hold refuses each job of the queue b. In a sequence after fifo, it holds the queue b each time fifo chooses it.
     const hold: PolicyDefinition = { kind: "hold", params: [], next: (view) => {
       const job = view.ready.find((each) => each.queue !== "b");
@@ -421,24 +421,24 @@ describe("the safe order and the liveness of the hybrid policies (R5, R15)", () 
     } };
     const registry = policyRegistry([...POLICIES.values(), hold]);
     const term = { combinator: "sequence", args: [policyTerm({ kind: "fifo" }), policyTerm({ kind: "hold" })] };
-    const outcome = fc.check(
+    const outcome = fc.assert(
       fc.property(loadArb, (load) => run(load, resolveTerm(term, registry)).ended === countAll(load)),
       { numRuns: 300, seed: seedOf("hybrid liveness"), endOnFailure: true },
     );
-    expect(outcome.failed).toBe(true);
+    await expect(outcome).rejects.toThrow(/^Property failed after \d+ tests/);
   });
 });
 
 describe("the liveness of the groups (R5)", () => {
   // The rule of the groups reads the generated loads, so the arbitrary of the loads does not change.
-  it("makes nested groups and groups of the top level in the seeded loads", () => {
+  it("makes nested groups and groups of the top level in the seeded loads", async () => {
     let nested = 0;
     let top = 0;
     const visit = (work: Work): void => {
       if (!work.serial && work.inside.length > 1 && gangOf(work)) nested += 1;
       work.inside.forEach(visit);
     };
-    for (const load of fc.sample(loadArb, { numRuns: 200, seed: seedOf("group loads") })) {
+    for (const load of await fc.sample(loadArb, { numRuns: 200, seed: seedOf("group loads") })) {
       load.arrivals.forEach((arrival) => visit(arrival.work));
       top += new Set([...topGroups(load).values()].map((each) => each.group)).size;
     }
@@ -447,9 +447,9 @@ describe("the liveness of the groups (R5)", () => {
     expect(top).toBeGreaterThan(10);
   });
 
-  it.each([...POLICIES.keys()])("starts each group together and ends each job of each load with groups, under the policy %s", (kind) => {
+  it.each([...POLICIES.keys()])("starts each group together and ends each job of each load with groups, under the policy %s", async (kind) => {
     const policy = resolvePolicy({ kind }, POLICIES);
-    fc.assert(
+    await fc.assert(
       fc.property(loadArb, (load) => {
         const result = run(load, policy, undefined, { mixed: true, gangs: true });
         expect(result.problems).toEqual([]);
@@ -459,8 +459,8 @@ describe("the liveness of the groups (R5)", () => {
     );
   });
 
-  it("starts each group together and finds no stuck job in the explain query, under the first, the last and the multiqueue policy", () => {
-    fc.assert(
+  it("starts each group together and finds no stuck job in the explain query, under the first, the last and the multiqueue policy", async () => {
+    await fc.assert(
       fc.property(loadArb, fc.constantFrom(multiqueue(), FIRST, LAST), (load, policy) => {
         const result = run(load, policy, undefined, { gangs: true, explain: true });
         expect(result.problems).toEqual([]);
@@ -470,8 +470,8 @@ describe("the liveness of the groups (R5)", () => {
     );
   });
 
-  it("starts each group together under each generated hybrid", () => {
-    fc.assert(
+  it("starts each group together under each generated hybrid", async () => {
+    await fc.assert(
       fc.property(loadArb, termArb(2), (load, term) => {
         const result = run(load, resolveTerm(term), undefined, { mixed: true, gangs: true });
         expect(result.problems).toEqual([]);
@@ -481,12 +481,12 @@ describe("the liveness of the groups (R5)", () => {
     );
   });
 
-  it("fails without the group rule: the gate finds a tick that starts a strict part of a group", () => {
-    const outcome = fc.check(
+  it("fails without the group rule: the gate finds a tick that starts a strict part of a group", async () => {
+    const outcome = fc.assert(
       fc.property(loadArb, (load) => run(load, FIRST, { safeOrder: true, groups: false }, { gangs: true }).problems.length === 0),
       { numRuns: 200, seed: seedOf("group liveness explain"), endOnFailure: true },
     );
-    expect(outcome.failed).toBe(true);
+    await expect(outcome).rejects.toThrow(/^Property failed after \d+ tests/);
   });
 });
 
@@ -502,11 +502,11 @@ describe("the liveness of the loans, the reserves and the claims of a hold (R5, 
     return { job: lent.id, loan: Object.fromEntries(Object.entries(draw).map(([key, amount]) => [key, Math.min(amount, view.lendable?.[key] ?? 0)])) };
   } }, params: {} };
 
-  it("makes loans of each end in the seeded loads", () => {
+  it("makes loans of each end in the seeded loads", async () => {
     const ends = new Map<string, number>();
     let lent = 0;
     const policy = broker();
-    for (const load of fc.sample(loadArb, { numRuns: 200, seed: seedOf("broker loads") })) {
+    for (const load of await fc.sample(loadArb, { numRuns: 200, seed: seedOf("broker loads") })) {
       const result = run(load, policy, undefined, { broker: true });
       lent += result.lent;
       for (const { end } of result.loanEnds) ends.set(end, (ends.get(end) ?? 0) + 1);
@@ -515,9 +515,9 @@ describe("the liveness of the loans, the reserves and the claims of a hold (R5, 
     expect([...ends.keys()].sort()).toEqual(["early", "expired", "returned"]);
   });
 
-  it.each([["the lease queue with the three rules", broker], ["a policy that lends each time", () => LENDER]])("keeps a safe order and ends each job of each load, under %s", (_name, policyOf) => {
+  it.each([["the lease queue with the three rules", broker], ["a policy that lends each time", () => LENDER]])("keeps a safe order and ends each job of each load, under %s", async (_name, policyOf) => {
     const policy = policyOf();
-    fc.assert(
+    await fc.assert(
       fc.property(loadArb, (load) => {
         const result = run(load, policy, undefined, { broker: true, mixed: true });
         expect(result.problems).toEqual([]);
@@ -529,9 +529,9 @@ describe("the liveness of the loans, the reserves and the claims of a hold (R5, 
     );
   });
 
-  it.each([...POLICIES.keys()])("ends each job of each load with reserves and groups, under the policy %s", (kind) => {
+  it.each([...POLICIES.keys()])("ends each job of each load with reserves and groups, under the policy %s", async (kind) => {
     const policy = resolvePolicy({ kind }, POLICIES);
-    fc.assert(
+    await fc.assert(
       fc.property(loadArb, (load) => {
         const result = run(load, policy, undefined, { broker: true, mixed: true, gangs: true });
         expect(result.problems).toEqual([]);
@@ -541,8 +541,8 @@ describe("the liveness of the loans, the reserves and the claims of a hold (R5, 
     );
   });
 
-  it("finds no stuck job in the explain query after each tick of a load with loans", () => {
-    fc.assert(
+  it("finds no stuck job in the explain query after each tick of a load with loans", async () => {
+    await fc.assert(
       fc.property(loadArb, (load) => {
         const result = run(load, broker(), undefined, { broker: true, explain: true });
         expect(result.problems).toEqual([]);
@@ -552,12 +552,12 @@ describe("the liveness of the loans, the reserves and the claims of a hold (R5, 
     );
   });
 
-  it("fails without the safe-order rule: the gate finds a load with loans that deadlocks", () => {
-    const outcome = fc.check(
+  it("fails without the safe-order rule: the gate finds a load with loans that deadlocks", async () => {
+    const outcome = fc.assert(
       fc.property(loadArb, (load) => run(load, LENDER, { safeOrder: false }, { broker: true }).ended === countAll(load)),
       { numRuns: 300, seed: seedOf("broker liveness"), endOnFailure: true },
     );
-    expect(outcome.failed).toBe(true);
+    await expect(outcome).rejects.toThrow(/^Property failed after \d+ tests/);
   });
 });
 

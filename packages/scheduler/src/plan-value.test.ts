@@ -1,5 +1,5 @@
 import { seedOf } from "@mark1russell7/rigor-generators";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { forwardCase } from "../test/forward-inputs.ts";
 import { forwardRun } from "./forward.ts";
@@ -34,8 +34,8 @@ describe("the value curve of a plan", () => {
     for (const bad of [{ at: Infinity, value: 1 }, { at: START, value: Number.NaN }]) expect(() => valueCurve([bad], START, 1)).toThrow(new RangeError("Each job of a value curve needs a finite end and a finite value."));
   });
 
-  it("agrees with the sum of the jobs that end by each day, and its changes add up to it", () => {
-    fc.assert(
+  it("agrees with the sum of the jobs that end by each day, and its changes add up to it", async () => {
+    await fc.assert(
       fc.property(shippedArb, fc.integer({ min: 0, max: 10 }), (shipped, days) => {
         const { value, velocity, acceleration } = planValue({ shipped, start: START, days });
         expect(value).toEqual(Array.from({ length: days + 1 }, (_, day) => shipped.filter((job) => job.at <= START + day * DAY).reduce((sum, job) => sum + job.value, 0)));

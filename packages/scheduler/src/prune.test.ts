@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { initialArb, intentsArb, scenarioOf } from "../test/support.ts";
 import { hybridPolicy, policyTerm } from "./hybrid.ts";
@@ -122,10 +122,10 @@ describe("the prune of the ended records", () => {
     kind === "multiqueue" ? { kind, params: { servedWindowMs: window } } : kind === "stride" ? { kind, params: { windowMs: window } } : kind === "shortest-remaining" ? { kind, params: { unitMs: 10 * MINUTE } } : { kind },
   );
 
-  it.each(policies)("gives the picks of the policy $kind with a prune after each event", (policy) => {
+  it.each(policies)("gives the picks of the policy $kind with a prune after each event", async (policy) => {
     const registry = hybridRegistry();
     let removed = 0;
-    fc.assert(
+    await fc.assert(
       fc.property(initialArb, intentsArb, (initial, intents) => {
         const { events, picks, state } = scenarioOf(initial, policy, intents, registry);
         const pruned = prunedReplay(initial, policy, events, registry);

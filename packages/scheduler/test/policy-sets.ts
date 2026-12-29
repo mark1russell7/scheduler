@@ -4,7 +4,7 @@
  */
 import { seedOf } from "@mark1russell7/rigor-generators";
 import { enumerateSpace } from "@mark1russell7/strategy-space";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import {
   DISPATCH_MEASURES,
   POLICIES,

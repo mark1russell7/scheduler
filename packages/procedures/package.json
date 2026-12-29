@@ -82,7 +82,7 @@
   "devDependencies": {
     "@mark1russell7/cue": "^7.0.0",
     "@mark1russell7/rigor-generators": "^0.2.13",
-    "@mark1russell7/rigor-testkit": "^0.2.14",
+    "@mark1russell7/rigor-testkit": "^0.3.12",
     "@opentelemetry/context-async-hooks": "^3.1.1",
     "@opentelemetry/core": "^3.1.1",
     "@opentelemetry/resources": "^3.1.1",
@@ -91,7 +91,7 @@
     "@opentelemetry/sdk-trace": "^3.1.1",
     "@types/node": "^26.6.5",
     "@vitest/coverage-v8": "^5.0.3",
-    "fast-check": "^4.11.0",
+    "fast-check": "^5.0.1",
     "tsdown": "^0.23.7",
     "typescript": "^7.0.2",
     "vitest": "^5.0.3"

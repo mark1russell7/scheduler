@@ -1,6 +1,6 @@
 import { seedOf } from "@mark1russell7/rigor-generators";
 import { checkConfig, checkSpace, configId } from "@mark1russell7/strategy-space";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { TOPOLOGY_AXES, TOPOLOGY_AXIS_NAMES, TOPOLOGY_PRESETS, TOPOLOGY_SPACE, TOPOLOGY_SPACE_NAME, topologyConfig, topologyOf, topologyPreset, topologyProblems, type TopologyPoint } from "./index.ts";
 
@@ -71,8 +71,8 @@ describe("the topology policy space", () => {
     expect(kept).toBeGreaterThan(TOPOLOGY_PRESETS.length);
   });
 
-  it("gives back the point of each good config", () => {
-    fc.assert(
+  it("gives back the point of each good config", async () => {
+    await fc.assert(
       fc.property(pointArb, (each) => {
         if (!designAllows(each)) {
           expect(() => topologyOf(topologyConfig(each))).toThrow(RangeError);

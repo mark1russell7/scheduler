@@ -5,7 +5,7 @@ import { SIMULATION_MAX_RUNS, type Simulation, type SimulationInput, type SizeFi
 import { contextChoice, simulateTopologies, type TopologyInput, type TopologySimulation } from "@mark1russell7/scheduler/topology";
 import { seedOf } from "@mark1russell7/rigor-generators";
 import { createRegistry, invokePath, outputValue } from "@procedures/client";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { CASES, REFUSED_CASES } from "../test/support.ts";
 import { schedulerModule, schedulerProcedures, type MultiqueueCallInput } from "./index.ts";
@@ -105,7 +105,7 @@ describe("the procedures of the scheduler", () => {
 
   it("gives the same values as the engine on random states, policies and events", async () => {
     await fc.assert(
-      fc.asyncProperty(stateArb, policyArb, fc.integer({ min: 1000, max: 4000 }), async (state, policy, now) => {
+      fc.property(stateArb, policyArb, fc.integer({ min: 1000, max: 4000 }), async (state, policy, now) => {
         const ticked = tick(state, policy, now);
         expect(await call("tick", { state, policy, now })).toEqual(asJson(ticked));
         // The state after the tick has running jobs.
@@ -139,7 +139,7 @@ describe("the procedures of the scheduler", () => {
 
   it("gives the picks of the flat multiqueue on random queues, first queues, ranks, tiers and limits", async () => {
     await fc.assert(
-      fc.asyncProperty(multiqueueArb, async (input) => {
+      fc.property(multiqueueArb, async (input) => {
         const { picks } = (await call("multiqueue", input)) as { picks: readonly { readonly candidate: MultiqueueCandidate }[] };
         expect(picks).toEqual(asJson(multiqueueOrder(input, input.limit)));
         // While a first queue has a candidate, no other queue gets a pick, also over a call.

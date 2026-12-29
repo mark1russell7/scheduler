@@ -1,5 +1,5 @@
 import { seedOf } from "@mark1russell7/rigor-generators";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { recordForm } from "../../test/golden-record.ts";
 import { tickOrder } from "../../test/support.ts";
@@ -127,8 +127,8 @@ describe("the share rule of one level", () => {
     ]);
   });
 
-  it("gives the same picks when the queues have other ids", () => {
-    fc.assert(
+  it("gives the same picks when the queues have other ids", async () => {
+    await fc.assert(
       fc.property(wholeInputArb, fc.constantFrom(1, 2, 5, Number.POSITIVE_INFINITY), (input, limit) => {
         // The new ids are whole numbers in a falling order. An object lists such keys in a rising order.
         const rename = (id: string): string => (id === "x" ? "x" : String(90 - Number(id.slice(1)) * 7));
@@ -146,9 +146,9 @@ describe("the share rule of one level", () => {
     );
   });
 
-  it("holds each queue near its share: after each count of picks, a queue with work has its share of the picks", () => {
+  it("holds each queue near its share: after each count of picks, a queue with work has its share of the picks", async () => {
     const sharesArb = fc.array(fc.constantFrom(1, 2, 3, 0.5, 2.5), { minLength: 1, maxLength: 5 });
-    fc.assert(
+    await fc.assert(
       fc.property(sharesArb, fc.integer({ min: 1, max: 60 }), (shares, count) => {
         const queues: QueueShare[] = shares.map((share, i) => ({ id: `q${i}`, share }));
         // Each queue has more entries than the picks, so each queue has work at each pick.
@@ -172,8 +172,8 @@ describe("the share rule of one level", () => {
     );
   });
 
-  it("gives the picks of the flat entry from one tick of the engine, for each input with whole counts", () => {
-    fc.assert(
+  it("gives the picks of the flat entry from one tick of the engine, for each input with whole counts", async () => {
+    await fc.assert(
       fc.property(wholeInputArb, fc.constantFrom(1, 2, 5, Number.POSITIVE_INFINITY), (input, limit) => {
         const flat = multiqueueOrder(input, limit);
         const engine = tickOrder(input, limit);
@@ -257,8 +257,8 @@ describe("the overdue tiers of one level", () => {
     expect(plain(level({ queues, entries: two, overdue: day })).map(([ref]) => ref)).toEqual(["b/later-p1", "a/late-p1"]);
   });
 
-  it("keeps the order of the priorities in the picks of each queue", () => {
-    fc.assert(
+  it("keeps the order of the priorities in the picks of each queue", async () => {
+    await fc.assert(
       fc.property(tieredLevelArb, fc.array(tierArb, { maxLength: 3 }), limitArb, (input, tiers, limit) => {
         const last = new Map<string, number>();
         for (const pick of shareOrder({ ...input, overdue: tiers }, limit)) {
@@ -271,8 +271,8 @@ describe("the overdue tiers of one level", () => {
     );
   });
 
-  it("with an urgent tier for the priority 0, picks each entry of the priority 0 before each other entry", () => {
-    fc.assert(
+  it("with an urgent tier for the priority 0, picks each entry of the priority 0 before each other entry", async () => {
+    await fc.assert(
       fc.property(tieredLevelArb, fc.array(tierArb, { maxLength: 3 }), fc.nat({ max: 3 }), limitArb, (input, others, at, limit) => {
         const tiers = [...others.slice(0, at), { afterMs: 0, maxPriority: 0 }, ...others.slice(at)];
         const picks = shareOrder({ ...input, overdue: tiers }, limit);
@@ -288,8 +288,8 @@ describe("the overdue tiers of one level", () => {
     );
   });
 
-  it("gives the same picks for one rule and for the list of that one rule, and for no rule and an empty list", () => {
-    fc.assert(
+  it("gives the same picks for one rule and for the list of that one rule, and for no rule and an empty list", async () => {
+    await fc.assert(
       fc.property(tieredLevelArb, tierArb, limitArb, (input, tier, limit) => {
         expect(shareOrder({ ...input, overdue: tier }, limit)).toEqual(shareOrder({ ...input, overdue: [tier] }, limit));
         expect(shareOrder({ ...input, overdue: [] }, limit)).toEqual(shareOrder(input, limit));
@@ -298,8 +298,8 @@ describe("the overdue tiers of one level", () => {
     );
   });
 
-  it("gives the picks of the flat entry from one tick of the engine, for an urgent tier and an overdue tier", () => {
-    fc.assert(
+  it("gives the picks of the flat entry from one tick of the engine, for an urgent tier and an overdue tier", async () => {
+    await fc.assert(
       fc.property(wholeInputArb, fc.integer({ min: 0, max: 3 }), fc.constantFrom(1, 2, 5, Number.POSITIVE_INFINITY), (input, urgent, limit) => {
         // The engine holds the urgent tier in the params `urgent` and `urgentMaxPriority`.
         const tiers: OverdueRule[] = [{ afterMs: 0, maxPriority: urgent }];
@@ -322,8 +322,8 @@ const withFlags = (input: ShareInput<Entry>, flags: readonly boolean[]): ShareIn
 });
 
 describe("the first queues of one level", () => {
-  it("gives no pick to another queue while a first queue has an entry", () => {
-    fc.assert(
+  it("gives no pick to another queue while a first queue has an entry", async () => {
+    await fc.assert(
       fc.property(tieredLevelArb, flagsArb, fc.array(tierArb, { maxLength: 3 }), limitArb, (input, flags, tiers, limit) => {
         const flagged = withFlags({ ...input, overdue: tiers }, flags);
         const firstQueues = new Set(flagged.queues.filter((queue) => queue.first === true).map((queue) => queue.id));
@@ -339,8 +339,8 @@ describe("the first queues of one level", () => {
     );
   });
 
-  it("gives the same picks for no flag, for the flag false, and for the flag on each queue", () => {
-    fc.assert(
+  it("gives the same picks for no flag, for the flag false, and for the flag on each queue", async () => {
+    await fc.assert(
       fc.property(tieredLevelArb, fc.array(tierArb, { maxLength: 3 }), limitArb, (input, tiers, limit) => {
         const tiered = { ...input, overdue: tiers };
         const picks = shareOrder(tiered, limit);
@@ -383,8 +383,8 @@ describe("the rank of the entries of one level", () => {
     expect(refs({ ...input, ranked: false })).toEqual(["a/later", "b/late"]);
   });
 
-  it("with no overdue rule, picks the entries of each queue in the order of the input", () => {
-    fc.assert(
+  it("with no overdue rule, picks the entries of each queue in the order of the input", async () => {
+    await fc.assert(
       fc.property(tieredLevelArb, flagsArb, limitArb, (input, flags, limit) => {
         const last = new Map<string, number>();
         for (const pick of shareOrder({ ...withFlags(input, flags), ranked: true }, limit)) {
@@ -397,8 +397,8 @@ describe("the rank of the entries of one level", () => {
     );
   });
 
-  it("with an urgent tier for the priority 0, picks each entry of the priority 0 before each other entry", () => {
-    fc.assert(
+  it("with an urgent tier for the priority 0, picks each entry of the priority 0 before each other entry", async () => {
+    await fc.assert(
       fc.property(tieredLevelArb, limitArb, (input, limit) => {
         const picks = shareOrder({ ...input, ranked: true, overdue: { afterMs: 0, maxPriority: 0 } }, limit);
         const known = new Set(input.queues.map((queue) => queue.id));
@@ -410,8 +410,8 @@ describe("the rank of the entries of one level", () => {
     );
   });
 
-  it("gives the picks of the order with no rank for a list that has this order", () => {
-    fc.assert(
+  it("gives the picks of the order with no rank for a list that has this order", async () => {
+    await fc.assert(
       fc.property(tieredLevelArb, fc.array(tierArb, { maxLength: 3 }), (input, tiers) => {
         // No entry has an affinity key, so the priority and the age give the order of each queue.
         const entries = input.entries.map((item) => ({ ...item, affinity: null })).sort((a, b) => a.priority - b.priority || a.since - b.since);
@@ -434,8 +434,8 @@ describe("the rank of the entries of one level", () => {
 describe("one pick of a long queue", () => {
   const entryArb = fc.record({ queue: fc.nat(3), priority: fc.nat(2), affinity: fc.option(fc.constantFrom(...KEYS), { nil: null }), hours: fc.integer({ min: 0, max: 60 }), overlap: fc.nat(2) });
 
-  it("is the first pick of the full order", () => {
-    fc.assert(
+  it("is the first pick of the full order", async () => {
+    await fc.assert(
       fc.property(fc.array(entryArb, { maxLength: 30 }), fc.boolean(), fc.boolean(), fc.subarray(KEYS), (items, ranked, first, warm) => {
         const input = level({
           queues: [0, 1, 2].map((k) => ({ id: `q${k}`, share: 1 + k, ...(first && k === 2 ? { first: true } : {}) })),

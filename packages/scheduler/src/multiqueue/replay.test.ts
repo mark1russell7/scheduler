@@ -1,5 +1,5 @@
 import { seedOf } from "@mark1russell7/rigor-generators";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { multiqueueOrder, multiqueueReplay, type HistoryJob, type MultiqueueReplayInput, type OpenWindow } from "./index.ts";
 
@@ -86,9 +86,9 @@ describe("the replay of a pick history", () => {
     expect(picks.map(({ ref, tier }) => [ref, tier])).toEqual([["b/1", "overdue"], ["a/1", "share"]]);
   });
 
-  it("gives each pick that the flat multiqueue gives on the facts of that time", () => {
+  it("gives each pick that the flat multiqueue gives on the facts of that time", async () => {
     let count = 0;
-    fc.assert(
+    await fc.assert(
       fc.property(historyArb, (input) => {
         const { picks, idle } = multiqueueReplay(input);
         expect([...picks.map((pick) => pick.start), ...idle].sort((x, y) => x - y)).toEqual(input.starts.map((_, index) => index));

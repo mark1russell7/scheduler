@@ -1,5 +1,5 @@
 import { seedOf } from "@mark1russell7/rigor-generators";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { forwardCase, HOUR } from "../test/forward-inputs.ts";
 import { deepFreeze, initialArb, intentsArb, scenarioOf } from "../test/support.ts";
@@ -76,7 +76,7 @@ describe("recordTick", () => {
     ]);
   });
 
-  it("gives the picks and the state of the tick, and the reasons of the explain query, on seeded scenarios", () => {
+  it("gives the picks and the state of the tick, and the reasons of the explain query, on seeded scenarios", async () => {
     const policies: readonly PolicySpec[] = [
       { kind: "multiqueue", params: { agingMs: 0 } },
       { kind: "fifo" },
@@ -88,7 +88,7 @@ describe("recordTick", () => {
     const OWN = new Set(["capacity", "room", "safe-order", "reservation"]);
     const own = (reasons: readonly (WaitReason | PassReason)[]): (WaitReason | PassReason)[] => reasons.filter((reason) => OWN.has(reason.kind));
     const initial = fc.tuple(initialArb, fc.option(fc.constantFrom(0, 10 * MINUTE, HOUR), { nil: undefined })).map(([state, afterMs]) => (afterMs === undefined ? state : { ...state, reservation: { afterMs } }));
-    fc.assert(
+    await fc.assert(
       fc.property(initial, intentsArb, fc.constantFrom(...policies), (start, intents, policy) => {
         const scenario = scenarioOf(start, policy, intents);
         for (const step of scenario.steps) {
@@ -240,8 +240,8 @@ describe("comparePlans", () => {
     ]);
   });
 
-  it("holds the laws of a change on seeded drawn plans", () => {
-    fc.assert(
+  it("holds the laws of a change on seeded drawn plans", async () => {
+    await fc.assert(
       fc.property(rankedPlanArb, rankedPlanArb, (base, other) => {
         const self = comparePlans(base, base);
         expect(self.changes.map((change) => [change.kind, change.shiftMs, change.rankShift])).toEqual(base.picks.map(() => ["same", 0, 0]));
@@ -263,8 +263,8 @@ describe("comparePlans", () => {
     expect(() => comparePlans(plan([]), twice)).toThrow(new RangeError("The other plan has the job x two times."));
   });
 
-  it("gives no change for one plan, and the opposite change when the plans swap, on seeded plans of two policies", () => {
-    fc.assert(
+  it("gives no change for one plan, and the opposite change when the plans swap, on seeded plans of two policies", async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: 0, max: 119 }), fc.constantFrom<PolicySpec>({ kind: "fifo" }, { kind: "strict-priority" }, { kind: "lottery" }), (index, policy) => {
         const input = forwardCase(index);
         const base = planPicks(input);
