@@ -6,793 +6,550 @@
 
 ## . (build/index.d.ts): names
 
-BACKFILL_POLICY: build/index.d.ts#BACKFILL_POLICY
-CONSERVATIVE_BACKFILL_POLICY: build/index.d.ts#CONSERVATIVE_BACKFILL_POLICY
-type ComparedPick: build/index.d.ts#ComparedPick
-type ComparedPlan: build/index.d.ts#ComparedPlan
-DISPATCH_MEASURES: build/index.d.ts#DISPATCH_MEASURES
-DRF_POLICY: build/index.d.ts#DRF_POLICY
-DUE_ORDER_POLICY: build/index.d.ts#DUE_ORDER_POLICY
-type DispatchMeasure: build/index.d.ts#DispatchMeasure
-EARLIEST_DEADLINE_POLICY: build/index.d.ts#EARLIEST_DEADLINE_POLICY
-type EndedJob: build/policy.chunk.d.ts#EndedJob
-type ExplainOptions: build/index.d.ts#ExplainOptions
-type Explanation: build/index.d.ts#Explanation
-FAIR_SHARE_POLICY: build/index.d.ts#FAIR_SHARE_POLICY
-FIFO_POLICY: build/index.d.ts#FIFO_POLICY
-type FactEvent: build/index.d.ts#FactEvent
-type ForwardDurations: build/index.d.ts#ForwardDurations
-type ForwardInput: build/index.d.ts#ForwardInput
-type ForwardLane: build/index.d.ts#ForwardLane
-type ForwardLanes: build/index.d.ts#ForwardLanes
-type ForwardPick: build/index.d.ts#ForwardPick
-type ForwardRun: build/index.d.ts#ForwardRun
-type ForwardStop: build/index.d.ts#ForwardStop
-JOB_PLACES: build/state-at.d.ts#JOB_PLACES
-type Job: build/policy.chunk.d.ts#Job
-type JobPick: build/index.d.ts#JobPick
-type JobPlace: build/state-at.d.ts#JobPlace
-type JobSize: build/size.chunk.d.ts#JobSize
-type JobTimes: build/state-at.d.ts#JobTimes
-type JobWait: build/index.d.ts#JobWait
-LEASE_QUEUE_POLICY: build/index.d.ts#LEASE_QUEUE_POLICY
-LEVELS: build/index.d.ts#LEVELS
-LEVEL_POLICIES: build/index.d.ts#LEVEL_POLICIES
-LEVEL_POLICY_SPACE: build/index.d.ts#LEVEL_POLICY_SPACE
-LEVEL_POLICY_SPACE_NAME: build/index.d.ts#LEVEL_POLICY_SPACE_NAME
-LOTTERY_POLICY: build/index.d.ts#LOTTERY_POLICY
-type LeaseHold: build/index.d.ts#LeaseHold
-type LevelAsk: build/index.d.ts#LevelAsk
-type LevelBox: build/index.d.ts#LevelBox
-type LevelId: build/index.d.ts#LevelId
-type LevelPolicies: build/index.d.ts#LevelPolicies
-type LevelPolicyId: build/index.d.ts#LevelPolicyId
-type LevelReorg: build/index.d.ts#LevelReorg
-type LevelShare: build/index.d.ts#LevelShare
-type LevelStep: build/index.d.ts#LevelStep
-type LevelTree: build/index.d.ts#LevelTree
-type Loan: build/policy.chunk.d.ts#Loan
-type LoanEnd: build/index.d.ts#LoanEnd
-type LoanEndKind: build/index.d.ts#LoanEndKind
-MAX_TERM_DEPTH: build/index.d.ts#MAX_TERM_DEPTH
-MULTIQUEUE_PARAMS: build/index.d.ts#MULTIQUEUE_PARAMS
-MULTIQUEUE_POLICY: build/index.d.ts#MULTIQUEUE_POLICY
-type OverdueRule: build/kernel.chunk.d.ts#OverdueRule
-PACE_PARAMS: build/index.d.ts#PACE_PARAMS
-PLAN_HORIZON_MS: build/index.d.ts#PLAN_HORIZON_MS
-POLICIES: build/index.d.ts#POLICIES
-POLICY_COMBINATORS: build/index.d.ts#POLICY_COMBINATORS
-POLICY_SPACE: build/policy.chunk.d.ts#POLICY_SPACE
-POLICY_STAGE: build/policy.chunk.d.ts#POLICY_STAGE
-POOL_SLACK_MS: build/index.d.ts#POOL_SLACK_MS
-POOL_WEEK_MS: build/index.d.ts#POOL_WEEK_MS
-PORTFOLIO_PICKS: build/index.d.ts#PORTFOLIO_PICKS
-PRIORITY_ORDER_POLICY: build/index.d.ts#PRIORITY_ORDER_POLICY
-type PaceBasis: build/index.d.ts#PaceBasis
-type PaceInput: build/index.d.ts#PaceInput
-type PacePlan: build/index.d.ts#PacePlan
-type PaceReading: build/index.d.ts#PaceReading
-type PaceRule: build/index.d.ts#PaceRule
-type ParsedScenarioPolicy: build/index.d.ts#ParsedScenarioPolicy
-type PassReason: build/index.d.ts#PassReason
-type PassedJob: build/index.d.ts#PassedJob
-type PickDifference: build/index.d.ts#PickDifference
-type PickLevel: build/policy.chunk.d.ts#PickLevel
-type PickRecord: build/index.d.ts#PickRecord
-type PickRule: build/index.d.ts#PickRule
-type PickTier: build/kernel.chunk.d.ts#PickTier
-type PlacedJob: build/state-at.d.ts#PlacedJob
-type Placement: build/index.d.ts#Placement
-type PlacementAmounts: build/index.d.ts#PlacementAmounts
-type PlacementCause: build/index.d.ts#PlacementCause
-type PlacementFit: build/index.d.ts#PlacementFit
-type PlacementInput: build/index.d.ts#PlacementInput
-type PlacementJob: build/index.d.ts#PlacementJob
-type PlacementMachine: build/index.d.ts#PlacementMachine
-type PlacementOption: build/index.d.ts#PlacementOption
-type Plan: build/index.d.ts#Plan
-type PlanChange: build/index.d.ts#PlanChange
-type PlanChangeKind: build/index.d.ts#PlanChangeKind
-type PlanComparison: build/index.d.ts#PlanComparison
-type PlanInput: build/index.d.ts#PlanInput
-type PlanSlot: build/index.d.ts#PlanSlot
-type PlanState: build/state-at.d.ts#PlanState
-type PlanValue: build/index.d.ts#PlanValue
-type PlanValueInput: build/index.d.ts#PlanValueInput
-type PlannedPick: build/index.d.ts#PlannedPick
-type PolicyChoice: build/policy.chunk.d.ts#PolicyChoice
-type PolicyDefinition: build/policy.chunk.d.ts#PolicyDefinition
-type PolicyParams: build/policy.chunk.d.ts#PolicyParams
-type PolicyRegistry: build/policy.chunk.d.ts#PolicyRegistry
-type PolicyRow: build/index.d.ts#PolicyRow
-type PolicySpec: build/policy.chunk.d.ts#PolicySpec
-type PolicyTerm: build/index.d.ts#PolicyTerm
-type PolicyView: build/policy.chunk.d.ts#PolicyView
-type Pool: build/index.d.ts#Pool
-type PoolAccount: build/index.d.ts#PoolAccount
-type PoolAccountInput: build/index.d.ts#PoolAccountInput
-type PoolAccountState: build/index.d.ts#PoolAccountState
-type PoolForecast: build/index.d.ts#PoolForecast
-type PoolOptions: build/index.d.ts#PoolOptions
-type PoolReadingsOptions: build/index.d.ts#PoolReadingsOptions
-type PoolSummary: build/index.d.ts#PoolSummary
-type PortfolioPick: build/index.d.ts#PortfolioPick
-type PruneInput: build/index.d.ts#PruneInput
-type Pruned: build/index.d.ts#Pruned
-type Queue: build/policy.chunk.d.ts#Queue
-type QueueShare: build/kernel.chunk.d.ts#QueueShare
-type QueueTree: build/policy.chunk.d.ts#QueueTree
-type RecordedTick: build/index.d.ts#RecordedTick
-type ReservationRule: build/policy.chunk.d.ts#ReservationRule
-type ResolvedPolicy: build/policy.chunk.d.ts#ResolvedPolicy
-type Resource: build/policy.chunk.d.ts#Resource
-type RunningJob: build/policy.chunk.d.ts#RunningJob
-SCENARIO_PARAM_ABOUT: build/index.d.ts#SCENARIO_PARAM_ABOUT
-SCENARIO_POLICIES: build/index.d.ts#SCENARIO_POLICIES
-SCENARIO_POLICY_PARAMS: build/index.d.ts#SCENARIO_POLICY_PARAMS
-SCENARIO_POLICY_SPACE: build/index.d.ts#SCENARIO_POLICY_SPACE
-SCENARIO_POLICY_SPACE_NAME: build/index.d.ts#SCENARIO_POLICY_SPACE_NAME
-SCENARIO_SCORES: build/index.d.ts#SCENARIO_SCORES
-SCENARIO_SCORE_IDS: build/index.d.ts#SCENARIO_SCORE_IDS
-SCORE_ORDER_POLICY: build/index.d.ts#SCORE_ORDER_POLICY
-SHORTEST_JOB_POLICY: build/index.d.ts#SHORTEST_JOB_POLICY
-SHORTEST_REMAINING_POLICY: build/index.d.ts#SHORTEST_REMAINING_POLICY
-STRICT_PRIORITY_POLICY: build/index.d.ts#STRICT_PRIORITY_POLICY
-STRIDE_POLICY: build/index.d.ts#STRIDE_POLICY
-type ScenarioPolicy: build/index.d.ts#ScenarioPolicy
-type ScenarioPolicyId: build/index.d.ts#ScenarioPolicyId
-type ScenarioRun: build/index.d.ts#ScenarioRun
-type ScenarioScoreFact: build/index.d.ts#ScenarioScoreFact
-type ScenarioScoreFacts: build/index.d.ts#ScenarioScoreFacts
-type ScenarioScoreId: build/index.d.ts#ScenarioScoreId
-type ScenarioScoreRule: build/index.d.ts#ScenarioScoreRule
-type SchedulerEvent: build/index.d.ts#SchedulerEvent
-type SchedulerState: build/policy.chunk.d.ts#SchedulerState
-type ShareEntry: build/kernel.chunk.d.ts#ShareEntry
-type ShareInput: build/kernel.chunk.d.ts#ShareInput
-type SharePick: build/kernel.chunk.d.ts#SharePick
-type ShippedValue: build/index.d.ts#ShippedValue
-type TickResult: build/index.d.ts#TickResult
-type TimedPlan: build/state-at.d.ts#TimedPlan
-type Unplanned: build/index.d.ts#Unplanned
-type UnplannedReason: build/index.d.ts#UnplannedReason
-type WaitEdge: build/index.d.ts#WaitEdge
-type WaitEdgeKind: build/index.d.ts#WaitEdgeKind
-type WaitReason: build/index.d.ts#WaitReason
-type WaitSummary: build/index.d.ts#WaitSummary
-type WeekReading: build/index.d.ts#WeekReading
-accountsFromReadings: build/index.d.ts#accountsFromReadings
-applyEvent: build/index.d.ts#applyEvent
-applyLevelStep: build/index.d.ts#applyLevelStep
-comparePlans: build/index.d.ts#comparePlans
-dailyChange: build/index.d.ts#dailyChange
-emptyState: build/policy.chunk.d.ts#emptyState
-explain: build/index.d.ts#explain
-forwardProblems: build/index.d.ts#forwardProblems
-forwardRun: build/index.d.ts#forwardRun
-hybridPolicy: build/index.d.ts#hybridPolicy
-isScenarioPolicyId: build/index.d.ts#isScenarioPolicyId
-isScenarioScoreId: build/index.d.ts#isScenarioScoreId
-leaseHoldOf: build/index.d.ts#leaseHoldOf
-levelPoliciesOf: build/index.d.ts#levelPoliciesOf
-levelPolicyConfig: build/index.d.ts#levelPolicyConfig
-levelProblems: build/index.d.ts#levelProblems
-levelReorg: build/index.d.ts#levelReorg
-numberParam: build/policy.chunk.d.ts#numberParam
-paceEvent: build/index.d.ts#paceEvent
-paceOf: build/index.d.ts#paceOf
-pacePlan: build/index.d.ts#pacePlan
-paceProblems: build/index.d.ts#paceProblems
-parseScenarioPolicy: build/index.d.ts#parseScenarioPolicy
-pickDifference: build/index.d.ts#pickDifference
-placeAt: build/state-at.d.ts#placeAt
-placeJob: build/index.d.ts#placeJob
-planPicks: build/index.d.ts#planPicks
-planValue: build/index.d.ts#planValue
-policyConfig: build/policy.chunk.d.ts#policyConfig
-policyHistoryMs: build/index.d.ts#policyHistoryMs
-policyOf: build/policy.chunk.d.ts#policyOf
-policyProblems: build/policy.chunk.d.ts#policyProblems
-policyRegistry: build/policy.chunk.d.ts#policyRegistry
-policySpace: build/policy.chunk.d.ts#policySpace
-policyTable: build/index.d.ts#policyTable
-policyTerm: build/index.d.ts#policyTerm
-poolAccount: build/index.d.ts#poolAccount
-poolOf: build/index.d.ts#poolOf
-poolSummary: build/index.d.ts#poolSummary
-poolText: build/index.d.ts#poolText
-pruneEnded: build/index.d.ts#pruneEnded
-queuePaths: build/policy.chunk.d.ts#queuePaths
-readyJobs: build/index.d.ts#readyJobs
-recordTick: build/index.d.ts#recordTick
-replay: build/index.d.ts#replay
-resetKey: build/index.d.ts#resetKey
-resolvePolicy: build/policy.chunk.d.ts#resolvePolicy
-resolveTerm: build/index.d.ts#resolveTerm
-scenarioPolicyConfig: build/index.d.ts#scenarioPolicyConfig
-scenarioPolicyOf: build/index.d.ts#scenarioPolicyOf
-scenarioRun: build/index.d.ts#scenarioRun
-scenarioScore: build/index.d.ts#scenarioScore
-shareOrder: build/kernel.chunk.d.ts#shareOrder
-shareProblems: build/kernel.chunk.d.ts#shareProblems
-shareTargets: build/kernel.chunk.d.ts#shareTargets
-sizeProblem: build/size.chunk.d.ts#sizeProblem
-sizeQuantile: build/size.chunk.d.ts#sizeQuantile
-sizeRemaining: build/size.chunk.d.ts#sizeRemaining
-stateAt: build/state-at.d.ts#stateAt
-stateProblems: build/policy.chunk.d.ts#stateProblems
-termProblems: build/index.d.ts#termProblems
-termText: build/index.d.ts#termText
-tick: build/index.d.ts#tick
-valueCurve: build/index.d.ts#valueCurve
-viewMeasure: build/index.d.ts#viewMeasure
+BACKFILL_POLICY: .#BACKFILL_POLICY
+CONSERVATIVE_BACKFILL_POLICY: .#CONSERVATIVE_BACKFILL_POLICY
+type ComparedPick: .#ComparedPick
+type ComparedPlan: .#ComparedPlan
+DISPATCH_MEASURES: .#DISPATCH_MEASURES
+DRF_POLICY: .#DRF_POLICY
+DUE_ORDER_POLICY: .#DUE_ORDER_POLICY
+type DispatchMeasure: .#DispatchMeasure
+EARLIEST_DEADLINE_POLICY: .#EARLIEST_DEADLINE_POLICY
+type EndedJob: .#EndedJob
+type ExplainOptions: .#ExplainOptions
+type Explanation: .#Explanation
+FAIR_SHARE_POLICY: .#FAIR_SHARE_POLICY
+FIFO_POLICY: .#FIFO_POLICY
+type FactEvent: .#FactEvent
+type ForwardDurations: .#ForwardDurations
+type ForwardInput: .#ForwardInput
+type ForwardLane: .#ForwardLane
+type ForwardLanes: .#ForwardLanes
+type ForwardPick: .#ForwardPick
+type ForwardRun: .#ForwardRun
+type ForwardStop: .#ForwardStop
+JOB_PLACES: .#JOB_PLACES
+type Job: .#Job
+type JobPick: .#JobPick
+type JobPlace: .#JobPlace
+type JobSize: .#JobSize
+type JobTimes: .#JobTimes
+type JobWait: .#JobWait
+LEASE_QUEUE_POLICY: .#LEASE_QUEUE_POLICY
+LEVELS: .#LEVELS
+LEVEL_POLICIES: .#LEVEL_POLICIES
+LEVEL_POLICY_SPACE: .#LEVEL_POLICY_SPACE
+LEVEL_POLICY_SPACE_NAME: .#LEVEL_POLICY_SPACE_NAME
+LOTTERY_POLICY: .#LOTTERY_POLICY
+type LeaseHold: .#LeaseHold
+type LevelAsk: .#LevelAsk
+type LevelBox: .#LevelBox
+type LevelId: .#LevelId
+type LevelPolicies: .#LevelPolicies
+type LevelPolicyId: .#LevelPolicyId
+type LevelReorg: .#LevelReorg
+type LevelShare: .#LevelShare
+type LevelStep: .#LevelStep
+type LevelTree: .#LevelTree
+type Loan: .#Loan
+type LoanEnd: .#LoanEnd
+type LoanEndKind: .#LoanEndKind
+MAX_TERM_DEPTH: .#MAX_TERM_DEPTH
+MULTIQUEUE_PARAMS: .#MULTIQUEUE_PARAMS
+MULTIQUEUE_POLICY: .#MULTIQUEUE_POLICY
+type OverdueRule: .#OverdueRule
+PACE_PARAMS: .#PACE_PARAMS
+PLAN_HORIZON_MS: .#PLAN_HORIZON_MS
+POLICIES: .#POLICIES
+POLICY_COMBINATORS: .#POLICY_COMBINATORS
+POLICY_SPACE: .#POLICY_SPACE
+POLICY_STAGE: .#POLICY_STAGE
+POOL_SLACK_MS: .#POOL_SLACK_MS
+POOL_WEEK_MS: .#POOL_WEEK_MS
+PORTFOLIO_PICKS: .#PORTFOLIO_PICKS
+PRIORITY_ORDER_POLICY: .#PRIORITY_ORDER_POLICY
+type PaceBasis: .#PaceBasis
+type PaceInput: .#PaceInput
+type PacePlan: .#PacePlan
+type PaceReading: .#PaceReading
+type PaceRule: .#PaceRule
+type ParsedScenarioPolicy: .#ParsedScenarioPolicy
+type PassReason: .#PassReason
+type PassedJob: .#PassedJob
+type PickDifference: .#PickDifference
+type PickLevel: .#PickLevel
+type PickRecord: .#PickRecord
+type PickRule: .#PickRule
+type PickTier: .#PickTier
+type PlacedJob: .#PlacedJob
+type Placement: .#Placement
+type PlacementAmounts: .#PlacementAmounts
+type PlacementCause: .#PlacementCause
+type PlacementFit: .#PlacementFit
+type PlacementInput: .#PlacementInput
+type PlacementJob: .#PlacementJob
+type PlacementMachine: .#PlacementMachine
+type PlacementOption: .#PlacementOption
+type Plan: .#Plan
+type PlanChange: .#PlanChange
+type PlanChangeKind: .#PlanChangeKind
+type PlanComparison: .#PlanComparison
+type PlanInput: .#PlanInput
+type PlanSlot: .#PlanSlot
+type PlanState: .#PlanState
+type PlanValue: .#PlanValue
+type PlanValueInput: .#PlanValueInput
+type PlannedPick: .#PlannedPick
+type PolicyChoice: .#PolicyChoice
+type PolicyDefinition: .#PolicyDefinition
+type PolicyParams: .#PolicyParams
+type PolicyRegistry: .#PolicyRegistry
+type PolicyRow: .#PolicyRow
+type PolicySpec: .#PolicySpec
+type PolicyTerm: .#PolicyTerm
+type PolicyView: .#PolicyView
+type Pool: .#Pool
+type PoolAccount: .#PoolAccount
+type PoolAccountInput: .#PoolAccountInput
+type PoolAccountState: .#PoolAccountState
+type PoolForecast: .#PoolForecast
+type PoolOptions: .#PoolOptions
+type PoolReadingsOptions: .#PoolReadingsOptions
+type PoolSummary: .#PoolSummary
+type PortfolioPick: .#PortfolioPick
+type PruneInput: .#PruneInput
+type Pruned: .#Pruned
+type Queue: .#Queue
+type QueueShare: .#QueueShare
+type QueueTree: .#QueueTree
+type RecordedTick: .#RecordedTick
+type ReservationRule: .#ReservationRule
+type ResolvedPolicy: .#ResolvedPolicy
+type Resource: .#Resource
+type RunningJob: .#RunningJob
+SCENARIO_PARAM_ABOUT: .#SCENARIO_PARAM_ABOUT
+SCENARIO_POLICIES: .#SCENARIO_POLICIES
+SCENARIO_POLICY_PARAMS: .#SCENARIO_POLICY_PARAMS
+SCENARIO_POLICY_SPACE: .#SCENARIO_POLICY_SPACE
+SCENARIO_POLICY_SPACE_NAME: .#SCENARIO_POLICY_SPACE_NAME
+SCENARIO_SCORES: .#SCENARIO_SCORES
+SCENARIO_SCORE_IDS: .#SCENARIO_SCORE_IDS
+SCORE_ORDER_POLICY: .#SCORE_ORDER_POLICY
+SHORTEST_JOB_POLICY: .#SHORTEST_JOB_POLICY
+SHORTEST_REMAINING_POLICY: .#SHORTEST_REMAINING_POLICY
+STRICT_PRIORITY_POLICY: .#STRICT_PRIORITY_POLICY
+STRIDE_POLICY: .#STRIDE_POLICY
+type ScenarioPolicy: .#ScenarioPolicy
+type ScenarioPolicyId: .#ScenarioPolicyId
+type ScenarioRun: .#ScenarioRun
+type ScenarioScoreFact: .#ScenarioScoreFact
+type ScenarioScoreFacts: .#ScenarioScoreFacts
+type ScenarioScoreId: .#ScenarioScoreId
+type ScenarioScoreRule: .#ScenarioScoreRule
+type SchedulerEvent: .#SchedulerEvent
+type SchedulerState: .#SchedulerState
+type ShareEntry: .#ShareEntry
+type ShareInput: .#ShareInput
+type SharePick: .#SharePick
+type ShippedValue: .#ShippedValue
+type TickResult: .#TickResult
+type TimedPlan: .#TimedPlan
+type Unplanned: .#Unplanned
+type UnplannedReason: .#UnplannedReason
+type WaitEdge: .#WaitEdge
+type WaitEdgeKind: .#WaitEdgeKind
+type WaitReason: .#WaitReason
+type WaitSummary: .#WaitSummary
+type WeekReading: .#WeekReading
+accountsFromReadings: .#accountsFromReadings
+applyEvent: .#applyEvent
+applyLevelStep: .#applyLevelStep
+comparePlans: .#comparePlans
+dailyChange: .#dailyChange
+emptyState: .#emptyState
+explain: .#explain
+forwardProblems: .#forwardProblems
+forwardRun: .#forwardRun
+hybridPolicy: .#hybridPolicy
+isScenarioPolicyId: .#isScenarioPolicyId
+isScenarioScoreId: .#isScenarioScoreId
+leaseHoldOf: .#leaseHoldOf
+levelPoliciesOf: .#levelPoliciesOf
+levelPolicyConfig: .#levelPolicyConfig
+levelProblems: .#levelProblems
+levelReorg: .#levelReorg
+numberParam: .#numberParam
+paceEvent: .#paceEvent
+paceOf: .#paceOf
+pacePlan: .#pacePlan
+paceProblems: .#paceProblems
+parseScenarioPolicy: .#parseScenarioPolicy
+pickDifference: .#pickDifference
+placeAt: .#placeAt
+placeJob: .#placeJob
+planPicks: .#planPicks
+planValue: .#planValue
+policyConfig: .#policyConfig
+policyHistoryMs: .#policyHistoryMs
+policyOf: .#policyOf
+policyProblems: .#policyProblems
+policyRegistry: .#policyRegistry
+policySpace: .#policySpace
+policyTable: .#policyTable
+policyTerm: .#policyTerm
+poolAccount: .#poolAccount
+poolOf: .#poolOf
+poolSummary: .#poolSummary
+poolText: .#poolText
+pruneEnded: .#pruneEnded
+queuePaths: .#queuePaths
+readyJobs: .#readyJobs
+recordTick: .#recordTick
+replay: .#replay
+resetKey: .#resetKey
+resolvePolicy: .#resolvePolicy
+resolveTerm: .#resolveTerm
+scenarioPolicyConfig: .#scenarioPolicyConfig
+scenarioPolicyOf: .#scenarioPolicyOf
+scenarioRun: .#scenarioRun
+scenarioScore: .#scenarioScore
+shareOrder: .#shareOrder
+shareProblems: .#shareProblems
+shareTargets: .#shareTargets
+sizeProblem: .#sizeProblem
+sizeQuantile: .#sizeQuantile
+sizeRemaining: .#sizeRemaining
+stateAt: .#stateAt
+stateProblems: .#stateProblems
+termProblems: .#termProblems
+termText: .#termText
+tick: .#tick
+valueCurve: .#valueCurve
+viewMeasure: .#viewMeasure
 
 ## ./multiqueue (build/multiqueue/index.d.ts): names
 
-type HistoryJob: build/multiqueue/index.d.ts#HistoryJob
-type HistoryRun: build/multiqueue/index.d.ts#HistoryRun
-type HistoryStart: build/multiqueue/index.d.ts#HistoryStart
-MultiqueueCandidate: build/multiqueue/index.d.ts#MultiqueueCandidate
-MultiqueueInput: build/multiqueue/index.d.ts#MultiqueueInput
-MultiqueuePick: build/multiqueue/index.d.ts#MultiqueuePick
-type MultiqueueReplay: build/multiqueue/index.d.ts#MultiqueueReplay
-type MultiqueueReplayInput: build/multiqueue/index.d.ts#MultiqueueReplayInput
-type OpenWindow: build/multiqueue/index.d.ts#OpenWindow
-type OverdueRule: build/kernel.chunk.d.ts#OverdueRule
-type PickTier: build/kernel.chunk.d.ts#PickTier
-type QueueShare: build/kernel.chunk.d.ts#QueueShare
-type ReplayedPick: build/multiqueue/index.d.ts#ReplayedPick
-multiqueueOrder: build/multiqueue/index.d.ts#multiqueueOrder
-multiqueuePick: build/multiqueue/index.d.ts#multiqueuePick
-multiqueueProblems: build/multiqueue/index.d.ts#multiqueueProblems
-multiqueueReplay: build/multiqueue/index.d.ts#multiqueueReplay
-multiqueueTargets: build/multiqueue/index.d.ts#multiqueueTargets
+type HistoryJob: ./multiqueue#HistoryJob
+type HistoryRun: ./multiqueue#HistoryRun
+type HistoryStart: ./multiqueue#HistoryStart
+MultiqueueCandidate: ./multiqueue#MultiqueueCandidate
+MultiqueueInput: ./multiqueue#MultiqueueInput
+MultiqueuePick: ./multiqueue#MultiqueuePick
+type MultiqueueReplay: ./multiqueue#MultiqueueReplay
+type MultiqueueReplayInput: ./multiqueue#MultiqueueReplayInput
+type OpenWindow: ./multiqueue#OpenWindow
+type OverdueRule: .#OverdueRule
+type PickTier: .#PickTier
+type QueueShare: .#QueueShare
+type ReplayedPick: ./multiqueue#ReplayedPick
+multiqueueOrder: ./multiqueue#multiqueueOrder
+multiqueuePick: ./multiqueue#multiqueuePick
+multiqueueProblems: ./multiqueue#multiqueueProblems
+multiqueueReplay: ./multiqueue#multiqueueReplay
+multiqueueTargets: ./multiqueue#multiqueueTargets
 
 ## ./simulate (build/simulate/index.d.ts): names
 
-type ArrivalStream: build/simulate/index.d.ts#ArrivalStream
-type Band: build/simulate/index.d.ts#Band
-type ComparedPolicy: build/simulate/index.d.ts#ComparedPolicy
-type ComparisonRow: build/simulate/index.d.ts#ComparisonRow
-type FittedSizeLaw: build/simulate/index.d.ts#FittedSizeLaw
-type GroupFinish: build/simulate/index.d.ts#GroupFinish
-type JobWorth: build/simulate/index.d.ts#JobWorth
-type MeanInterval: build/simulate/index.d.ts#MeanInterval
-type Replay: build/simulate/index.d.ts#Replay
-type ReviewStage: build/simulate/index.d.ts#ReviewStage
-type RunRecord: build/simulate/index.d.ts#RunRecord
-SIMULATION_DAY_MS: build/simulate/index.d.ts#SIMULATION_DAY_MS
-SIMULATION_MAX_RUNS: build/simulate/index.d.ts#SIMULATION_MAX_RUNS
-SIMULATION_SCHEMA: build/simulate/index.d.ts#SIMULATION_SCHEMA
-SIMULATION_WORKERS: build/simulate/index.d.ts#SIMULATION_WORKERS
-type Simulation: build/simulate/index.d.ts#Simulation
-type SimulationInput: build/simulate/index.d.ts#SimulationInput
-type SimulationJob: build/simulate/index.d.ts#SimulationJob
-type SimulationRecord: build/simulate/index.d.ts#SimulationRecord
-type SizeFit: build/simulate/index.d.ts#SizeFit
-type SizeLaw: build/simulate/index.d.ts#SizeLaw
-type SizeRecord: build/simulate/index.d.ts#SizeRecord
-type Speedup: build/simulate/index.d.ts#Speedup
-type SpeedupComparison: build/simulate/index.d.ts#SpeedupComparison
-type SpeedupRow: build/simulate/index.d.ts#SpeedupRow
-type SpeedupTarget: build/simulate/index.d.ts#SpeedupTarget
-type SpeedupVariant: build/simulate/index.d.ts#SpeedupVariant
-type ValueCurve: build/simulate/index.d.ts#ValueCurve
-type WorkerStep: build/simulate/index.d.ts#WorkerStep
-compareSimulations: build/simulate/index.d.ts#compareSimulations
-costOfDelayScores: build/simulate/index.d.ts#costOfDelayScores
-fitSizeLaws: build/simulate/index.d.ts#fitSizeLaws
-replaySimulation: build/simulate/index.d.ts#replaySimulation
-simulate: build/simulate/index.d.ts#simulate
-simulateSpeedups: build/simulate/index.d.ts#simulateSpeedups
-simulationProblems: build/simulate/index.d.ts#simulationProblems
-simulationSeeds: build/simulate/index.d.ts#simulationSeeds
-valuePerSizeScores: build/simulate/index.d.ts#valuePerSizeScores
-withPriorities: build/simulate/index.d.ts#withPriorities
-worthScores: build/simulate/index.d.ts#worthScores
+type ArrivalStream: ./simulate#ArrivalStream
+type Band: ./simulate#Band
+type ComparedPolicy: ./simulate#ComparedPolicy
+type ComparisonRow: ./simulate#ComparisonRow
+type FittedSizeLaw: ./simulate#FittedSizeLaw
+type GroupFinish: ./simulate#GroupFinish
+type JobWorth: ./simulate#JobWorth
+type MeanInterval: ./simulate#MeanInterval
+type Replay: ./simulate#Replay
+type ReviewStage: ./simulate#ReviewStage
+type RunRecord: ./simulate#RunRecord
+SIMULATION_DAY_MS: ./simulate#SIMULATION_DAY_MS
+SIMULATION_MAX_RUNS: ./simulate#SIMULATION_MAX_RUNS
+SIMULATION_SCHEMA: ./simulate#SIMULATION_SCHEMA
+SIMULATION_WORKERS: ./simulate#SIMULATION_WORKERS
+type Simulation: ./simulate#Simulation
+type SimulationInput: ./simulate#SimulationInput
+type SimulationJob: ./simulate#SimulationJob
+type SimulationRecord: ./simulate#SimulationRecord
+type SizeFit: ./simulate#SizeFit
+type SizeLaw: ./simulate#SizeLaw
+type SizeRecord: ./simulate#SizeRecord
+type Speedup: ./simulate#Speedup
+type SpeedupComparison: ./simulate#SpeedupComparison
+type SpeedupRow: ./simulate#SpeedupRow
+type SpeedupTarget: ./simulate#SpeedupTarget
+type SpeedupVariant: ./simulate#SpeedupVariant
+type ValueCurve: ./simulate#ValueCurve
+type WorkerStep: ./simulate#WorkerStep
+compareSimulations: ./simulate#compareSimulations
+costOfDelayScores: ./simulate#costOfDelayScores
+fitSizeLaws: ./simulate#fitSizeLaws
+replaySimulation: ./simulate#replaySimulation
+simulate: ./simulate#simulate
+simulateSpeedups: ./simulate#simulateSpeedups
+simulationProblems: ./simulate#simulationProblems
+simulationSeeds: ./simulate#simulationSeeds
+valuePerSizeScores: ./simulate#valuePerSizeScores
+withPriorities: ./simulate#withPriorities
+worthScores: ./simulate#worthScores
 
 ## ./lease-tree (build/lease-tree.d.ts): names
 
-DeadlockStep: build/lease-tree.d.ts#DeadlockStep
-Draw: build/lease-tree.d.ts#Draw
-DrawPart: build/lease-tree.d.ts#DrawPart
-DrawSource: build/lease-tree.d.ts#DrawSource
-TreeFacts: build/lease-tree.d.ts#TreeFacts
-TreeLease: build/lease-tree.d.ts#TreeLease
-TreeRow: build/lease-tree.d.ts#TreeRow
-WaitNode: build/lease-tree.d.ts#WaitNode
-Waiter: build/lease-tree.d.ts#Waiter
-blocksItself: build/lease-tree.d.ts#blocksItself
-deadlockStep: build/lease-tree.d.ts#deadlockStep
-drawOf: build/lease-tree.d.ts#drawOf
-drawnOf: build/lease-tree.d.ts#drawnOf
-footOf: build/lease-tree.d.ts#footOf
-heldNodes: build/lease-tree.d.ts#heldNodes
-isStuck: build/lease-tree.d.ts#isStuck
-leaseTreeOrder: build/lease-tree.d.ts#leaseTreeOrder
-liveTempIds: build/lease-tree.d.ts#liveTempIds
-unusedOf: build/lease-tree.d.ts#unusedOf
+DeadlockStep: ./lease-tree#DeadlockStep
+Draw: ./lease-tree#Draw
+DrawPart: ./lease-tree#DrawPart
+DrawSource: ./lease-tree#DrawSource
+TreeFacts: ./lease-tree#TreeFacts
+TreeLease: ./lease-tree#TreeLease
+TreeRow: ./lease-tree#TreeRow
+WaitNode: ./lease-tree#WaitNode
+Waiter: ./lease-tree#Waiter
+blocksItself: ./lease-tree#blocksItself
+deadlockStep: ./lease-tree#deadlockStep
+drawOf: ./lease-tree#drawOf
+drawnOf: ./lease-tree#drawnOf
+footOf: ./lease-tree#footOf
+heldNodes: ./lease-tree#heldNodes
+isStuck: ./lease-tree#isStuck
+leaseTreeOrder: ./lease-tree#leaseTreeOrder
+liveTempIds: ./lease-tree#liveTempIds
+unusedOf: ./lease-tree#unusedOf
 
 ## ./state-at (build/state-at.d.ts): names
 
-JOB_PLACES: build/state-at.d.ts#JOB_PLACES
-JobPlace: build/state-at.d.ts#JobPlace
-JobTimes: build/state-at.d.ts#JobTimes
-PlacedJob: build/state-at.d.ts#PlacedJob
-PlanState: build/state-at.d.ts#PlanState
-TimedPlan: build/state-at.d.ts#TimedPlan
-placeAt: build/state-at.d.ts#placeAt
-stateAt: build/state-at.d.ts#stateAt
+JOB_PLACES: .#JOB_PLACES
+JobPlace: .#JobPlace
+JobTimes: .#JobTimes
+PlacedJob: .#PlacedJob
+PlanState: .#PlanState
+TimedPlan: .#TimedPlan
+placeAt: .#placeAt
+stateAt: .#stateAt
 
 ## ./context (build/context/index.d.ts): names
 
-type AffinityCandidate: build/context/index.d.ts#AffinityCandidate
-type AffinityOptions: build/context/index.d.ts#AffinityOptions
-type AffinityRank: build/context/index.d.ts#AffinityRank
-type AffinitySession: build/context/index.d.ts#AffinitySession
-CONTEXT_POLICIES: build/context/index.d.ts#CONTEXT_POLICIES
-type ClearTerms: build/context/index.d.ts#ClearTerms
-type Compaction: build/episode.chunk.d.ts#Compaction
-type CompactionMode: build/episode.chunk.d.ts#CompactionMode
-type ContextGrowth: build/episode.chunk.d.ts#ContextGrowth
-type ContextPlan: build/context/index.d.ts#ContextPlan
-type ContextPlanInput: build/context/index.d.ts#ContextPlanInput
-type ContextPolicy: build/context/index.d.ts#ContextPolicy
-type ContextWeights: build/episode.chunk.d.ts#ContextWeights
-type ContinueTerms: build/context/index.d.ts#ContinueTerms
-type CycleCost: build/episode.chunk.d.ts#CycleCost
-type EpisodeStart: build/episode.chunk.d.ts#EpisodeStart
-type EpisodeTerms: build/episode.chunk.d.ts#EpisodeTerms
-type FileOverlap: build/context/index.d.ts#FileOverlap
-type ForkChild: build/context/index.d.ts#ForkChild
-type ForkTerms: build/context/index.d.ts#ForkTerms
-type FreshClosedForm: build/context/index.d.ts#FreshClosedForm
-type FreshTerms: build/context/index.d.ts#FreshTerms
-type GroupJob: build/context/index.d.ts#GroupJob
-MAX_EPISODE_CALLS: build/episode.chunk.d.ts#MAX_EPISODE_CALLS
-type ParentOptions: build/context/index.d.ts#ParentOptions
-type ParentPlan: build/context/index.d.ts#ParentPlan
-type PolicyCost: build/context/index.d.ts#PolicyCost
-type UnitPlans: build/context/index.d.ts#UnitPlans
-type WarmSession: build/context/index.d.ts#WarmSession
-affinityOrder: build/context/index.d.ts#affinityOrder
-callCost: build/episode.chunk.d.ts#callCost
-checkWeights: build/episode.chunk.d.ts#checkWeights
-contextPlan: build/context/index.d.ts#contextPlan
-contextPlanByUnit: build/context/index.d.ts#contextPlanByUnit
-continueGain: build/context/index.d.ts#continueGain
-continueThreshold: build/context/index.d.ts#continueThreshold
-cycleCost: build/episode.chunk.d.ts#cycleCost
-episodeCost: build/episode.chunk.d.ts#episodeCost
-fileOverlap: build/context/index.d.ts#fileOverlap
-forkGain: build/context/index.d.ts#forkGain
-forkThreshold: build/context/index.d.ts#forkThreshold
-freshClosedForm: build/context/index.d.ts#freshClosedForm
-parentPlans: build/context/index.d.ts#parentPlans
+type AffinityCandidate: ./context#AffinityCandidate
+type AffinityOptions: ./context#AffinityOptions
+type AffinityRank: ./context#AffinityRank
+type AffinitySession: ./context#AffinitySession
+CONTEXT_POLICIES: ./context#CONTEXT_POLICIES
+type ClearTerms: ./context#ClearTerms
+type Compaction: ./context#Compaction
+type CompactionMode: ./context#CompactionMode
+type ContextGrowth: ./context#ContextGrowth
+type ContextPlan: ./context#ContextPlan
+type ContextPlanInput: ./context#ContextPlanInput
+type ContextPolicy: ./context#ContextPolicy
+type ContextWeights: ./context#ContextWeights
+type ContinueTerms: ./context#ContinueTerms
+type CycleCost: ./context#CycleCost
+type EpisodeStart: ./context#EpisodeStart
+type EpisodeTerms: ./context#EpisodeTerms
+type FileOverlap: ./context#FileOverlap
+type ForkChild: ./context#ForkChild
+type ForkTerms: ./context#ForkTerms
+type FreshClosedForm: ./context#FreshClosedForm
+type FreshTerms: ./context#FreshTerms
+type GroupJob: ./context#GroupJob
+MAX_EPISODE_CALLS: ./context#MAX_EPISODE_CALLS
+type ParentOptions: ./context#ParentOptions
+type ParentPlan: ./context#ParentPlan
+type PolicyCost: ./context#PolicyCost
+type UnitPlans: ./context#UnitPlans
+type WarmSession: ./context#WarmSession
+affinityOrder: ./context#affinityOrder
+callCost: ./context#callCost
+checkWeights: ./context#checkWeights
+contextPlan: ./context#contextPlan
+contextPlanByUnit: ./context#contextPlanByUnit
+continueGain: ./context#continueGain
+continueThreshold: ./context#continueThreshold
+cycleCost: ./context#cycleCost
+episodeCost: ./context#episodeCost
+fileOverlap: ./context#fileOverlap
+forkGain: ./context#forkGain
+forkThreshold: ./context#forkThreshold
+freshClosedForm: ./context#freshClosedForm
+parentPlans: ./context#parentPlans
 
 ## ./topology (build/topology/index.d.ts): names
 
-COST_PARTS: build/topology/index.d.ts#COST_PARTS
-type CiBudget: build/topology/index.d.ts#CiBudget
-type CiRunTerms: build/topology/index.d.ts#CiRunTerms
-type ClassTerms: build/topology/index.d.ts#ClassTerms
-type ColdCalls: build/topology/index.d.ts#ColdCalls
-type CompactionCycle: build/topology/index.d.ts#CompactionCycle
-type ContextCap: build/topology/index.d.ts#ContextCap
-type ContextChoice: build/topology/index.d.ts#ContextChoice
-type ContextChoiceOptions: build/topology/index.d.ts#ContextChoiceOptions
-type ContextPolicy: build/topology/index.d.ts#ContextPolicy
-type ContextTerms: build/topology/index.d.ts#ContextTerms
-type CoordinationTerms: build/topology/index.d.ts#CoordinationTerms
-type CostParts: build/topology/index.d.ts#CostParts
-type EpisodeCost: build/topology/index.d.ts#EpisodeCost
-type EpisodeStart: build/topology/index.d.ts#EpisodeStart
-type FreshClosedForm: build/topology/index.d.ts#FreshClosedForm
-type GrowthTerms: build/topology/index.d.ts#GrowthTerms
-type HeadlessTerms: build/topology/index.d.ts#HeadlessTerms
-LIMIT_NAMES: build/topology/index.d.ts#LIMIT_NAMES
-type LimitName: build/topology/index.d.ts#LimitName
-type LimitTerms: build/topology/index.d.ts#LimitTerms
-type MemoryTerms: build/topology/index.d.ts#MemoryTerms
-type MergeLaw: build/topology/index.d.ts#MergeLaw
-type MergeUpCost: build/topology/index.d.ts#MergeUpCost
-NO_COST: build/topology/index.d.ts#NO_COST
-type ParentTerms: build/topology/index.d.ts#ParentTerms
-type PoolTerms: build/topology/index.d.ts#PoolTerms
-type PrLoad: build/topology/index.d.ts#PrLoad
-type SpeedTerms: build/topology/index.d.ts#SpeedTerms
-type StartTerms: build/topology/index.d.ts#StartTerms
-TOPOLOGY_AXES: build/topology/index.d.ts#TOPOLOGY_AXES
-TOPOLOGY_AXIS_NAMES: build/topology/index.d.ts#TOPOLOGY_AXIS_NAMES
-TOPOLOGY_CONSTRAINTS: build/topology/index.d.ts#TOPOLOGY_CONSTRAINTS
-TOPOLOGY_MAX_RUNS: build/topology/index.d.ts#TOPOLOGY_MAX_RUNS
-TOPOLOGY_PRESETS: build/topology/index.d.ts#TOPOLOGY_PRESETS
-TOPOLOGY_SCHEMA: build/topology/index.d.ts#TOPOLOGY_SCHEMA
-TOPOLOGY_SPACE: build/topology/index.d.ts#TOPOLOGY_SPACE
-TOPOLOGY_SPACE_NAME: build/topology/index.d.ts#TOPOLOGY_SPACE_NAME
-type TokenWeights: build/topology/index.d.ts#TokenWeights
-type TopologyAxis: build/topology/index.d.ts#TopologyAxis
-type TopologyBand: build/topology/index.d.ts#TopologyBand
-type TopologyInput: build/topology/index.d.ts#TopologyInput
-type TopologyItem: build/topology/index.d.ts#TopologyItem
-type TopologyPoint: build/topology/index.d.ts#TopologyPoint
-type TopologyPreset: build/topology/index.d.ts#TopologyPreset
-type TopologyRecord: build/topology/index.d.ts#TopologyRecord
-type TopologyRecordCheck: build/topology/index.d.ts#TopologyRecordCheck
-type TopologyRow: build/topology/index.d.ts#TopologyRow
-type TopologySimulation: build/topology/index.d.ts#TopologySimulation
-type UnitCost: build/topology/index.d.ts#UnitCost
-type WorkerKind: build/topology/index.d.ts#WorkerKind
-type WorkerLimits: build/topology/index.d.ts#WorkerLimits
-type WorkerTerms: build/topology/index.d.ts#WorkerTerms
-addCosts: build/topology/index.d.ts#addCosts
-checkTopologyRecord: build/topology/index.d.ts#checkTopologyRecord
-ciSpend: build/topology/index.d.ts#ciSpend
-ciWorkers: build/topology/index.d.ts#ciWorkers
-clearCost: build/topology/index.d.ts#clearCost
-compactionCycle: build/topology/index.d.ts#compactionCycle
-contextChoice: build/topology/index.d.ts#contextChoice
-continueCost: build/topology/index.d.ts#continueCost
-continueFromCost: build/topology/index.d.ts#continueFromCost
-costParts: build/topology/index.d.ts#costParts
-countPairMergeUps: build/topology/index.d.ts#countPairMergeUps
-episodeCalls: build/topology/index.d.ts#episodeCalls
-episodeCost: build/topology/index.d.ts#episodeCost
-forkCost: build/topology/index.d.ts#forkCost
-freshClosedForm: build/topology/index.d.ts#freshClosedForm
-freshCost: build/topology/index.d.ts#freshCost
-freshDelta: build/topology/index.d.ts#freshDelta
-keepWarmCall: build/topology/index.d.ts#keepWarmCall
-memoryWorkers: build/topology/index.d.ts#memoryWorkers
-mergeUps: build/topology/index.d.ts#mergeUps
-pairCost: build/topology/index.d.ts#pairCost
-pairMergeUpsPerHour: build/topology/index.d.ts#pairMergeUpsPerHour
-poolWorkers: build/topology/index.d.ts#poolWorkers
-prCiDollars: build/topology/index.d.ts#prCiDollars
-resumeCost: build/topology/index.d.ts#resumeCost
-scaleCost: build/topology/index.d.ts#scaleCost
-sessionConcurrency: build/topology/index.d.ts#sessionConcurrency
-simulateTopologies: build/topology/index.d.ts#simulateTopologies
-startsWorkers: build/topology/index.d.ts#startsWorkers
-topologyConfig: build/topology/index.d.ts#topologyConfig
-topologyInputProblems: build/topology/index.d.ts#topologyInputProblems
-topologyOf: build/topology/index.d.ts#topologyOf
-topologyPreset: build/topology/index.d.ts#topologyPreset
-topologyProblems: build/topology/index.d.ts#topologyProblems
-workerLimits: build/topology/index.d.ts#workerLimits
+COST_PARTS: ./topology#COST_PARTS
+type CiBudget: ./topology#CiBudget
+type CiRunTerms: ./topology#CiRunTerms
+type ClassTerms: ./topology#ClassTerms
+type ColdCalls: ./topology#ColdCalls
+type CompactionCycle: ./topology#CompactionCycle
+type ContextCap: ./topology#ContextCap
+type ContextChoice: ./topology#ContextChoice
+type ContextChoiceOptions: ./topology#ContextChoiceOptions
+type ContextPolicy: ./topology#ContextPolicy
+type ContextTerms: ./topology#ContextTerms
+type CoordinationTerms: ./topology#CoordinationTerms
+type CostParts: ./topology#CostParts
+type EpisodeCost: ./topology#EpisodeCost
+type EpisodeStart: ./topology#EpisodeStart
+type FreshClosedForm: ./topology#FreshClosedForm
+type GrowthTerms: ./topology#GrowthTerms
+type HeadlessTerms: ./topology#HeadlessTerms
+LIMIT_NAMES: ./topology#LIMIT_NAMES
+type LimitName: ./topology#LimitName
+type LimitTerms: ./topology#LimitTerms
+type MemoryTerms: ./topology#MemoryTerms
+type MergeLaw: ./topology#MergeLaw
+type MergeUpCost: ./topology#MergeUpCost
+NO_COST: ./topology#NO_COST
+type ParentTerms: ./topology#ParentTerms
+type PoolTerms: ./topology#PoolTerms
+type PrLoad: ./topology#PrLoad
+type SpeedTerms: ./topology#SpeedTerms
+type StartTerms: ./topology#StartTerms
+TOPOLOGY_AXES: ./topology#TOPOLOGY_AXES
+TOPOLOGY_AXIS_NAMES: ./topology#TOPOLOGY_AXIS_NAMES
+TOPOLOGY_CONSTRAINTS: ./topology#TOPOLOGY_CONSTRAINTS
+TOPOLOGY_MAX_RUNS: ./topology#TOPOLOGY_MAX_RUNS
+TOPOLOGY_PRESETS: ./topology#TOPOLOGY_PRESETS
+TOPOLOGY_SCHEMA: ./topology#TOPOLOGY_SCHEMA
+TOPOLOGY_SPACE: ./topology#TOPOLOGY_SPACE
+TOPOLOGY_SPACE_NAME: ./topology#TOPOLOGY_SPACE_NAME
+type TokenWeights: ./topology#TokenWeights
+type TopologyAxis: ./topology#TopologyAxis
+type TopologyBand: ./topology#TopologyBand
+type TopologyInput: ./topology#TopologyInput
+type TopologyItem: ./topology#TopologyItem
+type TopologyPoint: ./topology#TopologyPoint
+type TopologyPreset: ./topology#TopologyPreset
+type TopologyRecord: ./topology#TopologyRecord
+type TopologyRecordCheck: ./topology#TopologyRecordCheck
+type TopologyRow: ./topology#TopologyRow
+type TopologySimulation: ./topology#TopologySimulation
+type UnitCost: ./topology#UnitCost
+type WorkerKind: ./topology#WorkerKind
+type WorkerLimits: ./topology#WorkerLimits
+type WorkerTerms: ./topology#WorkerTerms
+addCosts: ./topology#addCosts
+checkTopologyRecord: ./topology#checkTopologyRecord
+ciSpend: ./topology#ciSpend
+ciWorkers: ./topology#ciWorkers
+clearCost: ./topology#clearCost
+compactionCycle: ./topology#compactionCycle
+contextChoice: ./topology#contextChoice
+continueCost: ./topology#continueCost
+continueFromCost: ./topology#continueFromCost
+costParts: ./topology#costParts
+countPairMergeUps: ./topology#countPairMergeUps
+episodeCalls: ./topology#episodeCalls
+episodeCost: ./topology#episodeCost
+forkCost: ./topology#forkCost
+freshClosedForm: ./topology#freshClosedForm
+freshCost: ./topology#freshCost
+freshDelta: ./topology#freshDelta
+keepWarmCall: ./topology#keepWarmCall
+memoryWorkers: ./topology#memoryWorkers
+mergeUps: ./topology#mergeUps
+pairCost: ./topology#pairCost
+pairMergeUpsPerHour: ./topology#pairMergeUpsPerHour
+poolWorkers: ./topology#poolWorkers
+prCiDollars: ./topology#prCiDollars
+resumeCost: ./topology#resumeCost
+scaleCost: ./topology#scaleCost
+sessionConcurrency: ./topology#sessionConcurrency
+simulateTopologies: ./topology#simulateTopologies
+startsWorkers: ./topology#startsWorkers
+topologyConfig: ./topology#topologyConfig
+topologyInputProblems: ./topology#topologyInputProblems
+topologyOf: ./topology#topologyOf
+topologyPreset: ./topology#topologyPreset
+topologyProblems: ./topology#topologyProblems
+workerLimits: ./topology#workerLimits
 
 ## ./worth (build/worth/index.d.ts): names
 
-ItemWorth: build/worth/index.d.ts#ItemWorth
-WORTH_DAMPING: build/worth/index.d.ts#WORTH_DAMPING
-WORTH_HORIZON_DAYS: build/worth/index.d.ts#WORTH_HORIZON_DAYS
-WorthEdge: build/worth/index.d.ts#WorthEdge
-WorthEdgeIn: build/worth/index.d.ts#WorthEdgeIn
-WorthEdgeMath: build/worth/index.d.ts#WorthEdgeMath
-WorthGroup: build/worth/index.d.ts#WorthGroup
-WorthItem: build/worth/index.d.ts#WorthItem
-WorthOptions: build/worth/index.d.ts#WorthOptions
-WorthPath: build/worth/index.d.ts#WorthPath
-WorthPathOptions: build/worth/index.d.ts#WorthPathOptions
-WorthResult: build/worth/index.d.ts#WorthResult
-savedPart: build/worth/index.d.ts#savedPart
-worthEdgesIn: build/worth/index.d.ts#worthEdgesIn
-worthOf: build/worth/index.d.ts#worthOf
-worthPaths: build/worth/index.d.ts#worthPaths
-worthProblems: build/worth/index.d.ts#worthProblems
+ItemWorth: ./worth#ItemWorth
+WORTH_DAMPING: ./worth#WORTH_DAMPING
+WORTH_HORIZON_DAYS: ./worth#WORTH_HORIZON_DAYS
+WorthEdge: ./worth#WorthEdge
+WorthEdgeIn: ./worth#WorthEdgeIn
+WorthEdgeMath: ./worth#WorthEdgeMath
+WorthGroup: ./worth#WorthGroup
+WorthItem: ./worth#WorthItem
+WorthOptions: ./worth#WorthOptions
+WorthPath: ./worth#WorthPath
+WorthPathOptions: ./worth#WorthPathOptions
+WorthResult: ./worth#WorthResult
+savedPart: ./worth#savedPart
+worthEdgesIn: ./worth#worthEdgesIn
+worthOf: ./worth#worthOf
+worthPaths: ./worth#worthPaths
+worthProblems: ./worth#worthProblems
 
 ## ./load (build/load/index.d.ts): names
 
-LOAD_MAX_JOBS: build/load/index.d.ts#LOAD_MAX_JOBS
-LOAD_MAX_SAMPLES: build/load/index.d.ts#LOAD_MAX_SAMPLES
-LoadCapacityStep: build/load/index.d.ts#LoadCapacityStep
-LoadComparison: build/load/index.d.ts#LoadComparison
-LoadDraw: build/load/index.d.ts#LoadDraw
-LoadInput: build/load/index.d.ts#LoadInput
-LoadJob: build/load/index.d.ts#LoadJob
-LoadKind: build/load/index.d.ts#LoadKind
-LoadLoans: build/load/index.d.ts#LoadLoans
-LoadPolicy: build/load/index.d.ts#LoadPolicy
-LoadRecord: build/load/index.d.ts#LoadRecord
-LoadRun: build/load/index.d.ts#LoadRun
-LoadSample: build/load/index.d.ts#LoadSample
-LoadScore: build/load/index.d.ts#LoadScore
-LoadStream: build/load/index.d.ts#LoadStream
-compareLoads: build/load/index.d.ts#compareLoads
-loadJobs: build/load/index.d.ts#loadJobs
-loadProblems: build/load/index.d.ts#loadProblems
-runLoad: build/load/index.d.ts#runLoad
+LOAD_MAX_JOBS: ./load#LOAD_MAX_JOBS
+LOAD_MAX_SAMPLES: ./load#LOAD_MAX_SAMPLES
+LoadCapacityStep: ./load#LoadCapacityStep
+LoadComparison: ./load#LoadComparison
+LoadDraw: ./load#LoadDraw
+LoadInput: ./load#LoadInput
+LoadJob: ./load#LoadJob
+LoadKind: ./load#LoadKind
+LoadLoans: ./load#LoadLoans
+LoadPolicy: ./load#LoadPolicy
+LoadRecord: ./load#LoadRecord
+LoadRun: ./load#LoadRun
+LoadSample: ./load#LoadSample
+LoadScore: ./load#LoadScore
+LoadStream: ./load#LoadStream
+compareLoads: ./load#compareLoads
+loadJobs: ./load#loadJobs
+loadProblems: ./load#loadProblems
+runLoad: ./load#runLoad
 
 ## Declarations
 
-### build/context/index.d.ts#AffinityCandidate
-interface AffinityCandidate {
-  readonly id: string;
-  readonly band: number | string;
-  readonly calls: number;
-  readonly files: readonly string[];
-}
-
-### build/context/index.d.ts#AffinityOptions
-interface AffinityOptions {
-  readonly weights: ContextWeights;
-  readonly spread: number;
-  readonly window?: number | undefined;
-}
-
-### build/context/index.d.ts#AffinityRank
-interface AffinityRank {
-  readonly id: string;
-  readonly place: number;
-  readonly share: number;
-  readonly needed: number;
-  readonly gain: number;
-  readonly moved: boolean;
-}
-
-### build/context/index.d.ts#AffinitySession
-interface AffinitySession {
-  readonly context: number;
-  readonly files: readonly string[];
-}
-
-### build/context/index.d.ts#CONTEXT_POLICIES
-export declare const CONTEXT_POLICIES: readonly ["continue", "resume", "clear", "fork", "fresh"];
-
-### build/context/index.d.ts#ClearTerms
-interface ClearTerms {
-  readonly fixed: number;
-  readonly job: number;
-  readonly cached?: number | undefined;
-  readonly callRatio?: number | undefined;
-}
-
-### build/context/index.d.ts#ContextPlan
-interface ContextPlan {
-  readonly choice: ContextPolicy;
-  readonly warm: "continue" | "resume" | null;
-  readonly costs: readonly PolicyCost[];
-  readonly margin: number;
-}
-
-### build/context/index.d.ts#ContextPlanInput
-interface ContextPlanInput {
-  readonly calls: number;
-  readonly weights: ContextWeights;
-  readonly live: EpisodeTerms;
-  readonly cacheLifeMinutes: number;
-  readonly session?: WarmSession | undefined;
-  readonly clear?: ClearTerms | undefined;
-  readonly fresh?: FreshTerms | undefined;
-  readonly fork?: ForkTerms | undefined;
-  readonly compaction?: CompactionMode | undefined;
-}
-
-### build/context/index.d.ts#ContextPolicy
-type ContextPolicy = (typeof CONTEXT_POLICIES)[number];
-
-### build/context/index.d.ts#ContinueTerms
-interface ContinueTerms {
-  readonly weights: ContextWeights;
-  readonly calls: number;
-  readonly held: number;
-  readonly needed: number;
-  readonly spread: number;
-}
-
-### build/context/index.d.ts#FileOverlap
-interface FileOverlap {
-  readonly held: number;
-  readonly needed: number;
-  readonly shared: number;
-  readonly heldShare: number;
-  readonly neededShare: number;
-}
-
-### build/context/index.d.ts#ForkChild
-interface ForkChild {
-  readonly calls: number;
-  readonly needed: number;
-}
-
-### build/context/index.d.ts#ForkTerms
-interface ForkTerms {
-  readonly parent: number;
-  readonly job: number;
-  readonly terms?: EpisodeTerms | undefined;
-  readonly callRatio?: number | undefined;
-  readonly keepWarm?: number | undefined;
-}
-
-### build/context/index.d.ts#FreshClosedForm
-interface FreshClosedForm {
-  readonly first: number;
-  readonly second: number;
-  readonly quadratic: number;
-  readonly roots: readonly number[];
-  readonly validUpTo: number;
-  readonly validRoots: readonly number[];
-}
-
-### build/context/index.d.ts#FreshTerms
-interface FreshTerms {
-  readonly context: number;
-  readonly cached: number;
-  readonly terms?: EpisodeTerms | undefined;
-  readonly callRatio?: number | undefined;
-}
-
-### build/context/index.d.ts#GroupJob
-interface GroupJob {
-  readonly id: string;
-  readonly calls: number;
-  readonly files: readonly string[];
-}
-
-### build/context/index.d.ts#ParentOptions
-interface ParentOptions {
-  readonly weights: ContextWeights;
-  readonly spread: number;
-  readonly tokens?: Readonly<Record<string, number>> | undefined;
-  readonly fileTokens: number;
-  readonly minShared?: number | undefined;
-  readonly budget?: number | undefined;
-}
-
-### build/context/index.d.ts#ParentPlan
-interface ParentPlan {
-  readonly jobs: readonly string[];
-  readonly files: readonly string[];
-  readonly context: number;
-  readonly gain: number;
-  readonly decision: "parent" | "over budget" | "no gain";
-}
-
-### build/context/index.d.ts#PolicyCost
-interface PolicyCost {
-  readonly policy: ContextPolicy;
-  readonly cost: number;
-  readonly ratio: number | null;
-}
-
-### build/context/index.d.ts#UnitPlans
-interface UnitPlans {
-  readonly plans: Readonly<Record<string, ContextPlan>>;
-  readonly agreed: boolean;
-}
-
-### build/context/index.d.ts#WarmSession
-interface WarmSession {
-  readonly context?: number | undefined;
-  readonly idleMinutes?: number | undefined;
-}
-
-### build/context/index.d.ts#affinityOrder
-export declare function affinityOrder(candidates: readonly AffinityCandidate[], session: AffinitySession, options: AffinityOptions): AffinityRank[];
-
-### build/context/index.d.ts#contextPlan
-export declare function contextPlan(input: ContextPlanInput): ContextPlan;
-
-### build/context/index.d.ts#contextPlanByUnit
-export declare function contextPlanByUnit(input: Omit<ContextPlanInput, "weights">, units: Readonly<Record<string, ContextWeights>>): UnitPlans;
-
-### build/context/index.d.ts#continueGain
-export declare function continueGain(terms: ContinueTerms): number;
-
-### build/context/index.d.ts#continueThreshold
-export declare function continueThreshold(weights: ContextWeights, calls: number, spread: number): number;
-
-### build/context/index.d.ts#fileOverlap
-export declare function fileOverlap(held: Iterable<string>, needed: Iterable<string>): FileOverlap;
-
-### build/context/index.d.ts#forkGain
-export declare function forkGain(weights: ContextWeights, parent: number, children: readonly ForkChild[], spread: number): number;
-
-### build/context/index.d.ts#forkThreshold
-export declare function forkThreshold(weights: ContextWeights, calls: number, spread: number, children: number): number;
-
-### build/context/index.d.ts#freshClosedForm
-export declare function freshClosedForm(fresh: FreshTerms, live: EpisodeTerms, weights: ContextWeights): FreshClosedForm;
-
-### build/context/index.d.ts#parentPlans
-export declare function parentPlans(jobs: readonly GroupJob[], options: ParentOptions): ParentPlan[];
-
-### build/episode.chunk.d.ts#Compaction
-export interface Compaction {
-  readonly max: number;
-  readonly after: number;
-  readonly expiry?: number | undefined;
-}
-
-### build/episode.chunk.d.ts#CompactionMode
-export type CompactionMode = "cycle" | "event";
-
-### build/episode.chunk.d.ts#ContextGrowth
-export type ContextGrowth = number | {
-  readonly head: number;
-  readonly headCalls: number;
-  readonly tail: number;
-};
-
-### build/episode.chunk.d.ts#ContextWeights
-export interface ContextWeights {
-  readonly read: number;
-  readonly write: number;
-  readonly output: number;
-}
-
-### build/episode.chunk.d.ts#CycleCost
-export interface CycleCost {
-  readonly context: number;
-  readonly write: number;
-  readonly calls: number;
-  readonly cost: number;
-}
-
-### build/episode.chunk.d.ts#EpisodeStart
-export interface EpisodeStart {
-  readonly context: number;
-  readonly cached: number;
-}
-
-### build/episode.chunk.d.ts#EpisodeTerms
-export interface EpisodeTerms {
-  readonly growth: ContextGrowth;
-  readonly output: number;
-  readonly compaction: Compaction;
-}
-
-### build/episode.chunk.d.ts#MAX_EPISODE_CALLS
-export declare const MAX_EPISODE_CALLS = 1e6;
-
-### build/episode.chunk.d.ts#callCost
-export declare function callCost(context: number, write: number, output: number, weights: ContextWeights): number;
-
-### build/episode.chunk.d.ts#checkWeights
-export declare function checkWeights(weights: ContextWeights): void;
-
-### build/episode.chunk.d.ts#cycleCost
-export declare function cycleCost(terms: EpisodeTerms, weights: ContextWeights): CycleCost;
-
-### build/episode.chunk.d.ts#episodeCost
-export declare function episodeCost(calls: number, start: EpisodeStart, terms: EpisodeTerms, weights: ContextWeights, mode?: CompactionMode): number;
-
-### build/index.d.ts#BACKFILL_POLICY
+### .#BACKFILL_POLICY
 export declare const BACKFILL_POLICY: PolicyDefinition;
 
-### build/index.d.ts#CONSERVATIVE_BACKFILL_POLICY
+### .#CONSERVATIVE_BACKFILL_POLICY
 export declare const CONSERVATIVE_BACKFILL_POLICY: PolicyDefinition;
 
-### build/index.d.ts#ComparedPick
+### .#ComparedPick
 type ComparedPick = Pick<PlannedPick, "job" | "rank" | "worker" | "at" | "end">;
 
-### build/index.d.ts#ComparedPlan
+### .#ComparedPlan
 interface ComparedPlan {
   readonly picks: readonly ComparedPick[];
 }
 
-### build/index.d.ts#DISPATCH_MEASURES
+### .#DISPATCH_MEASURES
 export declare const DISPATCH_MEASURES: readonly DispatchMeasure[];
 
-### build/index.d.ts#DRF_POLICY
+### .#DRF_POLICY
 export declare const DRF_POLICY: PolicyDefinition;
 
-### build/index.d.ts#DUE_ORDER_POLICY
+### .#DUE_ORDER_POLICY
 export declare const DUE_ORDER_POLICY: PolicyDefinition;
 
-### build/index.d.ts#DispatchMeasure
+### .#DispatchMeasure
 type DispatchMeasure = "ready" | "blocked" | "running" | "oldest-wait" | "utilization";
 
-### build/index.d.ts#EARLIEST_DEADLINE_POLICY
+### .#EARLIEST_DEADLINE_POLICY
 export declare const EARLIEST_DEADLINE_POLICY: PolicyDefinition;
 
-### build/index.d.ts#ExplainOptions
+### .#EndedJob
+export interface EndedJob {
+  readonly id: string;
+  readonly queue: string;
+  readonly start: number;
+  readonly end: number;
+  readonly done: boolean;
+}
+
+### .#ExplainOptions
 interface ExplainOptions {
   readonly policy?: PolicySpec | undefined;
   readonly registry?: PolicyRegistry | undefined;
 }
 
-### build/index.d.ts#Explanation
+### .#Explanation
 interface Explanation {
   readonly now: number;
   readonly waits: readonly JobWait[];
@@ -805,13 +562,13 @@ interface Explanation {
   readonly stuck: readonly string[];
 }
 
-### build/index.d.ts#FAIR_SHARE_POLICY
+### .#FAIR_SHARE_POLICY
 export declare const FAIR_SHARE_POLICY: PolicyDefinition;
 
-### build/index.d.ts#FIFO_POLICY
+### .#FIFO_POLICY
 export declare const FIFO_POLICY: PolicyDefinition;
 
-### build/index.d.ts#FactEvent
+### .#FactEvent
 type FactEvent = {
   readonly type: "submit";
   readonly at: number;
@@ -848,7 +605,7 @@ type FactEvent = {
   readonly keep?: readonly string[] | undefined;
 };
 
-### build/index.d.ts#ForwardDurations
+### .#ForwardDurations
 type ForwardDurations = {
   readonly kind: "quantile";
   readonly p: number;
@@ -857,7 +614,7 @@ type ForwardDurations = {
   readonly seed: number;
 };
 
-### build/index.d.ts#ForwardInput
+### .#ForwardInput
 interface ForwardInput {
   readonly state: SchedulerState;
   readonly policy: PolicySpec;
@@ -870,19 +627,19 @@ interface ForwardInput {
   readonly outside?: Readonly<Record<string, number>> | undefined;
 }
 
-### build/index.d.ts#ForwardLane
+### .#ForwardLane
 interface ForwardLane {
   readonly id: string;
   readonly warm?: string | null | undefined;
 }
 
-### build/index.d.ts#ForwardLanes
+### .#ForwardLanes
 interface ForwardLanes {
   readonly resource: string;
   readonly lanes: readonly ForwardLane[];
 }
 
-### build/index.d.ts#ForwardPick
+### .#ForwardPick
 interface ForwardPick {
   readonly rank: number;
   readonly job: string;
@@ -894,7 +651,7 @@ interface ForwardPick {
   readonly loan?: Readonly<Record<string, number>> | undefined;
 }
 
-### build/index.d.ts#ForwardRun
+### .#ForwardRun
 interface ForwardRun {
   readonly picks: readonly ForwardPick[];
   readonly stopped?: readonly ForwardStop[] | undefined;
@@ -905,7 +662,7 @@ interface ForwardRun {
   readonly state: SchedulerState;
 }
 
-### build/index.d.ts#ForwardStop
+### .#ForwardStop
 interface ForwardStop {
   readonly job: string;
   readonly queue: string;
@@ -914,7 +671,29 @@ interface ForwardStop {
   readonly end: number;
 }
 
-### build/index.d.ts#JobPick
+### .#JOB_PLACES
+export declare const JOB_PLACES: readonly ["backlog", "queue", "worker", "done"];
+
+### .#Job
+export interface Job {
+  readonly id: string;
+  readonly queue: string;
+  readonly size: JobSize;
+  readonly needs: Readonly<Record<string, number>>;
+  readonly deps: readonly string[];
+  readonly priority: number;
+  readonly affinity: string | null;
+  readonly since: number;
+  readonly deadline?: number | undefined;
+  readonly score?: number | undefined;
+  readonly parent?: string | undefined;
+  readonly claim?: Readonly<Record<string, number>> | undefined;
+  readonly group?: string | undefined;
+  readonly reserve?: Readonly<Record<string, number>> | undefined;
+  readonly loanMs?: number | undefined;
+}
+
+### .#JobPick
 interface JobPick {
   readonly tick: number;
   readonly at: number;
@@ -924,45 +703,61 @@ interface JobPick {
   readonly loan?: Readonly<Record<string, number>> | undefined;
 }
 
-### build/index.d.ts#JobWait
+### .#JobPlace
+export type JobPlace = (typeof JOB_PLACES)[number];
+
+### .#JobSize
+export type JobSize = number | DistributionSpec;
+
+### .#JobTimes
+export interface JobTimes {
+  readonly job: string;
+  readonly queue: string;
+  readonly worker: string | null;
+  readonly since: number;
+  readonly at: number;
+  readonly end: number;
+}
+
+### .#JobWait
 interface JobWait {
   readonly job: string;
   readonly reasons: readonly WaitReason[];
 }
 
-### build/index.d.ts#LEASE_QUEUE_POLICY
+### .#LEASE_QUEUE_POLICY
 export declare const LEASE_QUEUE_POLICY: PolicyDefinition;
 
-### build/index.d.ts#LEVELS
+### .#LEVELS
 export declare const LEVELS: readonly ["rack", "host", "vm", "job"];
 
-### build/index.d.ts#LEVEL_POLICIES
+### .#LEVEL_POLICIES
 export declare const LEVEL_POLICIES: readonly ["fixed", "in-order", "most-room"];
 
-### build/index.d.ts#LEVEL_POLICY_SPACE
+### .#LEVEL_POLICY_SPACE
 export declare const LEVEL_POLICY_SPACE: StrategySpace;
 
-### build/index.d.ts#LEVEL_POLICY_SPACE_NAME
+### .#LEVEL_POLICY_SPACE_NAME
 export declare const LEVEL_POLICY_SPACE_NAME = "scheduler-level-policy";
 
-### build/index.d.ts#LOTTERY_POLICY
+### .#LOTTERY_POLICY
 export declare const LOTTERY_POLICY: PolicyDefinition;
 
-### build/index.d.ts#LeaseHold
+### .#LeaseHold
 interface LeaseHold {
   readonly head: Job;
   readonly time: number | undefined;
   readonly extra: Amounts;
 }
 
-### build/index.d.ts#LevelAsk
+### .#LevelAsk
 interface LevelAsk {
   readonly box: string;
   readonly share: string;
   readonly amount: number;
 }
 
-### build/index.d.ts#LevelBox
+### .#LevelBox
 interface LevelBox {
   readonly id: string;
   readonly level: LevelId;
@@ -971,16 +766,16 @@ interface LevelBox {
   readonly shares: readonly LevelShare[];
 }
 
-### build/index.d.ts#LevelId
+### .#LevelId
 type LevelId = (typeof LEVELS)[number];
 
-### build/index.d.ts#LevelPolicies
+### .#LevelPolicies
 type LevelPolicies = Readonly<Partial<Record<LevelId, LevelPolicyId>>>;
 
-### build/index.d.ts#LevelPolicyId
+### .#LevelPolicyId
 type LevelPolicyId = (typeof LEVEL_POLICIES)[number];
 
-### build/index.d.ts#LevelReorg
+### .#LevelReorg
 interface LevelReorg {
   readonly granted: boolean;
   readonly short: number;
@@ -988,7 +783,7 @@ interface LevelReorg {
   readonly tree: LevelTree;
 }
 
-### build/index.d.ts#LevelShare
+### .#LevelShare
 interface LevelShare {
   readonly id: string;
   readonly limit: number;
@@ -997,7 +792,7 @@ interface LevelShare {
   readonly box?: string | undefined;
 }
 
-### build/index.d.ts#LevelStep
+### .#LevelStep
 interface LevelStep {
   readonly box: string;
   readonly share: string | null;
@@ -1005,13 +800,19 @@ interface LevelStep {
   readonly to: number;
 }
 
-### build/index.d.ts#LevelTree
+### .#LevelTree
 interface LevelTree {
   readonly policies: LevelPolicies;
   readonly boxes: readonly LevelBox[];
 }
 
-### build/index.d.ts#LoanEnd
+### .#Loan
+export interface Loan {
+  readonly amounts: Readonly<Record<string, number>>;
+  readonly until: number;
+}
+
+### .#LoanEnd
 interface LoanEnd {
   readonly tick: number;
   readonly at: number;
@@ -1021,46 +822,58 @@ interface LoanEnd {
   readonly afterPicks: number;
 }
 
-### build/index.d.ts#LoanEndKind
+### .#LoanEndKind
 type LoanEndKind = "returned" | "expired" | "early";
 
-### build/index.d.ts#MAX_TERM_DEPTH
+### .#MAX_TERM_DEPTH
 export declare const MAX_TERM_DEPTH: number;
 
-### build/index.d.ts#MULTIQUEUE_PARAMS
+### .#MULTIQUEUE_PARAMS
 export declare const MULTIQUEUE_PARAMS: readonly SpaceParam[];
 
-### build/index.d.ts#MULTIQUEUE_POLICY
+### .#MULTIQUEUE_POLICY
 export declare const MULTIQUEUE_POLICY: PolicyDefinition;
 
-### build/index.d.ts#PACE_PARAMS
+### .#OverdueRule
+export interface OverdueRule {
+  readonly afterMs: number;
+  readonly maxPriority: number;
+}
+
+### .#PACE_PARAMS
 export declare const PACE_PARAMS: readonly SpaceParam[];
 
-### build/index.d.ts#PLAN_HORIZON_MS
+### .#PLAN_HORIZON_MS
 export declare const PLAN_HORIZON_MS = 36e5;
 
-### build/index.d.ts#POLICIES
+### .#POLICIES
 export declare const POLICIES: PolicyRegistry;
 
-### build/index.d.ts#POLICY_COMBINATORS
+### .#POLICY_COMBINATORS
 export declare const POLICY_COMBINATORS: readonly Combinator[];
 
-### build/index.d.ts#POOL_SLACK_MS
+### .#POLICY_SPACE
+export declare const POLICY_SPACE = "scheduler-policy";
+
+### .#POLICY_STAGE
+export declare const POLICY_STAGE = "policy";
+
+### .#POOL_SLACK_MS
 export declare const POOL_SLACK_MS = 6e5;
 
-### build/index.d.ts#POOL_WEEK_MS
+### .#POOL_WEEK_MS
 export declare const POOL_WEEK_MS: number;
 
-### build/index.d.ts#PORTFOLIO_PICKS
+### .#PORTFOLIO_PICKS
 export declare const PORTFOLIO_PICKS: readonly PortfolioPick[];
 
-### build/index.d.ts#PRIORITY_ORDER_POLICY
+### .#PRIORITY_ORDER_POLICY
 export declare const PRIORITY_ORDER_POLICY: PolicyDefinition;
 
-### build/index.d.ts#PaceBasis
+### .#PaceBasis
 type PaceBasis = "stop" | "measure" | "band";
 
-### build/index.d.ts#PaceInput
+### .#PaceInput
 interface PaceInput {
   readonly window: {
     readonly start: number;
@@ -1072,7 +885,7 @@ interface PaceInput {
   readonly rule?: Partial<PaceRule> | undefined;
 }
 
-### build/index.d.ts#PacePlan
+### .#PacePlan
 interface PacePlan {
   readonly count: number;
   readonly basis: PaceBasis;
@@ -1083,14 +896,14 @@ interface PacePlan {
   readonly forecast: number | null;
 }
 
-### build/index.d.ts#PaceReading
+### .#PaceReading
 interface PaceReading {
   readonly at: number;
   readonly used: number;
   readonly units: number;
 }
 
-### build/index.d.ts#PaceRule
+### .#PaceRule
 interface PaceRule {
   readonly start: number;
   readonly min: number;
@@ -1100,19 +913,19 @@ interface PaceRule {
   readonly measureHours: number;
 }
 
-### build/index.d.ts#ParsedScenarioPolicy
+### .#ParsedScenarioPolicy
 interface ParsedScenarioPolicy {
   readonly policy: ScenarioPolicy | null;
   readonly id: ScenarioPolicyId | null;
   readonly problems: readonly string[];
 }
 
-### build/index.d.ts#PassReason
+### .#PassReason
 type PassReason = Extract<WaitReason, {
   readonly kind: "capacity" | "room" | "safe-order" | "reservation" | "loan" | "group" | "policy";
 }>;
 
-### build/index.d.ts#PassedJob
+### .#PassedJob
 interface PassedJob {
   readonly job: string;
   readonly queue: string;
@@ -1120,14 +933,23 @@ interface PassedJob {
   readonly reasons: readonly PassReason[];
 }
 
-### build/index.d.ts#PickDifference
+### .#PickDifference
 interface PickDifference {
   readonly index: number;
   readonly expected: JobPick | null;
   readonly actual: JobPick | null;
 }
 
-### build/index.d.ts#PickRecord
+### .#PickLevel
+export interface PickLevel {
+  readonly queue: string;
+  readonly target: number;
+  readonly load: number;
+  readonly aging: number;
+  readonly tier?: Exclude<PickTier, "share"> | undefined;
+}
+
+### .#PickRecord
 interface PickRecord {
   readonly tick: number;
   readonly at: number;
@@ -1139,7 +961,7 @@ interface PickRecord {
   readonly passed: readonly PassedJob[];
 }
 
-### build/index.d.ts#PickRule
+### .#PickRule
 interface PickRule {
   readonly policy: string;
   readonly params: PolicyParams;
@@ -1148,7 +970,18 @@ interface PickRule {
   readonly choices: number;
 }
 
-### build/index.d.ts#Placement
+### .#PickTier
+export type PickTier = "urgent" | "overdue" | "share";
+
+### .#PlacedJob
+export interface PlacedJob {
+  readonly job: string;
+  readonly place: JobPlace;
+  readonly queue: string | null;
+  readonly worker: string | null;
+}
+
+### .#Placement
 interface Placement {
   readonly machine: string | null;
   readonly cause: PlacementCause;
@@ -1156,29 +989,29 @@ interface Placement {
   readonly options: readonly PlacementOption[];
 }
 
-### build/index.d.ts#PlacementAmounts
+### .#PlacementAmounts
 type PlacementAmounts = Readonly<Record<string, number>>;
 
-### build/index.d.ts#PlacementCause
+### .#PlacementCause
 type PlacementCause = "home-room" | "home-wait" | "earlier" | "none";
 
-### build/index.d.ts#PlacementFit
+### .#PlacementFit
 type PlacementFit = "room" | "wait" | "unknown" | "zone" | "small";
 
-### build/index.d.ts#PlacementInput
+### .#PlacementInput
 interface PlacementInput {
   readonly job: PlacementJob;
   readonly machines: readonly PlacementMachine[];
 }
 
-### build/index.d.ts#PlacementJob
+### .#PlacementJob
 interface PlacementJob {
   readonly home: string;
   readonly needs: PlacementAmounts;
   readonly zone?: string | undefined;
 }
 
-### build/index.d.ts#PlacementMachine
+### .#PlacementMachine
 interface PlacementMachine {
   readonly id: string;
   readonly zone?: string | undefined;
@@ -1188,14 +1021,14 @@ interface PlacementMachine {
   readonly copyMs: number;
 }
 
-### build/index.d.ts#PlacementOption
+### .#PlacementOption
 interface PlacementOption {
   readonly machine: string;
   readonly fit: PlacementFit;
   readonly readyMs: number | null;
 }
 
-### build/index.d.ts#Plan
+### .#Plan
 interface Plan {
   readonly start: number;
   readonly horizonEnd: number;
@@ -1204,7 +1037,7 @@ interface Plan {
   readonly unplanned: readonly Unplanned[];
 }
 
-### build/index.d.ts#PlanChange
+### .#PlanChange
 interface PlanChange {
   readonly job: string;
   readonly kind: PlanChangeKind;
@@ -1214,21 +1047,21 @@ interface PlanChange {
   readonly rankShift: number | null;
 }
 
-### build/index.d.ts#PlanChangeKind
+### .#PlanChangeKind
 type PlanChangeKind = "same" | "earlier" | "later" | "worker" | "end" | "order" | "added" | "dropped";
 
-### build/index.d.ts#PlanComparison
+### .#PlanComparison
 interface PlanComparison {
   readonly changes: readonly PlanChange[];
   readonly counts: Readonly<Record<PlanChangeKind, number>>;
 }
 
-### build/index.d.ts#PlanInput
+### .#PlanInput
 interface PlanInput extends Omit<ForwardInput, "horizonMs"> {
   readonly horizonMs?: number | undefined;
 }
 
-### build/index.d.ts#PlanSlot
+### .#PlanSlot
 interface PlanSlot {
   readonly rank: number;
   readonly worker: string | null;
@@ -1236,28 +1069,56 @@ interface PlanSlot {
   readonly end: number;
 }
 
-### build/index.d.ts#PlanValue
+### .#PlanState
+export interface PlanState {
+  readonly at: number;
+  readonly jobs: readonly PlacedJob[];
+  readonly counts: Readonly<Record<JobPlace, number>>;
+}
+
+### .#PlanValue
 interface PlanValue {
   readonly value: readonly number[];
   readonly velocity: readonly number[];
   readonly acceleration: readonly number[];
 }
 
-### build/index.d.ts#PlanValueInput
+### .#PlanValueInput
 interface PlanValueInput {
   readonly shipped: readonly ShippedValue[];
   readonly start: number;
   readonly days: number;
 }
 
-### build/index.d.ts#PlannedPick
+### .#PlannedPick
 interface PlannedPick extends PickRecord {
   readonly rank: number;
   readonly since: number;
   readonly end: number;
 }
 
-### build/index.d.ts#PolicyRow
+### .#PolicyChoice
+export interface PolicyChoice {
+  readonly job: string;
+  readonly levels?: readonly PickLevel[] | undefined;
+  readonly loan?: Readonly<Record<string, number>> | undefined;
+}
+
+### .#PolicyDefinition
+export interface PolicyDefinition {
+  readonly kind: string;
+  readonly params: readonly SpaceParam[];
+  readonly next: (view: PolicyView, params: PolicyParams) => PolicyChoice | null;
+  readonly historyMs?: ((params: PolicyParams) => number) | undefined;
+}
+
+### .#PolicyParams
+export type PolicyParams = Readonly<Record<string, ParamValue>>;
+
+### .#PolicyRegistry
+export type PolicyRegistry = ReadonlyMap<string, PolicyDefinition>;
+
+### .#PolicyRow
 interface PolicyRow {
   readonly policy: PolicySpec;
   readonly started: number;
@@ -1267,10 +1128,33 @@ interface PolicyRow {
   readonly use: Readonly<Record<string, number>>;
 }
 
-### build/index.d.ts#PolicyTerm
+### .#PolicySpec
+export interface PolicySpec {
+  readonly kind: string;
+  readonly params?: PolicyParams | undefined;
+}
+
+### .#PolicyTerm
 type PolicyTerm = StrategyTerm;
 
-### build/index.d.ts#Pool
+### .#PolicyView
+export interface PolicyView {
+  readonly now: number;
+  readonly tree: QueueTree;
+  readonly ready: readonly Job[];
+  readonly running: readonly RunningJob[];
+  readonly ended: readonly EndedJob[];
+  readonly resources: readonly Resource[];
+  readonly free: Readonly<Record<string, number>>;
+  readonly warm: readonly string[];
+  readonly seed: number;
+  readonly blocked?: readonly Job[] | undefined;
+  readonly needed?: readonly string[] | undefined;
+  readonly lendable?: Readonly<Record<string, number>> | undefined;
+  readonly loans?: readonly string[] | undefined;
+}
+
+### .#Pool
 interface Pool {
   readonly accounts: readonly PoolAccount[];
   readonly known: number;
@@ -1284,7 +1168,7 @@ interface Pool {
   readonly horizonEnd: number;
 }
 
-### build/index.d.ts#PoolAccount
+### .#PoolAccount
 interface PoolAccount {
   readonly account: string;
   readonly state: PoolAccountState;
@@ -1293,20 +1177,20 @@ interface PoolAccount {
   readonly readAt: number | null;
 }
 
-### build/index.d.ts#PoolAccountInput
+### .#PoolAccountInput
 interface PoolAccountInput {
   readonly account: string;
   readonly reading?: WeekReading | null | undefined;
   readonly lastUsed?: number | null | undefined;
 }
 
-### build/index.d.ts#PoolAccountState
+### .#PoolAccountState
 type PoolAccountState = "read" | "reset" | "unknown";
 
-### build/index.d.ts#PoolForecast
+### .#PoolForecast
 type PoolForecast = "empty" | "lasts" | "no-pace" | "no-reading";
 
-### build/index.d.ts#PoolOptions
+### .#PoolOptions
 interface PoolOptions {
   readonly now: number;
   readonly budget: number;
@@ -1316,7 +1200,7 @@ interface PoolOptions {
   readonly slackMs?: number | undefined;
 }
 
-### build/index.d.ts#PoolReadingsOptions
+### .#PoolReadingsOptions
 interface PoolReadingsOptions {
   readonly now: number;
   readonly lastUse?: number | null | undefined;
@@ -1324,7 +1208,7 @@ interface PoolReadingsOptions {
   readonly weekMs?: number | undefined;
 }
 
-### build/index.d.ts#PoolSummary
+### .#PoolSummary
 interface PoolSummary {
   readonly accounts: number;
   readonly unknown: number;
@@ -1335,10 +1219,10 @@ interface PoolSummary {
   readonly emptyAt: number | null;
 }
 
-### build/index.d.ts#PortfolioPick
+### .#PortfolioPick
 type PortfolioPick = "vote" | "oldest" | "priority" | "deadline";
 
-### build/index.d.ts#PruneInput
+### .#PruneInput
 interface PruneInput {
   readonly state: SchedulerState;
   readonly policy: PolicySpec;
@@ -1346,7 +1230,7 @@ interface PruneInput {
   readonly keep?: readonly string[] | undefined;
 }
 
-### build/index.d.ts#Pruned
+### .#Pruned
 interface Pruned {
   readonly event: Extract<FactEvent, {
     readonly type: "prune";
@@ -1355,66 +1239,110 @@ interface Pruned {
   readonly state: SchedulerState;
 }
 
-### build/index.d.ts#RecordedTick
+### .#Queue
+export interface Queue extends QueueShare {
+  readonly queues?: readonly Queue[] | undefined;
+  readonly spill?: string | null | undefined;
+}
+
+### .#QueueShare
+export interface QueueShare {
+  readonly id: string;
+  readonly share: number;
+  readonly first?: boolean | undefined;
+}
+
+### .#QueueTree
+export interface QueueTree {
+  readonly queues: readonly Queue[];
+  readonly spill: string | null;
+  readonly last?: string | null | undefined;
+}
+
+### .#RecordedTick
 interface RecordedTick extends TickResult {
   readonly records: readonly PickRecord[];
 }
 
-### build/index.d.ts#SCENARIO_PARAM_ABOUT
+### .#ReservationRule
+export interface ReservationRule {
+  readonly afterMs: number;
+}
+
+### .#ResolvedPolicy
+export interface ResolvedPolicy {
+  readonly definition: PolicyDefinition;
+  readonly params: PolicyParams;
+}
+
+### .#Resource
+export interface Resource {
+  readonly id: string;
+  readonly capacity: number;
+}
+
+### .#RunningJob
+export interface RunningJob {
+  readonly job: Job;
+  readonly start: number;
+  readonly loan?: Loan | undefined;
+}
+
+### .#SCENARIO_PARAM_ABOUT
 export declare const SCENARIO_PARAM_ABOUT: Readonly<Record<ScenarioPolicyId, Readonly<Record<string, string>>>>;
 
-### build/index.d.ts#SCENARIO_POLICIES
+### .#SCENARIO_POLICIES
 export declare const SCENARIO_POLICIES: readonly ["multiqueue", "priority", "cost-of-delay", "due-date", "fair-share", "worth-per-token"];
 
-### build/index.d.ts#SCENARIO_POLICY_PARAMS
+### .#SCENARIO_POLICY_PARAMS
 export declare const SCENARIO_POLICY_PARAMS: Readonly<Record<ScenarioPolicyId, readonly SpaceParam[]>>;
 
-### build/index.d.ts#SCENARIO_POLICY_SPACE
+### .#SCENARIO_POLICY_SPACE
 export declare const SCENARIO_POLICY_SPACE: StrategySpace;
 
-### build/index.d.ts#SCENARIO_POLICY_SPACE_NAME
+### .#SCENARIO_POLICY_SPACE_NAME
 export declare const SCENARIO_POLICY_SPACE_NAME = "scheduler-scenario-policy";
 
-### build/index.d.ts#SCENARIO_SCORES
+### .#SCENARIO_SCORES
 export declare const SCENARIO_SCORES: Readonly<Record<ScenarioScoreId, ScenarioScoreRule>>;
 
-### build/index.d.ts#SCENARIO_SCORE_IDS
+### .#SCENARIO_SCORE_IDS
 export declare const SCENARIO_SCORE_IDS: readonly ["value-per-size", "priority-reach-per-size", "worth-per-size", "worth-per-used-token"];
 
-### build/index.d.ts#SCORE_ORDER_POLICY
+### .#SCORE_ORDER_POLICY
 export declare const SCORE_ORDER_POLICY: PolicyDefinition;
 
-### build/index.d.ts#SHORTEST_JOB_POLICY
+### .#SHORTEST_JOB_POLICY
 export declare const SHORTEST_JOB_POLICY: PolicyDefinition;
 
-### build/index.d.ts#SHORTEST_REMAINING_POLICY
+### .#SHORTEST_REMAINING_POLICY
 export declare const SHORTEST_REMAINING_POLICY: PolicyDefinition;
 
-### build/index.d.ts#STRICT_PRIORITY_POLICY
+### .#STRICT_PRIORITY_POLICY
 export declare const STRICT_PRIORITY_POLICY: PolicyDefinition;
 
-### build/index.d.ts#STRIDE_POLICY
+### .#STRIDE_POLICY
 export declare const STRIDE_POLICY: PolicyDefinition;
 
-### build/index.d.ts#ScenarioPolicy
+### .#ScenarioPolicy
 interface ScenarioPolicy {
   readonly id: ScenarioPolicyId;
   readonly params: Readonly<Record<string, ParamValue>>;
 }
 
-### build/index.d.ts#ScenarioPolicyId
+### .#ScenarioPolicyId
 type ScenarioPolicyId = (typeof SCENARIO_POLICIES)[number];
 
-### build/index.d.ts#ScenarioRun
+### .#ScenarioRun
 interface ScenarioRun {
   readonly policy: PolicySpec;
   readonly tree: QueueTree;
 }
 
-### build/index.d.ts#ScenarioScoreFact
+### .#ScenarioScoreFact
 type ScenarioScoreFact = keyof ScenarioScoreFacts;
 
-### build/index.d.ts#ScenarioScoreFacts
+### .#ScenarioScoreFacts
 interface ScenarioScoreFacts {
   readonly value?: number | undefined;
   readonly worth?: number | undefined;
@@ -1425,10 +1353,10 @@ interface ScenarioScoreFacts {
   readonly tokens?: number | undefined;
 }
 
-### build/index.d.ts#ScenarioScoreId
+### .#ScenarioScoreId
 type ScenarioScoreId = (typeof SCENARIO_SCORE_IDS)[number];
 
-### build/index.d.ts#ScenarioScoreRule
+### .#ScenarioScoreRule
 interface ScenarioScoreRule {
   readonly formula: string;
   readonly over: readonly ScenarioScoreFact[];
@@ -1437,32 +1365,88 @@ interface ScenarioScoreRule {
   readonly about: string;
 }
 
-### build/index.d.ts#SchedulerEvent
+### .#SchedulerEvent
 type SchedulerEvent = FactEvent | {
   readonly type: "tick";
   readonly at: number;
 };
 
-### build/index.d.ts#ShippedValue
+### .#SchedulerState
+export interface SchedulerState {
+  readonly resources: readonly Resource[];
+  readonly tree: QueueTree;
+  readonly waiting: readonly Job[];
+  readonly running: readonly RunningJob[];
+  readonly ended: readonly EndedJob[];
+  readonly warm: readonly string[];
+  readonly seed: number;
+  readonly ticks: number;
+  readonly reservation?: ReservationRule | undefined;
+  readonly lendable?: Readonly<Record<string, number>> | undefined;
+}
+
+### .#ShareEntry
+export interface ShareEntry {
+  readonly queue: string;
+  readonly priority: number;
+  readonly affinity: string | null;
+  readonly overlap?: number | undefined;
+  readonly since: number;
+}
+
+### .#ShareInput
+export interface ShareInput<E extends ShareEntry> {
+  readonly queues: readonly QueueShare[];
+  readonly spill: string | null;
+  readonly entries: readonly E[];
+  readonly ranked?: boolean | undefined;
+  readonly running: Readonly<Record<string, number>>;
+  readonly served?: Readonly<Record<string, number>> | undefined;
+  readonly warm: readonly string[];
+  readonly now: number;
+  readonly agingMs: number;
+  readonly overdue?: OverdueRule | readonly OverdueRule[] | undefined;
+}
+
+### .#SharePick
+export interface SharePick<E> {
+  readonly entry: E;
+  readonly target: number;
+  readonly load: number;
+  readonly aging: number;
+  readonly tier: PickTier;
+}
+
+### .#ShippedValue
 interface ShippedValue {
   readonly at: number;
   readonly value: number;
 }
 
-### build/index.d.ts#TickResult
+### .#TickResult
 interface TickResult {
   readonly picks: readonly JobPick[];
   readonly state: SchedulerState;
   readonly loanEnds?: readonly LoanEnd[] | undefined;
 }
 
-### build/index.d.ts#Unplanned
+### .#TimedPlan
+export interface TimedPlan {
+  readonly start: number;
+  readonly running?: readonly JobTimes[] | undefined;
+  readonly picks: readonly JobTimes[];
+  readonly unplanned: readonly {
+    readonly job: string;
+  }[];
+}
+
+### .#Unplanned
 interface Unplanned {
   readonly job: string;
   readonly reason: UnplannedReason;
 }
 
-### build/index.d.ts#UnplannedReason
+### .#UnplannedReason
 type UnplannedReason = {
   readonly kind: "outside";
   readonly jobs: readonly string[];
@@ -1476,17 +1460,17 @@ type UnplannedReason = {
   readonly kind: "horizon";
 };
 
-### build/index.d.ts#WaitEdge
+### .#WaitEdge
 interface WaitEdge {
   readonly from: string;
   readonly to: string;
   readonly kind: WaitEdgeKind;
 }
 
-### build/index.d.ts#WaitEdgeKind
+### .#WaitEdgeKind
 type WaitEdgeKind = "dependency" | "parent" | "nested" | "room" | "reservation" | "group";
 
-### build/index.d.ts#WaitReason
+### .#WaitReason
 type WaitReason = {
   readonly kind: "dependency";
   readonly job: string;
@@ -1519,7 +1503,7 @@ type WaitReason = {
   readonly kind: "policy";
 };
 
-### build/index.d.ts#WaitSummary
+### .#WaitSummary
 interface WaitSummary {
   readonly count: number;
   readonly mean: number;
@@ -1528,222 +1512,471 @@ interface WaitSummary {
   readonly max: number;
 }
 
-### build/index.d.ts#WeekReading
+### .#WeekReading
 interface WeekReading {
   readonly at: number;
   readonly percent: number;
   readonly resetsAt: number;
 }
 
-### build/index.d.ts#accountsFromReadings
+### .#accountsFromReadings
 export declare function accountsFromReadings(readings: readonly WeekReading[], options: PoolReadingsOptions): PoolAccountInput[];
 
-### build/index.d.ts#applyEvent
+### .#applyEvent
 export declare function applyEvent(state: SchedulerState, event: FactEvent): SchedulerState;
 
-### build/index.d.ts#applyLevelStep
+### .#applyLevelStep
 export declare function applyLevelStep(tree: LevelTree, step: LevelStep): LevelTree;
 
-### build/index.d.ts#comparePlans
+### .#comparePlans
 export declare function comparePlans(base: ComparedPlan, other: ComparedPlan): PlanComparison;
 
-### build/index.d.ts#dailyChange
+### .#dailyChange
 export declare function dailyChange(curve: readonly number[]): number[];
 
-### build/index.d.ts#explain
+### .#emptyState
+export declare function emptyState(tree: QueueTree, resources: readonly Resource[], seed?: number): SchedulerState;
+
+### .#explain
 export declare function explain(before: SchedulerState, now: number, options?: ExplainOptions): Explanation;
 
-### build/index.d.ts#forwardProblems
+### .#forwardProblems
 export declare function forwardProblems(input: ForwardInput, registry?: PolicyRegistry): string[];
 
-### build/index.d.ts#forwardRun
+### .#forwardRun
 export declare function forwardRun(input: ForwardInput, registry?: PolicyRegistry): ForwardRun;
 
-### build/index.d.ts#hybridPolicy
+### .#hybridPolicy
 export declare function hybridPolicy(kind: string, term: PolicyTerm, registry?: PolicyRegistry): PolicyDefinition;
 
-### build/index.d.ts#isScenarioPolicyId
+### .#isScenarioPolicyId
 export declare function isScenarioPolicyId(value: unknown): value is ScenarioPolicyId;
 
-### build/index.d.ts#isScenarioScoreId
+### .#isScenarioScoreId
 export declare function isScenarioScoreId(value: unknown): value is ScenarioScoreId;
 
-### build/index.d.ts#leaseHoldOf
+### .#leaseHoldOf
 export declare function leaseHoldOf(view: PolicyView, params: PolicyParams): LeaseHold | undefined;
 
-### build/index.d.ts#levelPoliciesOf
+### .#levelPoliciesOf
 export declare function levelPoliciesOf(config: StrategyConfig): LevelPolicies;
 
-### build/index.d.ts#levelPolicyConfig
+### .#levelPolicyConfig
 export declare function levelPolicyConfig(policies: LevelPolicies): StrategyConfig;
 
-### build/index.d.ts#levelProblems
+### .#levelProblems
 export declare function levelProblems(tree: LevelTree): string[];
 
-### build/index.d.ts#levelReorg
+### .#levelReorg
 export declare function levelReorg(tree: LevelTree, ask: LevelAsk): LevelReorg;
 
-### build/index.d.ts#paceEvent
+### .#numberParam
+export declare function numberParam(params: PolicyParams, name: string): number;
+
+### .#paceEvent
 export declare function paceEvent(plan: PacePlan, resource: string, at: number): FactEvent;
 
-### build/index.d.ts#paceOf
+### .#paceOf
 export declare function paceOf(days: readonly number[], todayPart: number): number | null;
 
-### build/index.d.ts#pacePlan
+### .#pacePlan
 export declare function pacePlan(input: PaceInput): PacePlan;
 
-### build/index.d.ts#paceProblems
+### .#paceProblems
 export declare function paceProblems(input: PaceInput): string[];
 
-### build/index.d.ts#parseScenarioPolicy
+### .#parseScenarioPolicy
 export declare function parseScenarioPolicy(value: unknown): ParsedScenarioPolicy;
 
-### build/index.d.ts#pickDifference
+### .#pickDifference
 export declare function pickDifference(expected: readonly JobPick[], actual: readonly JobPick[]): PickDifference | null;
 
-### build/index.d.ts#placeJob
+### .#placeAt
+export declare function placeAt(times: Pick<JobTimes, "since" | "at" | "end">, at: number): JobPlace;
+
+### .#placeJob
 export declare function placeJob(input: PlacementInput): Placement;
 
-### build/index.d.ts#planPicks
+### .#planPicks
 export declare function planPicks(input: PlanInput, registry?: PolicyRegistry): Plan;
 
-### build/index.d.ts#planValue
+### .#planValue
 export declare function planValue(input: PlanValueInput): PlanValue;
 
-### build/index.d.ts#policyHistoryMs
+### .#policyConfig
+export declare function policyConfig(policy: PolicySpec): StrategyConfig;
+
+### .#policyHistoryMs
 export declare function policyHistoryMs(policy: PolicySpec, registry?: PolicyRegistry): number;
 
-### build/index.d.ts#policyTable
+### .#policyOf
+export declare function policyOf(config: StrategyConfig): PolicySpec;
+
+### .#policyProblems
+export declare function policyProblems(policy: PolicySpec, registry: PolicyRegistry): string[];
+
+### .#policyRegistry
+export declare function policyRegistry(definitions: readonly PolicyDefinition[]): PolicyRegistry;
+
+### .#policySpace
+export declare function policySpace(registry: PolicyRegistry): StrategySpace;
+
+### .#policyTable
 export declare function policyTable(input: Omit<ForwardInput, "policy">, policies: readonly PolicySpec[], registry?: PolicyRegistry): PolicyRow[];
 
-### build/index.d.ts#policyTerm
+### .#policyTerm
 export declare function policyTerm(policy: PolicySpec): PolicyTerm;
 
-### build/index.d.ts#poolAccount
+### .#poolAccount
 export declare function poolAccount(input: PoolAccountInput, now: number, weekMs?: number, slackMs?: number): PoolAccount;
 
-### build/index.d.ts#poolOf
+### .#poolOf
 export declare function poolOf(inputs: readonly PoolAccountInput[], options: PoolOptions): Pool;
 
-### build/index.d.ts#poolSummary
+### .#poolSummary
 export declare function poolSummary(pool: Pool): PoolSummary;
 
-### build/index.d.ts#poolText
+### .#poolText
 export declare function poolText(pool: PoolSummary, user?: string): string;
 
-### build/index.d.ts#pruneEnded
+### .#pruneEnded
 export declare function pruneEnded(input: PruneInput, registry?: PolicyRegistry): Pruned;
 
-### build/index.d.ts#readyJobs
+### .#queuePaths
+export declare function queuePaths(tree: QueueTree): Map<string, readonly string[]>;
+
+### .#readyJobs
 export declare function readyJobs(state: SchedulerState, now?: number): Job[];
 
-### build/index.d.ts#recordTick
+### .#recordTick
 export declare function recordTick(state: SchedulerState, policy: PolicySpec, now: number, registry?: PolicyRegistry): RecordedTick;
 
-### build/index.d.ts#replay
+### .#replay
 export declare function replay(initial: SchedulerState, policy: PolicySpec, events: readonly SchedulerEvent[], registry?: PolicyRegistry): TickResult;
 
-### build/index.d.ts#resetKey
+### .#resetKey
 export declare function resetKey(resetsAt: number, weekMs?: number): number;
 
-### build/index.d.ts#resolveTerm
+### .#resolvePolicy
+export declare function resolvePolicy(policy: PolicySpec, registry: PolicyRegistry): ResolvedPolicy;
+
+### .#resolveTerm
 export declare function resolveTerm(term: PolicyTerm, registry?: PolicyRegistry): ResolvedPolicy;
 
-### build/index.d.ts#scenarioPolicyConfig
+### .#scenarioPolicyConfig
 export declare function scenarioPolicyConfig(policy: {
   readonly id: string;
   readonly params?: Readonly<Record<string, unknown>> | undefined;
 }): StrategyConfig;
 
-### build/index.d.ts#scenarioPolicyOf
+### .#scenarioPolicyOf
 export declare function scenarioPolicyOf(config: StrategyConfig): ScenarioPolicy;
 
-### build/index.d.ts#scenarioRun
+### .#scenarioRun
 export declare function scenarioRun(policy: ScenarioPolicy, tree: QueueTree): ScenarioRun;
 
-### build/index.d.ts#scenarioScore
+### .#scenarioScore
 export declare function scenarioScore(id: ScenarioScoreId, facts: ScenarioScoreFacts): number;
 
-### build/index.d.ts#termProblems
-export declare function termProblems(term: unknown, registry?: PolicyRegistry): string[];
-
-### build/index.d.ts#termText
-export declare function termText(term: PolicyTerm): string;
-
-### build/index.d.ts#tick
-export declare function tick(state: SchedulerState, policy: PolicySpec, now: number, registry?: PolicyRegistry): TickResult;
-
-### build/index.d.ts#valueCurve
-export declare function valueCurve(shipped: readonly ShippedValue[], start: number, days: number): number[];
-
-### build/index.d.ts#viewMeasure
-export declare function viewMeasure(view: PolicyView, measure: DispatchMeasure): number;
-
-### build/kernel.chunk.d.ts#OverdueRule
-export interface OverdueRule {
-  readonly afterMs: number;
-  readonly maxPriority: number;
-}
-
-### build/kernel.chunk.d.ts#PickTier
-export type PickTier = "urgent" | "overdue" | "share";
-
-### build/kernel.chunk.d.ts#QueueShare
-export interface QueueShare {
-  readonly id: string;
-  readonly share: number;
-  readonly first?: boolean | undefined;
-}
-
-### build/kernel.chunk.d.ts#ShareEntry
-export interface ShareEntry {
-  readonly queue: string;
-  readonly priority: number;
-  readonly affinity: string | null;
-  readonly overlap?: number | undefined;
-  readonly since: number;
-}
-
-### build/kernel.chunk.d.ts#ShareInput
-export interface ShareInput<E extends ShareEntry> {
-  readonly queues: readonly QueueShare[];
-  readonly spill: string | null;
-  readonly entries: readonly E[];
-  readonly ranked?: boolean | undefined;
-  readonly running: Readonly<Record<string, number>>;
-  readonly served?: Readonly<Record<string, number>> | undefined;
-  readonly warm: readonly string[];
-  readonly now: number;
-  readonly agingMs: number;
-  readonly overdue?: OverdueRule | readonly OverdueRule[] | undefined;
-}
-
-### build/kernel.chunk.d.ts#SharePick
-export interface SharePick<E> {
-  readonly entry: E;
-  readonly target: number;
-  readonly load: number;
-  readonly aging: number;
-  readonly tier: PickTier;
-}
-
-### build/kernel.chunk.d.ts#shareOrder
+### .#shareOrder
 export declare function shareOrder<E extends ShareEntry>(input: ShareInput<E>, limit?: number): SharePick<E>[];
 
-### build/kernel.chunk.d.ts#shareProblems
+### .#shareProblems
 export declare function shareProblems(queues: readonly QueueShare[], spill: string | null): string[];
 
-### build/kernel.chunk.d.ts#shareTargets
+### .#shareTargets
 export declare function shareTargets(queues: readonly QueueShare[], spill: string | null, running: Readonly<Record<string, number>>, hasWork: (id: string) => boolean, workers: number): Map<string, number>;
 
-### build/lease-tree.d.ts#DeadlockStep
+### .#sizeProblem
+export declare function sizeProblem(size: JobSize): string | undefined;
+
+### .#sizeQuantile
+export declare function sizeQuantile(size: JobSize, p: number, seed?: number): number;
+
+### .#sizeRemaining
+export declare function sizeRemaining(size: JobSize, done: number, p: number, seed?: number): number;
+
+### .#stateAt
+export declare function stateAt(plan: TimedPlan, at: number): PlanState;
+
+### .#stateProblems
+export declare function stateProblems(state: SchedulerState): string[];
+
+### .#termProblems
+export declare function termProblems(term: unknown, registry?: PolicyRegistry): string[];
+
+### .#termText
+export declare function termText(term: PolicyTerm): string;
+
+### .#tick
+export declare function tick(state: SchedulerState, policy: PolicySpec, now: number, registry?: PolicyRegistry): TickResult;
+
+### .#valueCurve
+export declare function valueCurve(shipped: readonly ShippedValue[], start: number, days: number): number[];
+
+### .#viewMeasure
+export declare function viewMeasure(view: PolicyView, measure: DispatchMeasure): number;
+
+### ./context#AffinityCandidate
+interface AffinityCandidate {
+  readonly id: string;
+  readonly band: number | string;
+  readonly calls: number;
+  readonly files: readonly string[];
+}
+
+### ./context#AffinityOptions
+interface AffinityOptions {
+  readonly weights: ContextWeights;
+  readonly spread: number;
+  readonly window?: number | undefined;
+}
+
+### ./context#AffinityRank
+interface AffinityRank {
+  readonly id: string;
+  readonly place: number;
+  readonly share: number;
+  readonly needed: number;
+  readonly gain: number;
+  readonly moved: boolean;
+}
+
+### ./context#AffinitySession
+interface AffinitySession {
+  readonly context: number;
+  readonly files: readonly string[];
+}
+
+### ./context#CONTEXT_POLICIES
+export declare const CONTEXT_POLICIES: readonly ["continue", "resume", "clear", "fork", "fresh"];
+
+### ./context#ClearTerms
+interface ClearTerms {
+  readonly fixed: number;
+  readonly job: number;
+  readonly cached?: number | undefined;
+  readonly callRatio?: number | undefined;
+}
+
+### ./context#Compaction
+export interface Compaction {
+  readonly max: number;
+  readonly after: number;
+  readonly expiry?: number | undefined;
+}
+
+### ./context#CompactionMode
+export type CompactionMode = "cycle" | "event";
+
+### ./context#ContextGrowth
+export type ContextGrowth = number | {
+  readonly head: number;
+  readonly headCalls: number;
+  readonly tail: number;
+};
+
+### ./context#ContextPlan
+interface ContextPlan {
+  readonly choice: ContextPolicy;
+  readonly warm: "continue" | "resume" | null;
+  readonly costs: readonly PolicyCost[];
+  readonly margin: number;
+}
+
+### ./context#ContextPlanInput
+interface ContextPlanInput {
+  readonly calls: number;
+  readonly weights: ContextWeights;
+  readonly live: EpisodeTerms;
+  readonly cacheLifeMinutes: number;
+  readonly session?: WarmSession | undefined;
+  readonly clear?: ClearTerms | undefined;
+  readonly fresh?: FreshTerms | undefined;
+  readonly fork?: ForkTerms | undefined;
+  readonly compaction?: CompactionMode | undefined;
+}
+
+### ./context#ContextPolicy
+type ContextPolicy = (typeof CONTEXT_POLICIES)[number];
+
+### ./context#ContextWeights
+export interface ContextWeights {
+  readonly read: number;
+  readonly write: number;
+  readonly output: number;
+}
+
+### ./context#ContinueTerms
+interface ContinueTerms {
+  readonly weights: ContextWeights;
+  readonly calls: number;
+  readonly held: number;
+  readonly needed: number;
+  readonly spread: number;
+}
+
+### ./context#CycleCost
+export interface CycleCost {
+  readonly context: number;
+  readonly write: number;
+  readonly calls: number;
+  readonly cost: number;
+}
+
+### ./context#EpisodeStart
+export interface EpisodeStart {
+  readonly context: number;
+  readonly cached: number;
+}
+
+### ./context#EpisodeTerms
+export interface EpisodeTerms {
+  readonly growth: ContextGrowth;
+  readonly output: number;
+  readonly compaction: Compaction;
+}
+
+### ./context#FileOverlap
+interface FileOverlap {
+  readonly held: number;
+  readonly needed: number;
+  readonly shared: number;
+  readonly heldShare: number;
+  readonly neededShare: number;
+}
+
+### ./context#ForkChild
+interface ForkChild {
+  readonly calls: number;
+  readonly needed: number;
+}
+
+### ./context#ForkTerms
+interface ForkTerms {
+  readonly parent: number;
+  readonly job: number;
+  readonly terms?: EpisodeTerms | undefined;
+  readonly callRatio?: number | undefined;
+  readonly keepWarm?: number | undefined;
+}
+
+### ./context#FreshClosedForm
+interface FreshClosedForm {
+  readonly first: number;
+  readonly second: number;
+  readonly quadratic: number;
+  readonly roots: readonly number[];
+  readonly validUpTo: number;
+  readonly validRoots: readonly number[];
+}
+
+### ./context#FreshTerms
+interface FreshTerms {
+  readonly context: number;
+  readonly cached: number;
+  readonly terms?: EpisodeTerms | undefined;
+  readonly callRatio?: number | undefined;
+}
+
+### ./context#GroupJob
+interface GroupJob {
+  readonly id: string;
+  readonly calls: number;
+  readonly files: readonly string[];
+}
+
+### ./context#MAX_EPISODE_CALLS
+export declare const MAX_EPISODE_CALLS = 1e6;
+
+### ./context#ParentOptions
+interface ParentOptions {
+  readonly weights: ContextWeights;
+  readonly spread: number;
+  readonly tokens?: Readonly<Record<string, number>> | undefined;
+  readonly fileTokens: number;
+  readonly minShared?: number | undefined;
+  readonly budget?: number | undefined;
+}
+
+### ./context#ParentPlan
+interface ParentPlan {
+  readonly jobs: readonly string[];
+  readonly files: readonly string[];
+  readonly context: number;
+  readonly gain: number;
+  readonly decision: "parent" | "over budget" | "no gain";
+}
+
+### ./context#PolicyCost
+interface PolicyCost {
+  readonly policy: ContextPolicy;
+  readonly cost: number;
+  readonly ratio: number | null;
+}
+
+### ./context#UnitPlans
+interface UnitPlans {
+  readonly plans: Readonly<Record<string, ContextPlan>>;
+  readonly agreed: boolean;
+}
+
+### ./context#WarmSession
+interface WarmSession {
+  readonly context?: number | undefined;
+  readonly idleMinutes?: number | undefined;
+}
+
+### ./context#affinityOrder
+export declare function affinityOrder(candidates: readonly AffinityCandidate[], session: AffinitySession, options: AffinityOptions): AffinityRank[];
+
+### ./context#callCost
+export declare function callCost(context: number, write: number, output: number, weights: ContextWeights): number;
+
+### ./context#checkWeights
+export declare function checkWeights(weights: ContextWeights): void;
+
+### ./context#contextPlan
+export declare function contextPlan(input: ContextPlanInput): ContextPlan;
+
+### ./context#contextPlanByUnit
+export declare function contextPlanByUnit(input: Omit<ContextPlanInput, "weights">, units: Readonly<Record<string, ContextWeights>>): UnitPlans;
+
+### ./context#continueGain
+export declare function continueGain(terms: ContinueTerms): number;
+
+### ./context#continueThreshold
+export declare function continueThreshold(weights: ContextWeights, calls: number, spread: number): number;
+
+### ./context#cycleCost
+export declare function cycleCost(terms: EpisodeTerms, weights: ContextWeights): CycleCost;
+
+### ./context#episodeCost
+export declare function episodeCost(calls: number, start: EpisodeStart, terms: EpisodeTerms, weights: ContextWeights, mode?: CompactionMode): number;
+
+### ./context#fileOverlap
+export declare function fileOverlap(held: Iterable<string>, needed: Iterable<string>): FileOverlap;
+
+### ./context#forkGain
+export declare function forkGain(weights: ContextWeights, parent: number, children: readonly ForkChild[], spread: number): number;
+
+### ./context#forkThreshold
+export declare function forkThreshold(weights: ContextWeights, calls: number, spread: number, children: number): number;
+
+### ./context#freshClosedForm
+export declare function freshClosedForm(fresh: FreshTerms, live: EpisodeTerms, weights: ContextWeights): FreshClosedForm;
+
+### ./context#parentPlans
+export declare function parentPlans(jobs: readonly GroupJob[], options: ParentOptions): ParentPlan[];
+
+### ./lease-tree#DeadlockStep
 export interface DeadlockStep {
   readonly since: Map<string, number>;
   readonly victim: string | null;
   readonly stuck: readonly string[];
 }
 
-### build/lease-tree.d.ts#Draw
+### ./lease-tree#Draw
 export interface Draw {
   readonly room: number;
   readonly lentRoom: number;
@@ -1753,19 +1986,19 @@ export interface Draw {
   readonly lent: readonly DrawPart[];
 }
 
-### build/lease-tree.d.ts#DrawPart
+### ./lease-tree#DrawPart
 export interface DrawPart {
   readonly id: string;
   readonly amount: number;
 }
 
-### build/lease-tree.d.ts#DrawSource
+### ./lease-tree#DrawSource
 export interface DrawSource {
   readonly id: string;
   readonly unused: number;
 }
 
-### build/lease-tree.d.ts#TreeFacts
+### ./lease-tree#TreeFacts
 export interface TreeFacts {
   readonly children: (id: string) => readonly string[];
   readonly hold: (id: string) => number;
@@ -1773,20 +2006,20 @@ export interface TreeFacts {
   readonly lent?: ((id: string) => number) | undefined;
 }
 
-### build/lease-tree.d.ts#TreeLease
+### ./lease-tree#TreeLease
 export interface TreeLease {
   readonly id: string;
   readonly state: string;
   readonly parent?: string | undefined;
 }
 
-### build/lease-tree.d.ts#TreeRow
+### ./lease-tree#TreeRow
 export interface TreeRow<T extends TreeLease> {
   readonly lease: T;
   readonly depth: number;
 }
 
-### build/lease-tree.d.ts#WaitNode
+### ./lease-tree#WaitNode
 export interface WaitNode {
   readonly id: string;
   readonly parent?: string | undefined;
@@ -1794,7 +2027,7 @@ export interface WaitNode {
   readonly endless?: boolean | undefined;
 }
 
-### build/lease-tree.d.ts#Waiter
+### ./lease-tree#Waiter
 export interface Waiter {
   readonly id: string;
   readonly requestedAt: number;
@@ -1803,62 +2036,62 @@ export interface Waiter {
   readonly roomAfterAll: Readonly<Record<string, number>>;
 }
 
-### build/lease-tree.d.ts#blocksItself
+### ./lease-tree#blocksItself
 export declare function blocksItself(waiter: Waiter): boolean;
 
-### build/lease-tree.d.ts#deadlockStep
+### ./lease-tree#deadlockStep
 export declare function deadlockStep(waiters: readonly Waiter[], since: ReadonlyMap<string, number>, now: number, graceMs: number): DeadlockStep;
 
-### build/lease-tree.d.ts#drawOf
+### ./lease-tree#drawOf
 export declare function drawOf(need: number, chain: readonly DrawSource[], free: number, lenders?: readonly DrawSource[]): Draw;
 
-### build/lease-tree.d.ts#drawnOf
+### ./lease-tree#drawnOf
 export declare function drawnOf(id: string, facts: TreeFacts): number;
 
-### build/lease-tree.d.ts#footOf
+### ./lease-tree#footOf
 export declare function footOf(id: string, facts: TreeFacts, seen?: Set<string>): number;
 
-### build/lease-tree.d.ts#heldNodes
+### ./lease-tree#heldNodes
 export declare function heldNodes(nodes: readonly WaitNode[]): Set<string>;
 
-### build/lease-tree.d.ts#isStuck
+### ./lease-tree#isStuck
 export declare function isStuck(waiter: Waiter): boolean;
 
-### build/lease-tree.d.ts#leaseTreeOrder
+### ./lease-tree#leaseTreeOrder
 export declare function leaseTreeOrder<T extends TreeLease>(leases: readonly T[]): TreeRow<T>[];
 
-### build/lease-tree.d.ts#liveTempIds
+### ./lease-tree#liveTempIds
 export declare function liveTempIds(leases: readonly TreeLease[]): Set<string>;
 
-### build/lease-tree.d.ts#unusedOf
+### ./lease-tree#unusedOf
 export declare function unusedOf(id: string, facts: TreeFacts): number;
 
-### build/load/index.d.ts#LOAD_MAX_JOBS
+### ./load#LOAD_MAX_JOBS
 export declare const LOAD_MAX_JOBS = 1e5;
 
-### build/load/index.d.ts#LOAD_MAX_SAMPLES
+### ./load#LOAD_MAX_SAMPLES
 export declare const LOAD_MAX_SAMPLES = 1e5;
 
-### build/load/index.d.ts#LoadCapacityStep
+### ./load#LoadCapacityStep
 export interface LoadCapacityStep {
   readonly at: number;
   readonly capacity: number;
 }
 
-### build/load/index.d.ts#LoadComparison
+### ./load#LoadComparison
 export interface LoadComparison {
   readonly label: string;
   readonly score: LoadScore;
 }
 
-### build/load/index.d.ts#LoadDraw
+### ./load#LoadDraw
 export interface LoadDraw {
   readonly law: JobSize;
   readonly min?: number | undefined;
   readonly max?: number | undefined;
 }
 
-### build/load/index.d.ts#LoadInput
+### ./load#LoadInput
 export interface LoadInput {
   readonly resources: readonly Resource[];
   readonly resource: string;
@@ -1883,7 +2116,7 @@ export interface LoadInput {
   readonly seed: number;
 }
 
-### build/load/index.d.ts#LoadJob
+### ./load#LoadJob
 export interface LoadJob {
   readonly job: Job;
   readonly kind: string;
@@ -1891,7 +2124,7 @@ export interface LoadJob {
   readonly use: number;
 }
 
-### build/load/index.d.ts#LoadKind
+### ./load#LoadKind
 export interface LoadKind {
   readonly id: string;
   readonly share: number;
@@ -1904,7 +2137,7 @@ export interface LoadKind {
   readonly loanMs?: number | undefined;
 }
 
-### build/load/index.d.ts#LoadLoans
+### ./load#LoadLoans
 export interface LoadLoans {
   readonly given: number;
   readonly returned: number;
@@ -1913,28 +2146,28 @@ export interface LoadLoans {
   readonly lostMs: number;
 }
 
-### build/load/index.d.ts#LoadPolicy
+### ./load#LoadPolicy
 export interface LoadPolicy {
   readonly label: string;
   readonly policy: PolicySpec;
   readonly reservation?: ReservationRule | null | undefined;
 }
 
-### build/load/index.d.ts#LoadRecord
+### ./load#LoadRecord
 export interface LoadRecord extends LoadJob {
   readonly start: number | null;
   readonly end: number | null;
   readonly refused: boolean;
 }
 
-### build/load/index.d.ts#LoadRun
+### ./load#LoadRun
 export interface LoadRun {
   readonly jobs: readonly LoadRecord[];
   readonly samples: readonly LoadSample[];
   readonly score: LoadScore;
 }
 
-### build/load/index.d.ts#LoadSample
+### ./load#LoadSample
 export interface LoadSample {
   readonly at: number;
   readonly waiting: number;
@@ -1944,7 +2177,7 @@ export interface LoadSample {
   readonly capacity: number;
 }
 
-### build/load/index.d.ts#LoadScore
+### ./load#LoadScore
 export interface LoadScore {
   readonly jobs: number;
   readonly finished: number;
@@ -1961,7 +2194,7 @@ export interface LoadScore {
   readonly loans?: LoadLoans | undefined;
 }
 
-### build/load/index.d.ts#LoadStream
+### ./load#LoadStream
 export interface LoadStream {
   readonly id: string;
   readonly burstsPerHour: number;
@@ -1971,19 +2204,19 @@ export interface LoadStream {
   readonly kinds: readonly LoadKind[];
 }
 
-### build/load/index.d.ts#compareLoads
+### ./load#compareLoads
 export declare function compareLoads(input: Omit<LoadInput, "policy">, policies: readonly LoadPolicy[], registry?: PolicyRegistry): LoadComparison[];
 
-### build/load/index.d.ts#loadJobs
+### ./load#loadJobs
 export declare function loadJobs(input: LoadInput, registry?: PolicyRegistry): LoadJob[];
 
-### build/load/index.d.ts#loadProblems
+### ./load#loadProblems
 export declare function loadProblems(input: LoadInput, registry?: PolicyRegistry): string[];
 
-### build/load/index.d.ts#runLoad
+### ./load#runLoad
 export declare function runLoad(input: LoadInput, registry?: PolicyRegistry): LoadRun;
 
-### build/multiqueue/index.d.ts#HistoryJob
+### ./multiqueue#HistoryJob
 interface HistoryJob {
   readonly ref: string;
   readonly queue: string;
@@ -1993,19 +2226,19 @@ interface HistoryJob {
   readonly runMs: number;
 }
 
-### build/multiqueue/index.d.ts#HistoryRun
+### ./multiqueue#HistoryRun
 interface HistoryRun {
   readonly queue: string;
   readonly end: number;
 }
 
-### build/multiqueue/index.d.ts#HistoryStart
+### ./multiqueue#HistoryStart
 interface HistoryStart {
   readonly at: number;
   readonly worker: string;
 }
 
-### build/multiqueue/index.d.ts#MultiqueueCandidate
+### ./multiqueue#MultiqueueCandidate
 export interface MultiqueueCandidate {
   readonly ref: string;
   readonly queue: string;
@@ -2015,7 +2248,7 @@ export interface MultiqueueCandidate {
   readonly since: number;
 }
 
-### build/multiqueue/index.d.ts#MultiqueueInput
+### ./multiqueue#MultiqueueInput
 export interface MultiqueueInput {
   readonly queues: readonly QueueShare[];
   readonly spill: string | null;
@@ -2029,7 +2262,7 @@ export interface MultiqueueInput {
   readonly overdue?: OverdueRule | readonly OverdueRule[] | undefined;
 }
 
-### build/multiqueue/index.d.ts#MultiqueuePick
+### ./multiqueue#MultiqueuePick
 export interface MultiqueuePick {
   readonly candidate: MultiqueueCandidate;
   readonly target: number;
@@ -2038,13 +2271,13 @@ export interface MultiqueuePick {
   readonly tier: PickTier;
 }
 
-### build/multiqueue/index.d.ts#MultiqueueReplay
+### ./multiqueue#MultiqueueReplay
 interface MultiqueueReplay {
   readonly picks: readonly ReplayedPick[];
   readonly idle: readonly number[];
 }
 
-### build/multiqueue/index.d.ts#MultiqueueReplayInput
+### ./multiqueue#MultiqueueReplayInput
 interface MultiqueueReplayInput {
   readonly queues: readonly QueueShare[];
   readonly spill: string | null;
@@ -2056,14 +2289,14 @@ interface MultiqueueReplayInput {
   readonly overdue?: OverdueRule | readonly OverdueRule[] | undefined;
 }
 
-### build/multiqueue/index.d.ts#OpenWindow
+### ./multiqueue#OpenWindow
 interface OpenWindow {
   readonly from: number;
   readonly until: number | null;
   readonly since: number;
 }
 
-### build/multiqueue/index.d.ts#ReplayedPick
+### ./multiqueue#ReplayedPick
 interface ReplayedPick {
   readonly start: number;
   readonly at: number;
@@ -2075,196 +2308,22 @@ interface ReplayedPick {
   readonly switched: boolean;
 }
 
-### build/multiqueue/index.d.ts#multiqueueOrder
+### ./multiqueue#multiqueueOrder
 export declare function multiqueueOrder(input: MultiqueueInput, limit?: number): MultiqueuePick[];
 
-### build/multiqueue/index.d.ts#multiqueuePick
+### ./multiqueue#multiqueuePick
 export declare function multiqueuePick(input: MultiqueueInput): MultiqueuePick | null;
 
-### build/multiqueue/index.d.ts#multiqueueProblems
+### ./multiqueue#multiqueueProblems
 export declare function multiqueueProblems(queues: readonly QueueShare[], spill: string | null): string[];
 
-### build/multiqueue/index.d.ts#multiqueueReplay
+### ./multiqueue#multiqueueReplay
 export declare function multiqueueReplay(input: MultiqueueReplayInput): MultiqueueReplay;
 
-### build/multiqueue/index.d.ts#multiqueueTargets
+### ./multiqueue#multiqueueTargets
 export declare function multiqueueTargets(queues: readonly QueueShare[], spill: string | null, claims: Readonly<Record<string, number>>, hasWork: (id: string) => boolean, workers: number): Map<string, number>;
 
-### build/policy.chunk.d.ts#EndedJob
-export interface EndedJob {
-  readonly id: string;
-  readonly queue: string;
-  readonly start: number;
-  readonly end: number;
-  readonly done: boolean;
-}
-
-### build/policy.chunk.d.ts#Job
-export interface Job {
-  readonly id: string;
-  readonly queue: string;
-  readonly size: JobSize;
-  readonly needs: Readonly<Record<string, number>>;
-  readonly deps: readonly string[];
-  readonly priority: number;
-  readonly affinity: string | null;
-  readonly since: number;
-  readonly deadline?: number | undefined;
-  readonly score?: number | undefined;
-  readonly parent?: string | undefined;
-  readonly claim?: Readonly<Record<string, number>> | undefined;
-  readonly group?: string | undefined;
-  readonly reserve?: Readonly<Record<string, number>> | undefined;
-  readonly loanMs?: number | undefined;
-}
-
-### build/policy.chunk.d.ts#Loan
-export interface Loan {
-  readonly amounts: Readonly<Record<string, number>>;
-  readonly until: number;
-}
-
-### build/policy.chunk.d.ts#POLICY_SPACE
-export declare const POLICY_SPACE = "scheduler-policy";
-
-### build/policy.chunk.d.ts#POLICY_STAGE
-export declare const POLICY_STAGE = "policy";
-
-### build/policy.chunk.d.ts#PickLevel
-export interface PickLevel {
-  readonly queue: string;
-  readonly target: number;
-  readonly load: number;
-  readonly aging: number;
-  readonly tier?: Exclude<PickTier, "share"> | undefined;
-}
-
-### build/policy.chunk.d.ts#PolicyChoice
-export interface PolicyChoice {
-  readonly job: string;
-  readonly levels?: readonly PickLevel[] | undefined;
-  readonly loan?: Readonly<Record<string, number>> | undefined;
-}
-
-### build/policy.chunk.d.ts#PolicyDefinition
-export interface PolicyDefinition {
-  readonly kind: string;
-  readonly params: readonly SpaceParam[];
-  readonly next: (view: PolicyView, params: PolicyParams) => PolicyChoice | null;
-  readonly historyMs?: ((params: PolicyParams) => number) | undefined;
-}
-
-### build/policy.chunk.d.ts#PolicyParams
-export type PolicyParams = Readonly<Record<string, ParamValue>>;
-
-### build/policy.chunk.d.ts#PolicyRegistry
-export type PolicyRegistry = ReadonlyMap<string, PolicyDefinition>;
-
-### build/policy.chunk.d.ts#PolicySpec
-export interface PolicySpec {
-  readonly kind: string;
-  readonly params?: PolicyParams | undefined;
-}
-
-### build/policy.chunk.d.ts#PolicyView
-export interface PolicyView {
-  readonly now: number;
-  readonly tree: QueueTree;
-  readonly ready: readonly Job[];
-  readonly running: readonly RunningJob[];
-  readonly ended: readonly EndedJob[];
-  readonly resources: readonly Resource[];
-  readonly free: Readonly<Record<string, number>>;
-  readonly warm: readonly string[];
-  readonly seed: number;
-  readonly blocked?: readonly Job[] | undefined;
-  readonly needed?: readonly string[] | undefined;
-  readonly lendable?: Readonly<Record<string, number>> | undefined;
-  readonly loans?: readonly string[] | undefined;
-}
-
-### build/policy.chunk.d.ts#Queue
-export interface Queue extends QueueShare {
-  readonly queues?: readonly Queue[] | undefined;
-  readonly spill?: string | null | undefined;
-}
-
-### build/policy.chunk.d.ts#QueueTree
-export interface QueueTree {
-  readonly queues: readonly Queue[];
-  readonly spill: string | null;
-  readonly last?: string | null | undefined;
-}
-
-### build/policy.chunk.d.ts#ReservationRule
-export interface ReservationRule {
-  readonly afterMs: number;
-}
-
-### build/policy.chunk.d.ts#ResolvedPolicy
-export interface ResolvedPolicy {
-  readonly definition: PolicyDefinition;
-  readonly params: PolicyParams;
-}
-
-### build/policy.chunk.d.ts#Resource
-export interface Resource {
-  readonly id: string;
-  readonly capacity: number;
-}
-
-### build/policy.chunk.d.ts#RunningJob
-export interface RunningJob {
-  readonly job: Job;
-  readonly start: number;
-  readonly loan?: Loan | undefined;
-}
-
-### build/policy.chunk.d.ts#SchedulerState
-export interface SchedulerState {
-  readonly resources: readonly Resource[];
-  readonly tree: QueueTree;
-  readonly waiting: readonly Job[];
-  readonly running: readonly RunningJob[];
-  readonly ended: readonly EndedJob[];
-  readonly warm: readonly string[];
-  readonly seed: number;
-  readonly ticks: number;
-  readonly reservation?: ReservationRule | undefined;
-  readonly lendable?: Readonly<Record<string, number>> | undefined;
-}
-
-### build/policy.chunk.d.ts#emptyState
-export declare function emptyState(tree: QueueTree, resources: readonly Resource[], seed?: number): SchedulerState;
-
-### build/policy.chunk.d.ts#numberParam
-export declare function numberParam(params: PolicyParams, name: string): number;
-
-### build/policy.chunk.d.ts#policyConfig
-export declare function policyConfig(policy: PolicySpec): StrategyConfig;
-
-### build/policy.chunk.d.ts#policyOf
-export declare function policyOf(config: StrategyConfig): PolicySpec;
-
-### build/policy.chunk.d.ts#policyProblems
-export declare function policyProblems(policy: PolicySpec, registry: PolicyRegistry): string[];
-
-### build/policy.chunk.d.ts#policyRegistry
-export declare function policyRegistry(definitions: readonly PolicyDefinition[]): PolicyRegistry;
-
-### build/policy.chunk.d.ts#policySpace
-export declare function policySpace(registry: PolicyRegistry): StrategySpace;
-
-### build/policy.chunk.d.ts#queuePaths
-export declare function queuePaths(tree: QueueTree): Map<string, readonly string[]>;
-
-### build/policy.chunk.d.ts#resolvePolicy
-export declare function resolvePolicy(policy: PolicySpec, registry: PolicyRegistry): ResolvedPolicy;
-
-### build/policy.chunk.d.ts#stateProblems
-export declare function stateProblems(state: SchedulerState): string[];
-
-### build/simulate/index.d.ts#ArrivalStream
+### ./simulate#ArrivalStream
 interface ArrivalStream {
   readonly id: string;
   readonly rate: number;
@@ -2275,32 +2334,32 @@ interface ArrivalStream {
   readonly priority?: number | undefined;
 }
 
-### build/simulate/index.d.ts#Band
+### ./simulate#Band
 interface Band {
   readonly p10: number;
   readonly p50: number;
   readonly p90: number;
 }
 
-### build/simulate/index.d.ts#ComparedPolicy
+### ./simulate#ComparedPolicy
 interface ComparedPolicy {
   readonly label: string;
   readonly policy: PolicySpec;
 }
 
-### build/simulate/index.d.ts#ComparisonRow
+### ./simulate#ComparisonRow
 interface ComparisonRow {
   readonly label: string;
   readonly simulation: Simulation;
   readonly difference: MeanInterval;
 }
 
-### build/simulate/index.d.ts#FittedSizeLaw
+### ./simulate#FittedSizeLaw
 interface FittedSizeLaw extends SizeLaw {
   readonly n: number;
 }
 
-### build/simulate/index.d.ts#GroupFinish
+### ./simulate#GroupFinish
 interface GroupFinish {
   readonly group: string;
   readonly p50: number | null;
@@ -2309,12 +2368,12 @@ interface GroupFinish {
   readonly chain: Readonly<Record<string, number>>;
 }
 
-### build/simulate/index.d.ts#JobWorth
+### ./simulate#JobWorth
 interface JobWorth extends MeanInterval {
   readonly job: string;
 }
 
-### build/simulate/index.d.ts#MeanInterval
+### ./simulate#MeanInterval
 interface MeanInterval {
   readonly estimate: number;
   readonly low: number;
@@ -2323,14 +2382,14 @@ interface MeanInterval {
   readonly n: number;
 }
 
-### build/simulate/index.d.ts#Replay
+### ./simulate#Replay
 interface Replay {
   readonly same: boolean;
   readonly record?: SimulationRecord | undefined;
   readonly problems: readonly string[];
 }
 
-### build/simulate/index.d.ts#ReviewStage
+### ./simulate#ReviewStage
 interface ReviewStage {
   readonly delay: SizeLaw;
   readonly fixChance: number;
@@ -2338,7 +2397,7 @@ interface ReviewStage {
   readonly maxRounds?: number | undefined;
 }
 
-### build/simulate/index.d.ts#RunRecord
+### ./simulate#RunRecord
 interface RunRecord {
   readonly seed: number;
   readonly starts: Readonly<Record<string, number | null>>;
@@ -2346,19 +2405,19 @@ interface RunRecord {
   readonly volume: number;
 }
 
-### build/simulate/index.d.ts#SIMULATION_DAY_MS
+### ./simulate#SIMULATION_DAY_MS
 export declare const SIMULATION_DAY_MS = 864e5;
 
-### build/simulate/index.d.ts#SIMULATION_MAX_RUNS
+### ./simulate#SIMULATION_MAX_RUNS
 export declare const SIMULATION_MAX_RUNS = 1e5;
 
-### build/simulate/index.d.ts#SIMULATION_SCHEMA
+### ./simulate#SIMULATION_SCHEMA
 export declare const SIMULATION_SCHEMA = "scheduler-simulation/1";
 
-### build/simulate/index.d.ts#SIMULATION_WORKERS
+### ./simulate#SIMULATION_WORKERS
 export declare const SIMULATION_WORKERS = "workers";
 
-### build/simulate/index.d.ts#Simulation
+### ./simulate#Simulation
 interface Simulation {
   readonly curve: ValueCurve;
   readonly volume: MeanInterval;
@@ -2369,7 +2428,7 @@ interface Simulation {
   readonly runs?: readonly RunRecord[] | undefined;
 }
 
-### build/simulate/index.d.ts#SimulationInput
+### ./simulate#SimulationInput
 interface SimulationInput {
   readonly jobs: readonly SimulationJob[];
   readonly sizes?: Readonly<Record<string, SizeLaw>> | undefined;
@@ -2388,7 +2447,7 @@ interface SimulationInput {
   readonly keepRuns?: boolean | undefined;
 }
 
-### build/simulate/index.d.ts#SimulationJob
+### ./simulate#SimulationJob
 interface SimulationJob {
   readonly id: string;
   readonly size: string | number;
@@ -2401,7 +2460,7 @@ interface SimulationJob {
   readonly since?: number | undefined;
 }
 
-### build/simulate/index.d.ts#SimulationRecord
+### ./simulate#SimulationRecord
 interface SimulationRecord {
   readonly schema: typeof SIMULATION_SCHEMA;
   readonly input: string;
@@ -2415,7 +2474,7 @@ interface SimulationRecord {
   readonly worth: readonly JobWorth[];
 }
 
-### build/simulate/index.d.ts#SizeFit
+### ./simulate#SizeFit
 interface SizeFit {
   readonly laws: Readonly<Record<string, FittedSizeLaw>>;
   readonly skipped: readonly {
@@ -2424,32 +2483,32 @@ interface SizeFit {
   }[];
 }
 
-### build/simulate/index.d.ts#SizeLaw
+### ./simulate#SizeLaw
 interface SizeLaw {
   readonly median: number;
   readonly spread: number;
 }
 
-### build/simulate/index.d.ts#SizeRecord
+### ./simulate#SizeRecord
 interface SizeRecord {
   readonly size: string;
   readonly days: number;
 }
 
-### build/simulate/index.d.ts#Speedup
+### ./simulate#Speedup
 interface Speedup {
   readonly job: string;
   readonly factor: number;
   readonly target: SpeedupTarget;
 }
 
-### build/simulate/index.d.ts#SpeedupComparison
+### ./simulate#SpeedupComparison
 interface SpeedupComparison {
   readonly base: Simulation;
   readonly rows: readonly SpeedupRow[];
 }
 
-### build/simulate/index.d.ts#SpeedupRow
+### ./simulate#SpeedupRow
 interface SpeedupRow {
   readonly label: string;
   readonly volume: MeanInterval;
@@ -2457,7 +2516,7 @@ interface SpeedupRow {
   readonly equalRuns: number;
 }
 
-### build/simulate/index.d.ts#SpeedupTarget
+### ./simulate#SpeedupTarget
 type SpeedupTarget = {
   readonly kind: "workers";
 } | {
@@ -2470,13 +2529,13 @@ type SpeedupTarget = {
   readonly kind: "review";
 };
 
-### build/simulate/index.d.ts#SpeedupVariant
+### ./simulate#SpeedupVariant
 interface SpeedupVariant {
   readonly label: string;
   readonly speedups: readonly Speedup[];
 }
 
-### build/simulate/index.d.ts#ValueCurve
+### ./simulate#ValueCurve
 interface ValueCurve {
   readonly days: readonly number[];
   readonly value: readonly Band[];
@@ -2484,108 +2543,49 @@ interface ValueCurve {
   readonly acceleration: readonly Band[];
 }
 
-### build/simulate/index.d.ts#WorkerStep
+### ./simulate#WorkerStep
 interface WorkerStep {
   readonly day: number;
   readonly count: number;
 }
 
-### build/simulate/index.d.ts#compareSimulations
+### ./simulate#compareSimulations
 export declare function compareSimulations(input: SimulationInput, policies: readonly ComparedPolicy[], registry?: PolicyRegistry): ComparisonRow[];
 
-### build/simulate/index.d.ts#costOfDelayScores
+### ./simulate#costOfDelayScores
 export declare function costOfDelayScores(input: SimulationInput): Record<string, number>;
 
-### build/simulate/index.d.ts#fitSizeLaws
+### ./simulate#fitSizeLaws
 export declare function fitSizeLaws(records: readonly SizeRecord[]): SizeFit;
 
-### build/simulate/index.d.ts#replaySimulation
+### ./simulate#replaySimulation
 export declare function replaySimulation(record: SimulationRecord, input: SimulationInput, registry?: PolicyRegistry): Replay;
 
-### build/simulate/index.d.ts#simulate
+### ./simulate#simulate
 export declare function simulate(input: SimulationInput, registry?: PolicyRegistry): Simulation;
 
-### build/simulate/index.d.ts#simulateSpeedups
+### ./simulate#simulateSpeedups
 export declare function simulateSpeedups(input: SimulationInput, variants: readonly SpeedupVariant[], registry?: PolicyRegistry): SpeedupComparison;
 
-### build/simulate/index.d.ts#simulationProblems
+### ./simulate#simulationProblems
 export declare function simulationProblems(input: SimulationInput, registry?: PolicyRegistry): string[];
 
-### build/simulate/index.d.ts#simulationSeeds
+### ./simulate#simulationSeeds
 export declare function simulationSeeds(input: Pick<SimulationInput, "seed" | "runs">): number[];
 
-### build/simulate/index.d.ts#valuePerSizeScores
+### ./simulate#valuePerSizeScores
 export declare const valuePerSizeScores: typeof costOfDelayScores;
 
-### build/simulate/index.d.ts#withPriorities
+### ./simulate#withPriorities
 export declare function withPriorities(input: SimulationInput, scores: Readonly<Record<string, number>>): SimulationInput;
 
-### build/simulate/index.d.ts#worthScores
+### ./simulate#worthScores
 export declare function worthScores(input: SimulationInput, simulation: Pick<Simulation, "worth">): Record<string, number>;
 
-### build/size.chunk.d.ts#JobSize
-export type JobSize = number | DistributionSpec;
-
-### build/size.chunk.d.ts#sizeProblem
-export declare function sizeProblem(size: JobSize): string | undefined;
-
-### build/size.chunk.d.ts#sizeQuantile
-export declare function sizeQuantile(size: JobSize, p: number, seed?: number): number;
-
-### build/size.chunk.d.ts#sizeRemaining
-export declare function sizeRemaining(size: JobSize, done: number, p: number, seed?: number): number;
-
-### build/state-at.d.ts#JOB_PLACES
-export declare const JOB_PLACES: readonly ["backlog", "queue", "worker", "done"];
-
-### build/state-at.d.ts#JobPlace
-export type JobPlace = (typeof JOB_PLACES)[number];
-
-### build/state-at.d.ts#JobTimes
-export interface JobTimes {
-  readonly job: string;
-  readonly queue: string;
-  readonly worker: string | null;
-  readonly since: number;
-  readonly at: number;
-  readonly end: number;
-}
-
-### build/state-at.d.ts#PlacedJob
-export interface PlacedJob {
-  readonly job: string;
-  readonly place: JobPlace;
-  readonly queue: string | null;
-  readonly worker: string | null;
-}
-
-### build/state-at.d.ts#PlanState
-export interface PlanState {
-  readonly at: number;
-  readonly jobs: readonly PlacedJob[];
-  readonly counts: Readonly<Record<JobPlace, number>>;
-}
-
-### build/state-at.d.ts#TimedPlan
-export interface TimedPlan {
-  readonly start: number;
-  readonly running?: readonly JobTimes[] | undefined;
-  readonly picks: readonly JobTimes[];
-  readonly unplanned: readonly {
-    readonly job: string;
-  }[];
-}
-
-### build/state-at.d.ts#placeAt
-export declare function placeAt(times: Pick<JobTimes, "since" | "at" | "end">, at: number): JobPlace;
-
-### build/state-at.d.ts#stateAt
-export declare function stateAt(plan: TimedPlan, at: number): PlanState;
-
-### build/topology/index.d.ts#COST_PARTS
+### ./topology#COST_PARTS
 export declare const COST_PARTS: readonly (keyof Omit<CostParts, "total">)[];
 
-### build/topology/index.d.ts#CiBudget
+### ./topology#CiBudget
 interface CiBudget {
   readonly day: number;
   readonly fixed: number;
@@ -2594,28 +2594,28 @@ interface CiBudget {
   readonly pairShare: number;
 }
 
-### build/topology/index.d.ts#CiRunTerms
+### ./topology#CiRunTerms
 interface CiRunTerms {
   readonly firstRuns: number;
   readonly runMinutes: number;
   readonly dollarsPerMinute: number;
 }
 
-### build/topology/index.d.ts#ClassTerms
+### ./topology#ClassTerms
 interface ClassTerms {
   readonly weight: number;
   readonly escalation: number;
   readonly nextWeight: number;
 }
 
-### build/topology/index.d.ts#ColdCalls
+### ./topology#ColdCalls
 interface ColdCalls {
   readonly fresh?: number | undefined;
   readonly clear?: number | undefined;
   readonly fork?: number | undefined;
 }
 
-### build/topology/index.d.ts#CompactionCycle
+### ./topology#CompactionCycle
 interface CompactionCycle {
   readonly calls: number;
   readonly meanContext: number;
@@ -2624,7 +2624,7 @@ interface CompactionCycle {
   readonly compaction: number;
 }
 
-### build/topology/index.d.ts#ContextCap
+### ./topology#ContextCap
 interface ContextCap {
   readonly cap: number;
   readonly post: number;
@@ -2632,14 +2632,14 @@ interface ContextCap {
   readonly summary?: number | undefined;
 }
 
-### build/topology/index.d.ts#ContextChoice
+### ./topology#ContextChoice
 interface ContextChoice {
   readonly live: "continue" | "resume";
   readonly costs: Readonly<Partial<Record<ContextPolicy, number>>>;
   readonly choice: ContextPolicy;
 }
 
-### build/topology/index.d.ts#ContextChoiceOptions
+### ./topology#ContextChoiceOptions
 interface ContextChoiceOptions {
   readonly gapMinutes?: number | undefined;
   readonly cacheLifeMinutes?: number | undefined;
@@ -2648,10 +2648,10 @@ interface ContextChoiceOptions {
   readonly policies?: readonly ContextPolicy[] | undefined;
 }
 
-### build/topology/index.d.ts#ContextPolicy
+### ./topology#ContextPolicy
 type ContextPolicy = (typeof TOPOLOGY_AXES.contextPolicy)[number];
 
-### build/topology/index.d.ts#ContextTerms
+### ./topology#ContextTerms
 interface ContextTerms {
   readonly cap: ContextCap;
   readonly live: GrowthTerms;
@@ -2668,7 +2668,7 @@ interface ContextTerms {
   readonly coldCalls?: ColdCalls | undefined;
 }
 
-### build/topology/index.d.ts#CoordinationTerms
+### ./topology#CoordinationTerms
 interface CoordinationTerms {
   readonly law: MergeLaw;
   readonly load: PrLoad;
@@ -2676,7 +2676,7 @@ interface CoordinationTerms {
   readonly runs: CiRunTerms;
 }
 
-### build/topology/index.d.ts#CostParts
+### ./topology#CostParts
 interface CostParts {
   readonly read: number;
   readonly write: number;
@@ -2688,20 +2688,20 @@ interface CostParts {
   readonly total: number;
 }
 
-### build/topology/index.d.ts#EpisodeCost
+### ./topology#EpisodeCost
 interface EpisodeCost {
   readonly calls: number;
   readonly beforeCap: number;
   readonly cost: CostParts;
 }
 
-### build/topology/index.d.ts#EpisodeStart
+### ./topology#EpisodeStart
 interface EpisodeStart {
   readonly context: number;
   readonly cached: number;
 }
 
-### build/topology/index.d.ts#FreshClosedForm
+### ./topology#FreshClosedForm
 interface FreshClosedForm {
   readonly startExcess: number;
   readonly secondCall: number;
@@ -2710,7 +2710,7 @@ interface FreshClosedForm {
   readonly validUpTo: number;
 }
 
-### build/topology/index.d.ts#GrowthTerms
+### ./topology#GrowthTerms
 interface GrowthTerms {
   readonly growth: number;
   readonly output: number;
@@ -2720,19 +2720,19 @@ interface GrowthTerms {
   } | undefined;
 }
 
-### build/topology/index.d.ts#HeadlessTerms
+### ./topology#HeadlessTerms
 interface HeadlessTerms {
   readonly memory: number;
   readonly startsPerMinute: number;
 }
 
-### build/topology/index.d.ts#LIMIT_NAMES
+### ./topology#LIMIT_NAMES
 export declare const LIMIT_NAMES: readonly ["demand", "pool", "ci", "starts", "memory"];
 
-### build/topology/index.d.ts#LimitName
+### ./topology#LimitName
 type LimitName = (typeof LIMIT_NAMES)[number];
 
-### build/topology/index.d.ts#LimitTerms
+### ./topology#LimitTerms
 interface LimitTerms {
   readonly pool?: PoolTerms | undefined;
   readonly ci?: CiBudget | undefined;
@@ -2741,7 +2741,7 @@ interface LimitTerms {
   readonly nonWorkers: number;
 }
 
-### build/topology/index.d.ts#MemoryTerms
+### ./topology#MemoryTerms
 interface MemoryTerms {
   readonly live: number;
   readonly free: number;
@@ -2749,23 +2749,23 @@ interface MemoryTerms {
   readonly perSession: number;
 }
 
-### build/topology/index.d.ts#MergeLaw
+### ./topology#MergeLaw
 interface MergeLaw {
   readonly base: number;
   readonly perSharing: number;
   readonly overlap: number;
 }
 
-### build/topology/index.d.ts#MergeUpCost
+### ./topology#MergeUpCost
 interface MergeUpCost {
   readonly dollars: number;
   readonly tokens: number;
 }
 
-### build/topology/index.d.ts#NO_COST
+### ./topology#NO_COST
 export declare const NO_COST: CostParts;
 
-### build/topology/index.d.ts#ParentTerms
+### ./topology#ParentTerms
 interface ParentTerms {
   readonly callsPerHour: number;
   readonly resultTokens?: number | undefined;
@@ -2773,7 +2773,7 @@ interface ParentTerms {
   readonly cacheLifeMinutes?: number | undefined;
 }
 
-### build/topology/index.d.ts#PoolTerms
+### ./topology#PoolTerms
 interface PoolTerms {
   readonly week: number;
   readonly workerHour: number;
@@ -2783,13 +2783,13 @@ interface PoolTerms {
   }[] | undefined;
 }
 
-### build/topology/index.d.ts#PrLoad
+### ./topology#PrLoad
 interface PrLoad {
   readonly prsPerHour: number;
   readonly openHours: number;
 }
 
-### build/topology/index.d.ts#SpeedTerms
+### ./topology#SpeedTerms
 interface SpeedTerms {
   readonly pace: JobSize;
   readonly startHours?: number | undefined;
@@ -2797,14 +2797,14 @@ interface SpeedTerms {
   readonly idleShare?: number | undefined;
 }
 
-### build/topology/index.d.ts#StartTerms
+### ./topology#StartTerms
 interface StartTerms {
   readonly cap: number;
   readonly base: number;
   readonly perSession: number;
 }
 
-### build/topology/index.d.ts#TOPOLOGY_AXES
+### ./topology#TOPOLOGY_AXES
 export declare const TOPOLOGY_AXES: {
   readonly sessionKey: readonly ["none", "repository", "initiative", "item"];
   readonly sessionsPerKey: readonly ["one", "by-open-work"];
@@ -2816,41 +2816,41 @@ export declare const TOPOLOGY_AXES: {
   readonly pick: readonly ["key-queue", "multiqueue", "multiqueue-warm"];
 };
 
-### build/topology/index.d.ts#TOPOLOGY_AXIS_NAMES
+### ./topology#TOPOLOGY_AXIS_NAMES
 export declare const TOPOLOGY_AXIS_NAMES: readonly TopologyAxis[];
 
-### build/topology/index.d.ts#TOPOLOGY_CONSTRAINTS
+### ./topology#TOPOLOGY_CONSTRAINTS
 export declare const TOPOLOGY_CONSTRAINTS: readonly SpaceConstraint[];
 
-### build/topology/index.d.ts#TOPOLOGY_MAX_RUNS
+### ./topology#TOPOLOGY_MAX_RUNS
 export declare const TOPOLOGY_MAX_RUNS = 1e4;
 
-### build/topology/index.d.ts#TOPOLOGY_PRESETS
+### ./topology#TOPOLOGY_PRESETS
 export declare const TOPOLOGY_PRESETS: readonly TopologyPreset[];
 
-### build/topology/index.d.ts#TOPOLOGY_SCHEMA
+### ./topology#TOPOLOGY_SCHEMA
 export declare const TOPOLOGY_SCHEMA = "scheduler-topology/1";
 
-### build/topology/index.d.ts#TOPOLOGY_SPACE
+### ./topology#TOPOLOGY_SPACE
 export declare const TOPOLOGY_SPACE: StrategySpace;
 
-### build/topology/index.d.ts#TOPOLOGY_SPACE_NAME
+### ./topology#TOPOLOGY_SPACE_NAME
 export declare const TOPOLOGY_SPACE_NAME = "scheduler-topology";
 
-### build/topology/index.d.ts#TokenWeights
+### ./topology#TokenWeights
 type TokenWeights = ContextWeights;
 
-### build/topology/index.d.ts#TopologyAxis
+### ./topology#TopologyAxis
 type TopologyAxis = keyof typeof TOPOLOGY_AXES;
 
-### build/topology/index.d.ts#TopologyBand
+### ./topology#TopologyBand
 interface TopologyBand {
   readonly p10: number;
   readonly p50: number;
   readonly p90: number;
 }
 
-### build/topology/index.d.ts#TopologyInput
+### ./topology#TopologyInput
 interface TopologyInput {
   readonly items: readonly TopologyItem[];
   readonly calls: Readonly<Record<string, JobSize>>;
@@ -2875,7 +2875,7 @@ interface TopologyInput {
   readonly seed: number;
 }
 
-### build/topology/index.d.ts#TopologyItem
+### ./topology#TopologyItem
 interface TopologyItem {
   readonly id: string;
   readonly size: string;
@@ -2884,7 +2884,7 @@ interface TopologyItem {
   readonly deps?: readonly string[] | undefined;
 }
 
-### build/topology/index.d.ts#TopologyPoint
+### ./topology#TopologyPoint
 interface TopologyPoint {
   readonly sessionKey: (typeof TOPOLOGY_AXES.sessionKey)[number];
   readonly sessionsPerKey: (typeof TOPOLOGY_AXES.sessionsPerKey)[number];
@@ -2896,14 +2896,14 @@ interface TopologyPoint {
   readonly pick: (typeof TOPOLOGY_AXES.pick)[number];
 }
 
-### build/topology/index.d.ts#TopologyPreset
+### ./topology#TopologyPreset
 interface TopologyPreset {
   readonly id: string;
   readonly name: string;
   readonly point: TopologyPoint;
 }
 
-### build/topology/index.d.ts#TopologyRecord
+### ./topology#TopologyRecord
 interface TopologyRecord {
   readonly schema: typeof TOPOLOGY_SCHEMA;
   readonly input: string;
@@ -2912,13 +2912,13 @@ interface TopologyRecord {
   readonly seeds: readonly number[];
 }
 
-### build/topology/index.d.ts#TopologyRecordCheck
+### ./topology#TopologyRecordCheck
 interface TopologyRecordCheck {
   readonly same: boolean;
   readonly problems: readonly string[];
 }
 
-### build/topology/index.d.ts#TopologyRow
+### ./topology#TopologyRow
 interface TopologyRow {
   readonly policy: string;
   readonly point: TopologyPoint;
@@ -2939,22 +2939,22 @@ interface TopologyRow {
   } | null;
 }
 
-### build/topology/index.d.ts#TopologySimulation
+### ./topology#TopologySimulation
 interface TopologySimulation {
   readonly rows: readonly TopologyRow[];
   readonly record: TopologyRecord;
 }
 
-### build/topology/index.d.ts#UnitCost
+### ./topology#UnitCost
 interface UnitCost {
   readonly total: TopologyBand;
   readonly parts: CostParts;
 }
 
-### build/topology/index.d.ts#WorkerKind
+### ./topology#WorkerKind
 type WorkerKind = (typeof TOPOLOGY_AXES.workerKind)[number];
 
-### build/topology/index.d.ts#WorkerLimits
+### ./topology#WorkerLimits
 interface WorkerLimits {
   readonly demand: number;
   readonly pool: number | null;
@@ -2965,118 +2965,118 @@ interface WorkerLimits {
   readonly first: LimitName;
 }
 
-### build/topology/index.d.ts#WorkerTerms
+### ./topology#WorkerTerms
 interface WorkerTerms extends GrowthTerms {
   readonly start: number;
   readonly cached: number;
 }
 
-### build/topology/index.d.ts#addCosts
+### ./topology#addCosts
 export declare function addCosts(a: CostParts, b: CostParts): CostParts;
 
-### build/topology/index.d.ts#checkTopologyRecord
+### ./topology#checkTopologyRecord
 export declare function checkTopologyRecord(input: TopologyInput, record: TopologyRecord): TopologyRecordCheck;
 
-### build/topology/index.d.ts#ciSpend
+### ./topology#ciSpend
 export declare function ciSpend(workers: number, budget: CiBudget): number;
 
-### build/topology/index.d.ts#ciWorkers
+### ./topology#ciWorkers
 export declare function ciWorkers(budget: CiBudget): number;
 
-### build/topology/index.d.ts#clearCost
+### ./topology#clearCost
 export declare function clearCost(calls: number, terms: ContextTerms, weights: TokenWeights): CostParts;
 
-### build/topology/index.d.ts#compactionCycle
+### ./topology#compactionCycle
 export declare function compactionCycle(growth: Pick<GrowthTerms, "growth" | "output">, cap: ContextCap, weights: TokenWeights): CompactionCycle;
 
-### build/topology/index.d.ts#contextChoice
+### ./topology#contextChoice
 export declare function contextChoice(calls: number, terms: ContextTerms, weights: TokenWeights, options?: ContextChoiceOptions): ContextChoice;
 
-### build/topology/index.d.ts#continueCost
+### ./topology#continueCost
 export declare function continueCost(calls: number, terms: ContextTerms, weights: TokenWeights): CostParts;
 
-### build/topology/index.d.ts#continueFromCost
+### ./topology#continueFromCost
 export declare function continueFromCost(calls: number, context: number, terms: ContextTerms, weights: TokenWeights): CostParts;
 
-### build/topology/index.d.ts#costParts
+### ./topology#costParts
 export declare function costParts(parts: Partial<Omit<CostParts, "total">>): CostParts;
 
-### build/topology/index.d.ts#countPairMergeUps
+### ./topology#countPairMergeUps
 export declare function countPairMergeUps(sessions: number, law: MergeLaw, load: PrLoad, hours: number): number;
 
-### build/topology/index.d.ts#episodeCalls
+### ./topology#episodeCalls
 export declare function episodeCalls(calls: number, start: EpisodeStart, growth: GrowthTerms, cap: ContextCap, weights: TokenWeights): number[];
 
-### build/topology/index.d.ts#episodeCost
+### ./topology#episodeCost
 export declare function episodeCost(calls: number, start: EpisodeStart, growth: GrowthTerms, cap: ContextCap, weights: TokenWeights): EpisodeCost;
 
-### build/topology/index.d.ts#forkCost
+### ./topology#forkCost
 export declare function forkCost(calls: number, terms: ContextTerms, weights: TokenWeights): CostParts;
 
-### build/topology/index.d.ts#freshClosedForm
+### ./topology#freshClosedForm
 export declare function freshClosedForm(terms: ContextTerms, weights: TokenWeights): FreshClosedForm;
 
-### build/topology/index.d.ts#freshCost
+### ./topology#freshCost
 export declare function freshCost(calls: number, terms: ContextTerms, weights: TokenWeights): CostParts;
 
-### build/topology/index.d.ts#freshDelta
+### ./topology#freshDelta
 export declare function freshDelta(calls: number, form: FreshClosedForm): number;
 
-### build/topology/index.d.ts#keepWarmCall
+### ./topology#keepWarmCall
 export declare function keepWarmCall(parent: number, output: number, weights: TokenWeights): number;
 
-### build/topology/index.d.ts#memoryWorkers
+### ./topology#memoryWorkers
 export declare function memoryWorkers(memory: MemoryTerms, nonWorkers: number): number;
 
-### build/topology/index.d.ts#mergeUps
+### ./topology#mergeUps
 export declare function mergeUps(sharing: number, law: MergeLaw): number;
 
-### build/topology/index.d.ts#pairCost
+### ./topology#pairCost
 export declare function pairCost(law: MergeLaw, load: PrLoad, cost: MergeUpCost): MergeUpCost;
 
-### build/topology/index.d.ts#pairMergeUpsPerHour
+### ./topology#pairMergeUpsPerHour
 export declare function pairMergeUpsPerHour(sessions: number, law: MergeLaw, load: PrLoad): number;
 
-### build/topology/index.d.ts#poolWorkers
+### ./topology#poolWorkers
 export declare function poolWorkers(pool: PoolTerms): number;
 
-### build/topology/index.d.ts#prCiDollars
+### ./topology#prCiDollars
 export declare function prCiDollars(mergeUpCount: number, runs: CiRunTerms): number;
 
-### build/topology/index.d.ts#resumeCost
+### ./topology#resumeCost
 export declare function resumeCost(calls: number, context: number, terms: ContextTerms, weights: TokenWeights): CostParts;
 
-### build/topology/index.d.ts#scaleCost
+### ./topology#scaleCost
 export declare function scaleCost(cost: CostParts, factor: number): CostParts;
 
-### build/topology/index.d.ts#sessionConcurrency
+### ./topology#sessionConcurrency
 export declare function sessionConcurrency(load: PrLoad): number;
 
-### build/topology/index.d.ts#simulateTopologies
+### ./topology#simulateTopologies
 export declare function simulateTopologies(input: TopologyInput): TopologySimulation;
 
-### build/topology/index.d.ts#startsWorkers
+### ./topology#startsWorkers
 export declare function startsWorkers(starts: StartTerms, nonWorkers: number): number;
 
-### build/topology/index.d.ts#topologyConfig
+### ./topology#topologyConfig
 export declare function topologyConfig(value: TopologyPoint): StrategyConfig;
 
-### build/topology/index.d.ts#topologyInputProblems
+### ./topology#topologyInputProblems
 export declare function topologyInputProblems(input: TopologyInput): string[];
 
-### build/topology/index.d.ts#topologyOf
+### ./topology#topologyOf
 export declare function topologyOf(config: StrategyConfig): TopologyPoint;
 
-### build/topology/index.d.ts#topologyPreset
+### ./topology#topologyPreset
 export declare function topologyPreset(id: string): TopologyPreset | undefined;
 
-### build/topology/index.d.ts#topologyProblems
+### ./topology#topologyProblems
 export declare function topologyProblems(value: unknown): string[];
 
-### build/topology/index.d.ts#workerLimits
+### ./topology#workerLimits
 export declare function workerLimits(wip: number, wipPerSession: number, limits: LimitTerms): WorkerLimits;
 
-### build/worth/index.d.ts#ItemWorth
+### ./worth#ItemWorth
 export interface ItemWorth {
   readonly ref: string;
   readonly direct: number;
@@ -3087,19 +3087,19 @@ export interface ItemWorth {
   readonly edges: readonly WorthEdgeMath[];
 }
 
-### build/worth/index.d.ts#WORTH_DAMPING
+### ./worth#WORTH_DAMPING
 export declare const WORTH_DAMPING = .85;
 
-### build/worth/index.d.ts#WORTH_HORIZON_DAYS
+### ./worth#WORTH_HORIZON_DAYS
 export declare const WORTH_HORIZON_DAYS = 30;
 
-### build/worth/index.d.ts#WorthEdge
+### ./worth#WorthEdge
 export interface WorthEdge {
   readonly to: string;
   readonly factor: number;
 }
 
-### build/worth/index.d.ts#WorthEdgeIn
+### ./worth#WorthEdgeIn
 export interface WorthEdgeIn {
   readonly from: string;
   readonly to: string;
@@ -3107,7 +3107,7 @@ export interface WorthEdgeIn {
   readonly worth: number;
 }
 
-### build/worth/index.d.ts#WorthEdgeMath
+### ./worth#WorthEdgeMath
 export interface WorthEdgeMath extends WorthEdge {
   readonly kind: "item" | "group" | "none";
   readonly targets: number;
@@ -3116,13 +3116,13 @@ export interface WorthEdgeMath extends WorthEdge {
   readonly through: number;
 }
 
-### build/worth/index.d.ts#WorthGroup
+### ./worth#WorthGroup
 export interface WorthGroup {
   readonly id: string;
   readonly share: number;
 }
 
-### build/worth/index.d.ts#WorthItem
+### ./worth#WorthItem
 export interface WorthItem {
   readonly ref: string;
   readonly value: number;
@@ -3132,27 +3132,27 @@ export interface WorthItem {
   readonly speeds?: readonly WorthEdge[] | undefined;
 }
 
-### build/worth/index.d.ts#WorthOptions
+### ./worth#WorthOptions
 export interface WorthOptions {
   readonly damping?: number | undefined;
   readonly maxSteps?: number | undefined;
   readonly tolerance?: number | undefined;
 }
 
-### build/worth/index.d.ts#WorthPath
+### ./worth#WorthPath
 export interface WorthPath {
   readonly refs: readonly string[];
   readonly worth: number;
 }
 
-### build/worth/index.d.ts#WorthPathOptions
+### ./worth#WorthPathOptions
 export interface WorthPathOptions {
   readonly damping?: number | undefined;
   readonly maxEdges?: number | undefined;
   readonly limit?: number | undefined;
 }
 
-### build/worth/index.d.ts#WorthResult
+### ./worth#WorthResult
 export interface WorthResult {
   readonly horizonDays: number;
   readonly damping: number;
@@ -3162,17 +3162,17 @@ export interface WorthResult {
   readonly capped: number;
 }
 
-### build/worth/index.d.ts#savedPart
+### ./worth#savedPart
 export declare function savedPart(factor: number): number;
 
-### build/worth/index.d.ts#worthEdgesIn
+### ./worth#worthEdgesIn
 export declare function worthEdgesIn(items: readonly WorthItem[], ref: string, result: WorthResult): WorthEdgeIn[];
 
-### build/worth/index.d.ts#worthOf
+### ./worth#worthOf
 export declare function worthOf(items: readonly WorthItem[], horizonDays?: number, options?: WorthOptions): WorthResult;
 
-### build/worth/index.d.ts#worthPaths
+### ./worth#worthPaths
 export declare function worthPaths(items: readonly WorthItem[], ref: string, horizonDays?: number, options?: WorthPathOptions): WorthPath[];
 
-### build/worth/index.d.ts#worthProblems
+### ./worth#worthProblems
 export declare function worthProblems(items: readonly WorthItem[]): string[];
