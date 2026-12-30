@@ -11,7 +11,7 @@
  * `secondRounds` of `@mark1russell7/rigor-bench`: a block is final, and a second no read is not a pass. The two reads are
  * different jobs of the workflow, so the gate cannot use `readTwice`.
  */
-import { caseRatios, pooledLimitVerdict, runLimit, SECOND_READ_FACTOR, secondRounds, type CaseRead, type JobRecords, type RunLimit } from "@mark1russell7/rigor-bench";
+import { caseRatios, pooledLimitVerdict, runLimit, secondRounds, type CaseRead, type JobRecords, type RunLimit } from "@mark1russell7/rigor-bench";
 
 /** The fewest jobs that give a limit: the limit of a gate comes from 5 or more CI runs. */
 export const MIN_LIMIT_JOBS = 5;
@@ -124,9 +124,9 @@ export function tickRead(jobs: readonly JobRecords[], limits: RungLimits): TickR
   return { outcome: gateOutcome(rungs), rungs };
 }
 
-/** This function gives the rounds of a job. A job of the second read has a list of cases, and its rounds have the factor of the shared rule. */
+/** This function gives the rounds of a job. A job of the second read has a list of cases, and `secondRounds` gives its rounds. */
 export function jobRounds(again: readonly string[] | undefined): number {
-  return again === undefined ? ROUNDS : ROUNDS * SECOND_READ_FACTOR;
+  return secondRounds(again === undefined ? "pass" : "no read", ROUNDS) ?? ROUNDS;
 }
 
 /**

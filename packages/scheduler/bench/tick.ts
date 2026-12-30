@@ -16,7 +16,7 @@ import { appendFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } f
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { gateLine, SECOND_READ_FACTOR, writeGateLine, type JobRecords } from "@mark1russell7/rigor-bench";
+import { gateLine, writeGateLine, type JobRecords } from "@mark1russell7/rigor-bench";
 import { freshRun } from "@mark1russell7/rigor-bench/fresh";
 import { createPrinter } from "@mark1russell7/text/print";
 import { POLICIES } from "../src/index.ts";
@@ -95,7 +95,7 @@ if (positionals[0] === "measure") {
   writeGateLine(gateLine(read.rungs.flatMap((rung) => rung.cases), { title: "tick and replay speed gate", enforced: values.expect === "pass" && again.length === 0 }));
   printer.line(`outcome: ${read.outcome}, expected: ${values.expect}`);
   if (values["again-to"] !== undefined) appendFileSync(values["again-to"], `again=${again.join(",")}\n`);
-  if (again.length > 0) printer.line(`A second read with ${SECOND_READ_FACTOR} times the rounds decides these cases: ${again.join(", ")}.`);
+  if (again.length > 0) printer.line(`A second read with ${jobRounds(again)} rounds in each job decides these cases: ${again.join(", ")}.`);
   else if (read.outcome !== values.expect) process.exitCode = 1;
 } else {
   throw new RangeError("The command is measure or read.");

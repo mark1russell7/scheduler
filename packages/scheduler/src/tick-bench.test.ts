@@ -176,19 +176,23 @@ describe("the second read of the speed gate", () => {
   });
 
   it.each([
-    ["pass", jobs(1), 1, "pass"],
-    ["block", withCase(2), 1, "block"],
-    ["no read, and then a pass", first, 1, "pass"],
-    ["no read, and then a block", first, 1.3, "block"],
-    ["no read, and then a no read", first, loud, "no read"],
-  ] as const)("reads as readTwice of the shared harness: %s", async (_, records, later, outcome) => {
-    const read = tickRead(records, LIMITS);
-    const again = casesToReadAgain(read);
+    ["a pass is final", jobs(1), LIMITS, 1.3, [6], "pass"],
+    ["a block is final", withCase(2), LIMITS, 1, [6], "block"],
+    ["a no read, and then a pass", first, LIMITS, 1, [6, 12], "pass"],
+    ["a no read, and then a block", first, LIMITS, 1.3, [6, 12], "block"],
+    ["a no read, and then a no read", first, LIMITS, loud, [6, 12], "no read"],
+    ["a no read that more rounds cannot decide", first, { "100": 1.1 }, 1, [6], "no read"],
+  ] as const)("reads as readTwice of the shared harness: %s", async (_, records, limits, later, rounds, outcome) => {
+    const again = casesToReadAgain(tickRead(records, limits));
+    expect([jobRounds(undefined), ...(again.length > 0 ? [jobRounds(again)] : [])]).toEqual(rounds);
     const home: number[] = [];
-    const twice = await readTwice((rounds, earlier: ReturnType<typeof tickRead> | undefined) => (home.push(rounds), earlier === undefined ? read : tickReadTwice(records, second(later), LIMITS)), { rounds: ROUNDS, outcomeOf: (one) => one.outcome });
-    expect([jobRounds(undefined), ...(again.length > 0 ? [jobRounds(again)] : [])]).toEqual(home);
-    expect(home).toEqual(read.outcome === "no read" ? [6, 12] : [6]);
-    expect([twice.read.outcome, tickReadTwice(records, second(later), LIMITS).outcome]).toEqual([outcome, outcome]);
+    // The second call gives only the read of the gate over the two sets of records. The harness decides if the call comes.
+    const read = (count: number, one: ReturnType<typeof tickRead> | undefined) => (home.push(count), one === undefined ? tickRead(records, limits) : tickReadTwice(records, second(later), limits));
+    const twice = await readTwice(read, { rounds: ROUNDS, outcomeOf: (one) => one.outcome, canDecide: (one) => casesToReadAgain(one).length > 0 });
+    expect(home).toEqual(rounds);
+    expect(twice.read.outcome).toBe(outcome);
+    // The gate gets the records of a second job only after a no read, but it also keeps a pass and a block with them.
+    expect(tickReadTwice(records, second(later), limits).outcome).toBe(outcome);
   });
 
   it("names no case after a pass, after a block, and when more rounds cannot decide", () => {
