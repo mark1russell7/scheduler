@@ -1,5 +1,13 @@
 # @procedures/scheduler
 
+## 0.1.6
+
+### Patch Changes
+
+- Updated dependencies [bd924a3]
+- Updated dependencies [02f2294]
+  - @mark1russell7/scheduler@0.3.0
+
 ## 0.1.5
 
 ### Patch Changes
