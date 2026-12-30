@@ -1,5 +1,15 @@
 # @mark1russell7/scheduler
 
+## 0.3.0
+
+### Minor Changes
+
+- bd924a3: Three rules of a lease broker are data of the engine. The policy `lease-queue` has the param `openHold`: with `claim`, a hold with no start keeps the claim of the first job in place of its needs. A job has the field `reserve`: the room above the capacity that a forced start can use. A job has the field `loanMs`: with the room `lendable` of the state and the param `loanMaxMs` of the policy, it borrows room for a limited time. The tick takes each loan back and gives it in `loanEnds`. The entry `/load` runs jobs with a claim, a reserve and a loan. MINOR, the bump of a breaking change before 1.0.0: the types `WaitReason`, `PassReason` and `FactEvent` have one more member each, so a full `switch` over them needs one more case. The new fields and params are optional, and their defaults keep the earlier picks.
+
+### Patch Changes
+
+- 02f2294: `slope(series, window)` gives the change of a series for each step over a window. The velocity and the acceleration of a value curve are this one function. `planValue`, `dailyChange` and the simulator of `/simulate` read it, and they read one sum of the values by day. Their results do not change. PATCH, the bump of a new export before 1.0.0.
+
 ## 0.2.5
 
 ### Patch Changes
