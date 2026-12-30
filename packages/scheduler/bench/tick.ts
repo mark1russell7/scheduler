@@ -16,16 +16,13 @@ import { appendFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } f
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { gateLine, writeGateLine, type JobRecords } from "@mark1russell7/rigor-bench";
+import { gateLine, SECOND_READ_FACTOR, writeGateLine, type JobRecords } from "@mark1russell7/rigor-bench";
 import { freshRun } from "@mark1russell7/rigor-bench/fresh";
 import { createPrinter } from "@mark1russell7/text/print";
 import { POLICIES } from "../src/index.ts";
 import { REPLAYS } from "./replay-loads.ts";
-import { REPLAY_RUNG, SECOND_READ_FACTOR, casesToReadAgain, caseId, tickRead, tickReadTwice, type RungLimits } from "./tick-gate.ts";
+import { REPLAY_RUNG, casesToReadAgain, caseId, jobRounds, tickRead, tickReadTwice, type RungLimits } from "./tick-gate.ts";
 import { RUNGS } from "./tick-loads.ts";
-
-/** The rounds of each job. Three arms balance the order in each 6 rounds. */
-const ROUNDS = 6;
 
 const here = dirname(fileURLToPath(import.meta.url));
 const printer = createPrinter({ out: process.stdout, err: process.stderr });
@@ -63,7 +60,7 @@ if (positionals[0] === "measure") {
   const again = values.again?.split(",");
   const cases = again === undefined ? each : each.filter((name) => again.includes(name));
   if (again !== undefined && cases.length !== again.length) throw new RangeError(`The bench does not have each case of ${values.again}.`);
-  const rounds = again === undefined ? ROUNDS : ROUNDS * SECOND_READ_FACTOR;
+  const rounds = jobRounds(again);
   // The two reads have different labels, because one pool holds the records of both.
   const label = again === undefined ? values.job : `again-${values.job}`;
   const arm = (engine: string, slow: string): string[] => [process.execPath, join(here, "tick-arm.ts"), "--engine", resolve(engine), "--slow", slow];

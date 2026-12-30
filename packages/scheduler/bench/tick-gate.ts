@@ -8,15 +8,16 @@
  * The replays are one more group of cases, for example `replay/lease-log`. This group has one limit, as each count of ready jobs.
  *
  * A first read with no outcome gets one second read of its undecided cases, with two times the rounds. The rule is
- * `readTwice` of `@mark1russell7/rigor-bench` 0.5.4: a block is final, and a second no read is not a pass.
+ * `secondRounds` of `@mark1russell7/rigor-bench`: a block is final, and a second no read is not a pass. The two reads are
+ * different jobs of the workflow, so the gate cannot use `readTwice`.
  */
-import { caseRatios, pooledLimitVerdict, runLimit, type CaseRead, type JobRecords, type RunLimit } from "@mark1russell7/rigor-bench";
+import { caseRatios, pooledLimitVerdict, runLimit, SECOND_READ_FACTOR, secondRounds, type CaseRead, type JobRecords, type RunLimit } from "@mark1russell7/rigor-bench";
 
 /** The fewest jobs that give a limit: the limit of a gate comes from 5 or more CI runs. */
 export const MIN_LIMIT_JOBS = 5;
 
-/** The factor of the rounds of a second read. It is `SECOND_READ_FACTOR` of `@mark1russell7/rigor-bench` 0.5.4. */
-export const SECOND_READ_FACTOR = 2;
+/** The rounds of each job of the first read. Three arms balance the order in each 6 rounds. */
+export const ROUNDS = 6;
 
 /** The name of the group of the replays. It has the place of a count of ready jobs. */
 export const REPLAY_RUNG = "replay";
@@ -123,12 +124,17 @@ export function tickRead(jobs: readonly JobRecords[], limits: RungLimits): TickR
   return { outcome: gateOutcome(rungs), rungs };
 }
 
+/** This function gives the rounds of a job. A job of the second read has a list of cases, and its rounds have the factor of the shared rule. */
+export function jobRounds(again: readonly string[] | undefined): number {
+  return again === undefined ? ROUNDS : ROUNDS * SECOND_READ_FACTOR;
+}
+
 /**
  * This function gives the cases of a second read. The list is empty after a pass and after a block, because each is
  * final. It is also empty when a group has no outcome that more rounds can give, for example a group with no limit.
  */
 export function casesToReadAgain(read: TickRead): string[] {
-  if (read.outcome !== "no read") return [];
+  if (secondRounds(read.outcome, ROUNDS) === undefined) return [];
   const open = read.rungs.filter((rung) => rung.cases.some((item) => item.outcome !== "within"));
   return open.every((rung) => rung.undecided.length > 0) ? open.flatMap((rung) => rung.undecided) : [];
 }

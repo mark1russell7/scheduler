@@ -3,10 +3,10 @@
  * The records of these tests are fixtures, so no test reads a clock.
  */
 import { readFileSync } from "node:fs";
-import { runLimit, type JobRecords, type PairedTime } from "@mark1russell7/rigor-bench";
+import { readTwice, runLimit, type JobRecords, type PairedTime } from "@mark1russell7/rigor-bench";
 import { describe, expect, it } from "vitest";
 import { REPLAYS, eventLoad, historyLoad, replayWork, simulationLoad } from "../bench/replay-loads.ts";
-import { MIN_LIMIT_JOBS, REPLAY_RUNG, casesToReadAgain, caseId, parseCase, tickRead, tickReadTwice } from "../bench/tick-gate.ts";
+import { MIN_LIMIT_JOBS, REPLAY_RUNG, ROUNDS, casesToReadAgain, caseId, jobRounds, parseCase, tickRead, tickReadTwice } from "../bench/tick-gate.ts";
 import { LOAD_NOW, RUNGS, tickLoad } from "../bench/tick-loads.ts";
 import { POLICIES, readyJobs, replay, stateProblems, tick } from "./index.ts";
 import { multiqueueReplay } from "./multiqueue/index.ts";
@@ -173,6 +173,22 @@ describe("the second read of the speed gate", () => {
   it("names only the cases that the first read did not decide", () => {
     expect(tickRead(first, LIMITS).outcome).toBe("no read");
     expect(casesToReadAgain(tickRead(first, LIMITS))).toEqual([OPEN]);
+  });
+
+  it.each([
+    ["pass", jobs(1), 1, "pass"],
+    ["block", withCase(2), 1, "block"],
+    ["no read, and then a pass", first, 1, "pass"],
+    ["no read, and then a block", first, 1.3, "block"],
+    ["no read, and then a no read", first, loud, "no read"],
+  ] as const)("reads as readTwice of the shared harness: %s", async (_, records, later, outcome) => {
+    const read = tickRead(records, LIMITS);
+    const again = casesToReadAgain(read);
+    const home: number[] = [];
+    const twice = await readTwice((rounds, earlier: ReturnType<typeof tickRead> | undefined) => (home.push(rounds), earlier === undefined ? read : tickReadTwice(records, second(later), LIMITS)), { rounds: ROUNDS, outcomeOf: (one) => one.outcome });
+    expect([jobRounds(undefined), ...(again.length > 0 ? [jobRounds(again)] : [])]).toEqual(home);
+    expect(home).toEqual(read.outcome === "no read" ? [6, 12] : [6]);
+    expect([twice.read.outcome, tickReadTwice(records, second(later), LIMITS).outcome]).toEqual([outcome, outcome]);
   });
 
   it("names no case after a pass, after a block, and when more rounds cannot decide", () => {
