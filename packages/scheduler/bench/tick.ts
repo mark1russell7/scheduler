@@ -21,11 +21,8 @@ import { freshRun } from "@mark1russell7/rigor-bench/fresh";
 import { createPrinter } from "@mark1russell7/text/print";
 import { POLICIES } from "../src/index.ts";
 import { REPLAYS } from "./replay-loads.ts";
-import { REPLAY_RUNG, SECOND_READ_FACTOR, casesToReadAgain, caseId, tickRead, tickReadTwice, type RungLimits } from "./tick-gate.ts";
+import { REPLAY_RUNG, casesToReadAgain, caseId, jobRounds, tickRead, tickReadTwice, type RungLimits } from "./tick-gate.ts";
 import { RUNGS } from "./tick-loads.ts";
-
-/** The rounds of each job. Three arms balance the order in each 6 rounds. */
-const ROUNDS = 6;
 
 const here = dirname(fileURLToPath(import.meta.url));
 const printer = createPrinter({ out: process.stdout, err: process.stderr });
@@ -63,7 +60,7 @@ if (positionals[0] === "measure") {
   const again = values.again?.split(",");
   const cases = again === undefined ? each : each.filter((name) => again.includes(name));
   if (again !== undefined && cases.length !== again.length) throw new RangeError(`The bench does not have each case of ${values.again}.`);
-  const rounds = again === undefined ? ROUNDS : ROUNDS * SECOND_READ_FACTOR;
+  const rounds = jobRounds(again);
   // The two reads have different labels, because one pool holds the records of both.
   const label = again === undefined ? values.job : `again-${values.job}`;
   const arm = (engine: string, slow: string): string[] => [process.execPath, join(here, "tick-arm.ts"), "--engine", resolve(engine), "--slow", slow];
@@ -98,7 +95,7 @@ if (positionals[0] === "measure") {
   writeGateLine(gateLine(read.rungs.flatMap((rung) => rung.cases), { title: "tick and replay speed gate", enforced: values.expect === "pass" && again.length === 0 }));
   printer.line(`outcome: ${read.outcome}, expected: ${values.expect}`);
   if (values["again-to"] !== undefined) appendFileSync(values["again-to"], `again=${again.join(",")}\n`);
-  if (again.length > 0) printer.line(`A second read with ${SECOND_READ_FACTOR} times the rounds decides these cases: ${again.join(", ")}.`);
+  if (again.length > 0) printer.line(`A second read with ${jobRounds(again)} rounds in each job decides these cases: ${again.join(", ")}.`);
   else if (read.outcome !== values.expect) process.exitCode = 1;
 } else {
   throw new RangeError("The command is measure or read.");
