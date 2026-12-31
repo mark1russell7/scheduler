@@ -4,7 +4,7 @@ The engine of [`@mark1russell7/scheduler`](https://github.com/mark1russell7/sche
 
 Each procedure uses the plain function of the engine, and the engine stays pure. Thus the same input gives the same output. The procedures declare no effect.
 
-The package is on npm. In this repository, use it with `workspace:*`.
+Version 0.1.6 is the first version for npm. Before npm has that version, and in this repository, use the package with `workspace:*`.
 
 ## The procedures
 
