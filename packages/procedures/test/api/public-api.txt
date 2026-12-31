@@ -1,0 +1,619 @@
+# The public API of @procedures/scheduler
+#
+# The names of each entry of the exports field, and the declaration of each name, without comments
+# and private members. The command `api-report check` compares this file with the built .d.ts files.
+# To accept a change of the API, start the build, then `api-report update`, and review the diff.
+
+## . (build/index.d.ts): names
+
+type AffinityInput: .#AffinityInput
+type CompareInput: .#CompareInput
+type ContextChoiceInput: .#ContextChoiceInput
+type ExplainInput: .#ExplainInput
+type LevelCheck: .#LevelCheck
+type LevelReorgInput: .#LevelReorgInput
+type LoadCompareInput: .#LoadCompareInput
+type LoadCompareResult: .#LoadCompareResult
+type MultiqueueCallInput: .#MultiqueueCallInput
+type MultiqueuePicks: .#MultiqueuePicks
+OTHER_POLICY: .#OTHER_POLICY
+POLICY_ATTRIBUTE: .#POLICY_ATTRIBUTE
+PROCEDURE_ATTRIBUTE: .#PROCEDURE_ATTRIBUTE
+type ParentsInput: .#ParentsInput
+type PoolAccounts: .#PoolAccounts
+type PoolAccountsInput: .#PoolAccountsInput
+type PoolInput: .#PoolInput
+type ReplayInput: .#ReplayInput
+SCHEDULER_METRICS: .#SCHEDULER_METRICS
+SCHEDULER_SCOPE: .#SCHEDULER_SCOPE
+type ScenarioPolicyInput: .#ScenarioPolicyInput
+type ScenarioRunInput: .#ScenarioRunInput
+type ScenarioScoresInput: .#ScenarioScoresInput
+type ScenarioScoresResult: .#ScenarioScoresResult
+type SimulateCompareInput: .#SimulateCompareInput
+type SimulateCompareResult: .#SimulateCompareResult
+type SimulateReplayInput: .#SimulateReplayInput
+type SimulateSpeedupsInput: .#SimulateSpeedupsInput
+type SizeFitInput: .#SizeFitInput
+type SlopeInput: .#SlopeInput
+type SlopeOutput: .#SlopeOutput
+type StateInput: .#StateInput
+type TableInput: .#TableInput
+type TickInput: .#TickInput
+type WorthCallInput: .#WorthCallInput
+type WorthCallResult: .#WorthCallResult
+type WorthDetail: .#WorthDetail
+affinityInputSchema: .#affinityInputSchema
+affinityOutputSchema: .#affinityOutputSchema
+contextPlanInputSchema: .#contextPlanInputSchema
+contextPlanOutputSchema: .#contextPlanOutputSchema
+contextProcedures: .#contextProcedures
+levelCheckOutputSchema: .#levelCheckOutputSchema
+levelReorgInputSchema: .#levelReorgInputSchema
+levelReorgOutputSchema: .#levelReorgOutputSchema
+levelTreeSchema: .#levelTreeSchema
+loadCompareInputSchema: .#loadCompareInputSchema
+loadCompareOutputSchema: .#loadCompareOutputSchema
+loadInputSchema: .#loadInputSchema
+loadOutputSchema: .#loadOutputSchema
+multiqueueInputSchema: .#multiqueueInputSchema
+multiqueueOutputSchema: .#multiqueueOutputSchema
+multiqueueReplayInputSchema: .#multiqueueReplayInputSchema
+multiqueueReplayOutputSchema: .#multiqueueReplayOutputSchema
+paceInputSchema: .#paceInputSchema
+paceOutputSchema: .#paceOutputSchema
+parentsInputSchema: .#parentsInputSchema
+parentsOutputSchema: .#parentsOutputSchema
+planValueInputSchema: .#planValueInputSchema
+planValueOutputSchema: .#planValueOutputSchema
+policyId: .#policyId
+poolAccountsInputSchema: .#poolAccountsInputSchema
+poolAccountsOutputSchema: .#poolAccountsOutputSchema
+poolInputSchema: .#poolInputSchema
+poolOutputSchema: .#poolOutputSchema
+pruneInputSchema: .#pruneInputSchema
+pruneOutputSchema: .#pruneOutputSchema
+registerSchedulerProcedures: .#registerSchedulerProcedures
+scenarioRunInputSchema: .#scenarioRunInputSchema
+scenarioRunOutputSchema: .#scenarioRunOutputSchema
+scenarioScoresInputSchema: .#scenarioScoresInputSchema
+scenarioScoresOutputSchema: .#scenarioScoresOutputSchema
+schedulerAffinity: .#schedulerAffinity
+schedulerCompare: .#schedulerCompare
+schedulerContextChoice: .#schedulerContextChoice
+schedulerContextPlan: .#schedulerContextPlan
+schedulerExplain: .#schedulerExplain
+schedulerForward: .#schedulerForward
+schedulerLevelCheck: .#schedulerLevelCheck
+schedulerLevelReorg: .#schedulerLevelReorg
+schedulerLoad: .#schedulerLoad
+schedulerLoadCompare: .#schedulerLoadCompare
+schedulerModule: .#schedulerModule
+schedulerMultiqueue: .#schedulerMultiqueue
+schedulerMultiqueueReplay: .#schedulerMultiqueueReplay
+schedulerPace: .#schedulerPace
+schedulerParents: .#schedulerParents
+schedulerPicks: .#schedulerPicks
+schedulerPlace: .#schedulerPlace
+schedulerPlan: .#schedulerPlan
+schedulerPlanValue: .#schedulerPlanValue
+schedulerPool: .#schedulerPool
+schedulerPoolAccounts: .#schedulerPoolAccounts
+schedulerProcedures: .#schedulerProcedures
+schedulerPrune: .#schedulerPrune
+schedulerReplay: .#schedulerReplay
+schedulerScenarioPolicy: .#schedulerScenarioPolicy
+schedulerScenarioRun: .#schedulerScenarioRun
+schedulerScenarioScores: .#schedulerScenarioScores
+schedulerSimulate: .#schedulerSimulate
+schedulerSimulateCompare: .#schedulerSimulateCompare
+schedulerSimulateReplay: .#schedulerSimulateReplay
+schedulerSimulateSpeedups: .#schedulerSimulateSpeedups
+schedulerSizeFit: .#schedulerSizeFit
+schedulerSlope: .#schedulerSlope
+schedulerState: .#schedulerState
+schedulerTable: .#schedulerTable
+schedulerTick: .#schedulerTick
+schedulerTopology: .#schedulerTopology
+schedulerWorth: .#schedulerWorth
+simulateCompareInputSchema: .#simulateCompareInputSchema
+simulateCompareOutputSchema: .#simulateCompareOutputSchema
+simulateInputSchema: .#simulateInputSchema
+simulateOutputSchema: .#simulateOutputSchema
+simulateProcedures: .#simulateProcedures
+simulateReplayInputSchema: .#simulateReplayInputSchema
+simulateReplayOutputSchema: .#simulateReplayOutputSchema
+simulateSpeedupsInputSchema: .#simulateSpeedupsInputSchema
+simulateSpeedupsOutputSchema: .#simulateSpeedupsOutputSchema
+sizeFitInputSchema: .#sizeFitInputSchema
+sizeFitOutputSchema: .#sizeFitOutputSchema
+slopeInputSchema: .#slopeInputSchema
+slopeOutputSchema: .#slopeOutputSchema
+worthInputSchema: .#worthInputSchema
+worthOutputSchema: .#worthOutputSchema
+
+## ./module (build/module.d.ts): names
+
+default: .#schedulerModule
+registerSchedulerProcedures: .#registerSchedulerProcedures
+schedulerModule: .#schedulerModule
+
+## ./register (build/register.d.ts): names
+
+registerSchedulerProcedures: .#registerSchedulerProcedures
+schedulerModule: .#schedulerModule
+
+## Declarations
+
+### .#AffinityInput
+interface AffinityInput extends AffinityOptions {
+  readonly candidates: readonly AffinityCandidate[];
+  readonly session: AffinitySession;
+}
+
+### .#CompareInput
+interface CompareInput {
+  readonly base: ComparedPlan;
+  readonly other: ComparedPlan;
+}
+
+### .#ContextChoiceInput
+interface ContextChoiceInput {
+  readonly calls: number;
+  readonly context: ContextTerms;
+  readonly weights: TokenWeights;
+  readonly options?: ContextChoiceOptions | undefined;
+}
+
+### .#ExplainInput
+interface ExplainInput {
+  readonly state: SchedulerState;
+  readonly now: number;
+  readonly policy?: PolicySpec | undefined;
+}
+
+### .#LevelCheck
+interface LevelCheck {
+  readonly problems: readonly string[];
+}
+
+### .#LevelReorgInput
+interface LevelReorgInput {
+  readonly tree: LevelTree;
+  readonly ask: LevelAsk;
+}
+
+### .#LoadCompareInput
+interface LoadCompareInput extends Omit<LoadInput, "policy"> {
+  readonly policies: readonly LoadPolicy[];
+}
+
+### .#LoadCompareResult
+interface LoadCompareResult {
+  readonly rows: readonly LoadComparison[];
+}
+
+### .#MultiqueueCallInput
+interface MultiqueueCallInput extends MultiqueueInput {
+  readonly limit?: number | undefined;
+}
+
+### .#MultiqueuePicks
+interface MultiqueuePicks {
+  readonly picks: readonly MultiqueuePick[];
+}
+
+### .#OTHER_POLICY
+export declare const OTHER_POLICY = "_OTHER";
+
+### .#POLICY_ATTRIBUTE
+export declare const POLICY_ATTRIBUTE = "scheduler.policy";
+
+### .#PROCEDURE_ATTRIBUTE
+export declare const PROCEDURE_ATTRIBUTE = "scheduler.procedure";
+
+### .#ParentsInput
+interface ParentsInput extends ParentOptions {
+  readonly jobs: readonly GroupJob[];
+}
+
+### .#PoolAccounts
+interface PoolAccounts {
+  readonly accounts: readonly PoolAccountInput[];
+}
+
+### .#PoolAccountsInput
+interface PoolAccountsInput extends PoolReadingsOptions {
+  readonly readings: readonly WeekReading[];
+}
+
+### .#PoolInput
+interface PoolInput extends PoolOptions {
+  readonly accounts: readonly PoolAccountInput[];
+}
+
+### .#ReplayInput
+interface ReplayInput {
+  readonly state: SchedulerState;
+  readonly policy: PolicySpec;
+  readonly events: readonly SchedulerEvent[];
+}
+
+### .#SCHEDULER_METRICS
+export declare const SCHEDULER_METRICS: {
+  readonly calls: string;
+  readonly duration: string;
+};
+
+### .#SCHEDULER_SCOPE
+export declare const SCHEDULER_SCOPE = "@procedures/scheduler";
+
+### .#ScenarioPolicyInput
+interface ScenarioPolicyInput {
+  readonly policy?: unknown;
+}
+
+### .#ScenarioRunInput
+interface ScenarioRunInput {
+  readonly policy: ScenarioPolicy;
+  readonly tree: QueueTree;
+}
+
+### .#ScenarioScoresInput
+interface ScenarioScoresInput {
+  readonly score: ScenarioScoreId;
+  readonly jobs: readonly (ScenarioScoreFacts & {
+    readonly id: string;
+  })[];
+}
+
+### .#ScenarioScoresResult
+interface ScenarioScoresResult {
+  readonly score: ScenarioScoreId;
+  readonly formula: string;
+  readonly jobs: readonly {
+    readonly id: string;
+    readonly score: number;
+  }[];
+}
+
+### .#SimulateCompareInput
+interface SimulateCompareInput extends Omit<SimulationInput, "policy"> {
+  readonly policies: readonly ComparedPolicy[];
+}
+
+### .#SimulateCompareResult
+interface SimulateCompareResult {
+  readonly rows: readonly ComparisonRow[];
+}
+
+### .#SimulateReplayInput
+interface SimulateReplayInput {
+  readonly record: SimulationRecord;
+  readonly input: SimulationInput;
+}
+
+### .#SimulateSpeedupsInput
+interface SimulateSpeedupsInput extends SimulationInput {
+  readonly variants: readonly SpeedupVariant[];
+}
+
+### .#SizeFitInput
+interface SizeFitInput {
+  readonly records: readonly SizeRecord[];
+}
+
+### .#SlopeInput
+interface SlopeInput {
+  readonly series: readonly number[];
+  readonly window?: number | undefined;
+}
+
+### .#SlopeOutput
+interface SlopeOutput {
+  readonly slope: readonly number[];
+}
+
+### .#StateInput
+interface StateInput {
+  readonly plan: TimedPlan;
+  readonly at: number;
+}
+
+### .#TableInput
+interface TableInput extends Omit<ForwardInput, "policy"> {
+  readonly policies: readonly PolicySpec[];
+}
+
+### .#TickInput
+interface TickInput {
+  readonly state: SchedulerState;
+  readonly policy: PolicySpec;
+  readonly now: number;
+}
+
+### .#WorthCallInput
+interface WorthCallInput {
+  readonly items: readonly WorthItem[];
+  readonly horizonDays?: number | undefined;
+  readonly options?: WorthOptions | undefined;
+  readonly detail?: (Omit<WorthPathOptions, "damping"> & {
+    readonly ref: string;
+  }) | undefined;
+}
+
+### .#WorthCallResult
+interface WorthCallResult extends WorthResult {
+  readonly detail?: WorthDetail | undefined;
+}
+
+### .#WorthDetail
+interface WorthDetail {
+  readonly ref: string;
+  readonly paths: readonly WorthPath[];
+  readonly edgesIn: readonly WorthEdgeIn[];
+}
+
+### .#affinityInputSchema
+export declare const affinityInputSchema: z.ZodType<AffinityInput>;
+
+### .#affinityOutputSchema
+export declare const affinityOutputSchema: z.ZodType<AffinityRank[]>;
+
+### .#contextPlanInputSchema
+export declare const contextPlanInputSchema: z.ZodType<ContextPlanInput>;
+
+### .#contextPlanOutputSchema
+export declare const contextPlanOutputSchema: z.ZodType<ContextPlan>;
+
+### .#contextProcedures
+export declare const contextProcedures: readonly AnyProcedure[];
+
+### .#levelCheckOutputSchema
+export declare const levelCheckOutputSchema: z.ZodType<LevelCheck>;
+
+### .#levelReorgInputSchema
+export declare const levelReorgInputSchema: z.ZodType<LevelReorgInput>;
+
+### .#levelReorgOutputSchema
+export declare const levelReorgOutputSchema: z.ZodType<LevelReorg>;
+
+### .#levelTreeSchema
+export declare const levelTreeSchema: z.ZodType<LevelTree>;
+
+### .#loadCompareInputSchema
+export declare const loadCompareInputSchema: z.ZodType<LoadCompareInput>;
+
+### .#loadCompareOutputSchema
+export declare const loadCompareOutputSchema: z.ZodType<LoadCompareResult>;
+
+### .#loadInputSchema
+export declare const loadInputSchema: z.ZodType<LoadInput>;
+
+### .#loadOutputSchema
+export declare const loadOutputSchema: z.ZodType<LoadRun>;
+
+### .#multiqueueInputSchema
+export declare const multiqueueInputSchema: z.ZodType<MultiqueueCallInput>;
+
+### .#multiqueueOutputSchema
+export declare const multiqueueOutputSchema: z.ZodType<MultiqueuePicks>;
+
+### .#multiqueueReplayInputSchema
+export declare const multiqueueReplayInputSchema: z.ZodType<MultiqueueReplayInput>;
+
+### .#multiqueueReplayOutputSchema
+export declare const multiqueueReplayOutputSchema: z.ZodType<MultiqueueReplay>;
+
+### .#paceInputSchema
+export declare const paceInputSchema: z.ZodType<PaceInput>;
+
+### .#paceOutputSchema
+export declare const paceOutputSchema: z.ZodType<PacePlan>;
+
+### .#parentsInputSchema
+export declare const parentsInputSchema: z.ZodType<ParentsInput>;
+
+### .#parentsOutputSchema
+export declare const parentsOutputSchema: z.ZodType<ParentPlan[]>;
+
+### .#planValueInputSchema
+export declare const planValueInputSchema: z.ZodType<PlanValueInput>;
+
+### .#planValueOutputSchema
+export declare const planValueOutputSchema: z.ZodType<PlanValue>;
+
+### .#policyId
+export declare function policyId(policy: PolicySpec): string;
+
+### .#poolAccountsInputSchema
+export declare const poolAccountsInputSchema: z.ZodType<PoolAccountsInput>;
+
+### .#poolAccountsOutputSchema
+export declare const poolAccountsOutputSchema: z.ZodType<PoolAccounts>;
+
+### .#poolInputSchema
+export declare const poolInputSchema: z.ZodType<PoolInput>;
+
+### .#poolOutputSchema
+export declare const poolOutputSchema: z.ZodType<Pool>;
+
+### .#pruneInputSchema
+export declare const pruneInputSchema: z.ZodType<PruneInput>;
+
+### .#pruneOutputSchema
+export declare const pruneOutputSchema: z.ZodType<Pruned>;
+
+### .#registerSchedulerProcedures
+export declare const registerSchedulerProcedures: PackageDefinition["register"];
+
+### .#scenarioRunInputSchema
+export declare const scenarioRunInputSchema: z.ZodType<ScenarioRunInput>;
+
+### .#scenarioRunOutputSchema
+export declare const scenarioRunOutputSchema: z.ZodType<ScenarioRun>;
+
+### .#scenarioScoresInputSchema
+export declare const scenarioScoresInputSchema: z.ZodType<ScenarioScoresInput>;
+
+### .#scenarioScoresOutputSchema
+export declare const scenarioScoresOutputSchema: z.ZodType<ScenarioScoresResult>;
+
+### .#schedulerAffinity
+export declare const schedulerAffinity: AnyProcedure;
+
+### .#schedulerCompare
+export declare const schedulerCompare: AnyProcedure;
+
+### .#schedulerContextChoice
+export declare const schedulerContextChoice: AnyProcedure;
+
+### .#schedulerContextPlan
+export declare const schedulerContextPlan: AnyProcedure;
+
+### .#schedulerExplain
+export declare const schedulerExplain: AnyProcedure;
+
+### .#schedulerForward
+export declare const schedulerForward: AnyProcedure;
+
+### .#schedulerLevelCheck
+export declare const schedulerLevelCheck: AnyProcedure;
+
+### .#schedulerLevelReorg
+export declare const schedulerLevelReorg: AnyProcedure;
+
+### .#schedulerLoad
+export declare const schedulerLoad: AnyProcedure;
+
+### .#schedulerLoadCompare
+export declare const schedulerLoadCompare: AnyProcedure;
+
+### .#schedulerModule
+export declare const schedulerModule: ProcedureModule;
+
+### .#schedulerMultiqueue
+export declare const schedulerMultiqueue: AnyProcedure;
+
+### .#schedulerMultiqueueReplay
+export declare const schedulerMultiqueueReplay: AnyProcedure;
+
+### .#schedulerPace
+export declare const schedulerPace: AnyProcedure;
+
+### .#schedulerParents
+export declare const schedulerParents: AnyProcedure;
+
+### .#schedulerPicks
+export declare const schedulerPicks: AnyProcedure;
+
+### .#schedulerPlace
+export declare const schedulerPlace: AnyProcedure;
+
+### .#schedulerPlan
+export declare const schedulerPlan: AnyProcedure;
+
+### .#schedulerPlanValue
+export declare const schedulerPlanValue: AnyProcedure;
+
+### .#schedulerPool
+export declare const schedulerPool: AnyProcedure;
+
+### .#schedulerPoolAccounts
+export declare const schedulerPoolAccounts: AnyProcedure;
+
+### .#schedulerProcedures
+export declare const schedulerProcedures: readonly AnyProcedure[];
+
+### .#schedulerPrune
+export declare const schedulerPrune: AnyProcedure;
+
+### .#schedulerReplay
+export declare const schedulerReplay: AnyProcedure;
+
+### .#schedulerScenarioPolicy
+export declare const schedulerScenarioPolicy: AnyProcedure;
+
+### .#schedulerScenarioRun
+export declare const schedulerScenarioRun: AnyProcedure;
+
+### .#schedulerScenarioScores
+export declare const schedulerScenarioScores: AnyProcedure;
+
+### .#schedulerSimulate
+export declare const schedulerSimulate: AnyProcedure;
+
+### .#schedulerSimulateCompare
+export declare const schedulerSimulateCompare: AnyProcedure;
+
+### .#schedulerSimulateReplay
+export declare const schedulerSimulateReplay: AnyProcedure;
+
+### .#schedulerSimulateSpeedups
+export declare const schedulerSimulateSpeedups: AnyProcedure;
+
+### .#schedulerSizeFit
+export declare const schedulerSizeFit: AnyProcedure;
+
+### .#schedulerSlope
+export declare const schedulerSlope: AnyProcedure;
+
+### .#schedulerState
+export declare const schedulerState: AnyProcedure;
+
+### .#schedulerTable
+export declare const schedulerTable: AnyProcedure;
+
+### .#schedulerTick
+export declare const schedulerTick: AnyProcedure;
+
+### .#schedulerTopology
+export declare const schedulerTopology: AnyProcedure;
+
+### .#schedulerWorth
+export declare const schedulerWorth: AnyProcedure;
+
+### .#simulateCompareInputSchema
+export declare const simulateCompareInputSchema: z.ZodType<SimulateCompareInput>;
+
+### .#simulateCompareOutputSchema
+export declare const simulateCompareOutputSchema: z.ZodType<SimulateCompareResult>;
+
+### .#simulateInputSchema
+export declare const simulateInputSchema: z.ZodType<SimulationInput>;
+
+### .#simulateOutputSchema
+export declare const simulateOutputSchema: z.ZodType<Simulation>;
+
+### .#simulateProcedures
+export declare const simulateProcedures: readonly AnyProcedure[];
+
+### .#simulateReplayInputSchema
+export declare const simulateReplayInputSchema: z.ZodType<SimulateReplayInput>;
+
+### .#simulateReplayOutputSchema
+export declare const simulateReplayOutputSchema: z.ZodType<Replay>;
+
+### .#simulateSpeedupsInputSchema
+export declare const simulateSpeedupsInputSchema: z.ZodType<SimulateSpeedupsInput>;
+
+### .#simulateSpeedupsOutputSchema
+export declare const simulateSpeedupsOutputSchema: z.ZodType<SpeedupComparison>;
+
+### .#sizeFitInputSchema
+export declare const sizeFitInputSchema: z.ZodType<SizeFitInput>;
+
+### .#sizeFitOutputSchema
+export declare const sizeFitOutputSchema: z.ZodType<SizeFit>;
+
+### .#slopeInputSchema
+export declare const slopeInputSchema: z.ZodType<SlopeInput>;
+
+### .#slopeOutputSchema
+export declare const slopeOutputSchema: z.ZodType<SlopeOutput>;
+
+### .#worthInputSchema
+export declare const worthInputSchema: z.ZodType<WorthCallInput>;
+
+### .#worthOutputSchema
+export declare const worthOutputSchema: z.ZodType<WorthCallResult>;
