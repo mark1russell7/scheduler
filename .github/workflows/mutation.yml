@@ -51,7 +51,7 @@ jobs:
     steps:
       # A change of these files can change each score, so it starts all files.
       - id: lane
-        uses: mark1russell7/template/.github/actions/changes@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
+        uses: mark1russell7/template/.github/actions/changes@0162bc3c66e9bd57716fa4dc04b6f2e8c9e5b1f3 # main
         with:
           paths: |
             mutation.json
@@ -79,7 +79,7 @@ jobs:
 
   mutation:
     needs: scope
-    uses: mark1russell7/template/.github/workflows/reusable-mutation.yml@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
+    uses: mark1russell7/template/.github/workflows/reusable-mutation.yml@0162bc3c66e9bd57716fa4dc04b6f2e8c9e5b1f3 # main
     with:
       # An empty list mutates all files.
       changed: ${{ needs.scope.outputs.all != 'true' && needs.scope.outputs.files || '' }}
@@ -92,7 +92,7 @@ jobs:
     timeout-minutes: 10
     permissions: {}
     steps:
-      - uses: mark1russell7/template/.github/actions/gate-summary@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
+      - uses: mark1russell7/template/.github/actions/gate-summary@0162bc3c66e9bd57716fa4dc04b6f2e8c9e5b1f3 # main
         with:
           needs: ${{ toJSON(needs) }}
           gate: mutation
