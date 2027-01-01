@@ -38,7 +38,7 @@
     "@mark1russell7/service": "^0.13.9",
     "@mark1russell7/ste-lint": "^0.14.0",
     "@mark1russell7/template-cli": "^0.1.16",
-    "@mark1russell7/text": "^0.0.46",
+    "@mark1russell7/text": "^0.2.1",
     "@stryker-mutator/core": "^10.2.0",
     "@stryker-mutator/vitest-runner": "^10.2.0",
     "@swc/core": "^1.15.0",
