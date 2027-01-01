@@ -338,8 +338,8 @@ importers:
         specifier: ^0.1.2
         version: 0.1.4
       '@mark1russell7/text':
-        specifier: ^0.0.46
-        version: 0.0.46
+        specifier: ^0.2.0
+        version: 0.2.0
     devDependencies:
       '@mark1russell7/cue':
         specifier: ^9.0.0
