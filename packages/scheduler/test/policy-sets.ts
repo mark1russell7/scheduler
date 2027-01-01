@@ -4,12 +4,10 @@
  */
 import { seedOf } from "@mark1russell7/rigor-generators";
 import { enumerateSpace } from "@mark1russell7/strategy-space";
-import { termArb as spaceTermArb } from "@mark1russell7/strategy-space/testing";
 import * as fc from "fast-check";
 import {
   DISPATCH_MEASURES,
   POLICIES,
-  POLICY_COMBINATORS,
   PORTFOLIO_PICKS,
   emptyState,
   policySpace,
@@ -78,22 +76,22 @@ const LIMITS: Readonly<Record<DispatchMeasure, readonly number[]>> = {
 
 /**
  * This function gives the arbitrary of the good terms over a list of leaves, to the depth `depth`.
- * The terms come from `termArb` of `@mark1russell7/strategy-space`. This function gives it the combinators and the specs of the package.
- * A term with a problem of `termProblems` does not come.
+ * Each combinator of the package can come at each level. A term with a problem of `termProblems` does not come.
  */
 export function termArb(depth: number, leaves: readonly PolicyTerm[] = termLeaves(), registry: PolicyRegistry = POLICIES): fc.Arbitrary<PolicyTerm> {
-  return spaceTermArb(policySpace(registry), {
-    depth,
-    leaves,
-    combinators: POLICY_COMBINATORS,
-    specs: {
-      // A vote needs 3 arguments or more.
-      portfolio: (args) => fc.constantFrom(...PORTFOLIO_PICKS.filter((pick) => pick !== "vote" || args.length >= 3)).map((pick) => ({ pick })),
-      dispatch: (args) =>
-        fc
-          .constantFrom(...DISPATCH_MEASURES)
-          .chain((measure) => fc.subarray([...LIMITS[measure]], { minLength: args.length - 1, maxLength: args.length - 1 }).map((limits) => ({ measure, limits }))),
-    },
-    accept: (term) => termProblems(term, registry).length === 0,
-  });
+  const leaf = fc.constantFrom(...leaves);
+  const { term } = fc.letrec<{ term: PolicyTerm; sequence: PolicyTerm; fallback: PolicyTerm; portfolio: PolicyTerm; dispatch: PolicyTerm }>((tie) => ({
+    term: fc.oneof({ maxDepth: depth, depthIdentifier: "term" }, leaf, tie("sequence"), tie("fallback"), tie("portfolio"), tie("dispatch")),
+    sequence: fc.tuple(tie("term"), tie("term")).map(([a, b]): PolicyTerm => ({ combinator: "sequence", args: [a, b] })),
+    fallback: fc.tuple(tie("term"), tie("term")).map(([a, b]): PolicyTerm => ({ combinator: "fallback", args: [a, b] })),
+    portfolio: fc
+      .tuple(fc.array(tie("term"), { minLength: 2, maxLength: 4 }), fc.constantFrom(...PORTFOLIO_PICKS))
+      .map(([args, pick]): PolicyTerm => ({ combinator: "portfolio", args, spec: { pick: pick === "vote" && args.length < 3 ? "oldest" : pick } })),
+    dispatch: fc
+      .tuple(fc.array(tie("term"), { minLength: 2, maxLength: 3 }), fc.constantFrom(...DISPATCH_MEASURES))
+      .chain(([args, measure]) =>
+        fc.subarray([...LIMITS[measure]], { minLength: args.length - 1, maxLength: args.length - 1 }).map((limits): PolicyTerm => ({ combinator: "dispatch", args, spec: { measure, limits } })),
+      ),
+  }));
+  return term.filter((each) => termProblems(each, registry).length === 0);
 }

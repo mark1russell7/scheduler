@@ -2,4 +2,4 @@
 "@mark1russell7/scheduler": patch
 ---
 
-The problems of a hybrid term take their sentences from `sentence` of `@mark1russell7/text/case`, and the local copy is gone. Each message and each pick is the same. PATCH: an internal change with no effect on the public API.
+The package uses `@mark1russell7/text` 0.2. The problems of a hybrid term take their capital first letter from `upperFirst` of its entry `./case`. Each message is the same. PATCH: a dependency update with no effect on the public API.
