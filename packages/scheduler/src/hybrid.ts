@@ -13,6 +13,7 @@
  */
 import { isRecord } from "@mark1russell7/optional/read";
 import { COMBINATORS, canonicalTerm, checkTerm, dispatchIndex, type Combinator, type StrategyTerm } from "@mark1russell7/strategy-space";
+import { sentence } from "@mark1russell7/text/case";
 import type { Job } from "./model.ts";
 import { POLICIES } from "./policies.ts";
 import {
@@ -146,11 +147,6 @@ function specProblems(term: PolicyTerm, path: string, out: string[]): void {
     }
   }
   term.args.forEach((arg, index) => specProblems(arg, argPath(path, index), out));
-}
-
-/** This function gives a sentence from the detail of a break of the strategy space: a capital first letter and a full stop. */
-function sentence(detail: string): string {
-  return `${detail.charAt(0).toUpperCase()}${detail.slice(1)}.`;
 }
 
 /**

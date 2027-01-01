@@ -103,8 +103,8 @@
     "@mark1russell7/optional": "^1.6.0",
     "@mark1russell7/rigor-generators": "^0.2.13",
     "@mark1russell7/rigor-statistics": "^0.2.43",
-    "@mark1russell7/strategy-space": "^0.1.2",
-    "@mark1russell7/text": "^0.0.46"
+    "@mark1russell7/strategy-space": "^0.1.5",
+    "@mark1russell7/text": "^0.2.1"
   },
   "devDependencies": {
     "@mark1russell7/cue": "^9.0.0",
