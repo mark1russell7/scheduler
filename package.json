@@ -36,7 +36,7 @@
     "@mark1russell7/cue": "^9.0.0",
     "@mark1russell7/rigor-mutation": "^0.2.32",
     "@mark1russell7/service": "^0.13.9",
-    "@mark1russell7/ste-lint": "^0.12.0",
+    "@mark1russell7/ste-lint": "^0.14.0",
     "@mark1russell7/template-cli": "^0.1.16",
     "@mark1russell7/text": "^0.0.46",
     "@stryker-mutator/core": "^10.2.0",
